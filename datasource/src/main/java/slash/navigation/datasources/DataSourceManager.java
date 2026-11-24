@@ -239,14 +239,33 @@ public class DataSourceManager {
         Action action = Action.valueOf(dataSource.getAction());
         File directory = getApplicationDirectory(dataSource.getDirectory());
 
-        File target = directory; // Flatten
-        if (action.equals(Copy))
-            target = new File(directory, downloadable.getUri());
-
         downloadManager.addOrUpdateInQueue(dataSource.getName() + ": " + downloadable.getUri(),
                 dataSource.getBaseUrl() + downloadable.getUri(), action,
-                FileAndChecksum.forChecksums(target, downloadable.getChecksums()),
-                asFragments(directory, downloadable.getFragments(), action.equals(Extract)));
+                FileAndChecksum.forChecksums(queueTarget(action, directory, downloadable.getUri()), downloadable.getChecksums()),
+                queueFragments(action, directory, downloadable));
+    }
+
+    // visible for testing: where a download rebuilt from the catalog expects its file
+    static File queueTarget(Action action, File directory, String uri) {
+        if (action.equals(Copy))
+            return new File(directory, uri);
+        return extractDirectory(directory, uri); // Extract or Flatten, matching queueForDownload
+    }
+
+    // visible for testing: where a download rebuilt from the catalog expects its fragments; for Extract
+    // and Flatten the directory queueForDownload extracts into, so they are validated where they were written
+    static List<FileAndChecksum> queueFragments(Action action, File directory, Downloadable downloadable) {
+        File fragmentDirectory = action.equals(Extract) || action.equals(Flatten) ?
+                extractDirectory(directory, downloadable.getUri()) : directory;
+        return asFragments(fragmentDirectory, downloadable.getFragments());
+    }
+
+    /**
+     * The directory a downloadable of an Extract or Flatten data source is unpacked into:
+     * the data source directory plus the directory part of its uri. Fragment keys are relative to it.
+     */
+    static File extractDirectory(File directory, String uri) {
+        return new File(directory, uri).getParentFile();
     }
 
     public Download queueForDownload(DataSource dataSource, Downloadable downloadable) {
@@ -254,23 +273,22 @@ public class DataSourceManager {
         File directory = getApplicationDirectory(dataSource.getDirectory());
         File target = new File(directory, downloadable.getUri());
         if (action.equals(Extract) || action.equals(Flatten))
-            target = ensureDirectory(target.getParentFile());
+            target = ensureDirectory(extractDirectory(directory, downloadable.getUri()));
 
         return downloadManager.queueForDownload(dataSource.getName() + ": " + downloadable.getUri(),
                 dataSource.getBaseUrl() + downloadable.getUri(), action,
                 FileAndChecksum.forChecksums(target, downloadable.getChecksums()),
-                asFragments(target, downloadable.getFragments(), false));
+                asFragments(target, downloadable.getFragments()));
     }
 
-    private List<FileAndChecksum> asFragments(File directory, List<Fragment<Downloadable>> fragments,
-                                              boolean useDirectoryParent) {
+    static List<FileAndChecksum> asFragments(File directory, List<Fragment<Downloadable>> fragments) {
         if(fragments == null)
             return null;
 
         List<FileAndChecksum> result = new ArrayList<>();
         for (Fragment<Downloadable> fragment : fragments) {
             String key = fragment.getKey();
-            File target = new File(useDirectoryParent ? directory.getParentFile() : directory, key);
+            File target = new File(directory, key);
             result.add(FileAndChecksum.forChecksums(target, fragment.getChecksums()));
         }
         return result;

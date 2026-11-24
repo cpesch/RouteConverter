@@ -45,6 +45,8 @@
 
 ### Fixes
 
+- Downloaded offline maps and themes that are unpacked into a folder, for example from RouteConverter Themes or OpenAndroMaps, no longer show as Outdated after RouteConverter restarts, and restarting such a download no longer ends in a file error
+- A map or theme that was removed from the server no longer stays in the list of downloadable maps and themes until the next start
 - A ZIP archive with several KML files no longer loses the positions of the first file and shows those of a later file twice
 - A ZIP archive whose files all have the same format is now shown and saved in that format, for example Garmin POI (.gpi) or KML, instead of always as GPX 1.1; archives with mixed formats still use GPX 1.1
 - An offline MBTiles map that RouteConverter cannot display, such as one with vector tiles, no longer stays locked on Windows until RouteConverter exits

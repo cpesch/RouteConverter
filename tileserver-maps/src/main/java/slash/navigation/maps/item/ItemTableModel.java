@@ -22,6 +22,7 @@ package slash.navigation.maps.item;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableModel;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 
@@ -141,6 +142,19 @@ public class ItemTableModel<T extends Item> extends AbstractTableModel {
             throw new IllegalArgumentException("Item " + item + " not found in " + items);
         items.remove(index);
         fireTableRowsDeleted(index, index);
+    }
+
+    /**
+     * Removes every item that is not in {@code keep}: a resource that has left the catalog
+     * must not stay listed until the next start.
+     */
+    public void retainItems(Collection<? extends T> keep) {
+        for (int index = items.size() - 1; index >= 0; index--) {
+            if (!keep.contains(items.get(index))) {
+                items.remove(index);
+                fireTableRowsDeleted(index, index);
+            }
+        }
     }
 
     public void add(int index, T item) {
