@@ -45,6 +45,7 @@
 
 ### Fixes
 
+- Clicking on the map no longer fails with an error while a position marker has no place on the screen yet
 - Downloaded offline maps and themes that are unpacked into a folder, for example from RouteConverter Themes or OpenAndroMaps, no longer show as Outdated after RouteConverter restarts, and restarting such a download no longer ends in a file error
 - A map or theme that was removed from the server no longer stays in the list of downloadable maps and themes until the next start
 - A ZIP archive with several KML files no longer loses the positions of the first file and shows those of a later file twice
