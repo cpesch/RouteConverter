@@ -45,9 +45,11 @@ public class DraggableMarker extends Marker {
     }
 
     public boolean onTap(LatLong tapLatLong, Point viewPosition, Point tapPoint) {
-        // Marker#contains dereferences the bitmap - unlike Marker#draw, which checks for null -
-        // so a marker whose icon failed to load would throw a NullPointerException on every click
-        if (getBitmap() == null)
+        // Marker#contains dereferences the bitmap and the view position - unlike Marker#draw, which
+        // checks for null - so a marker whose icon failed to load, or one with no screen position yet
+        // (MapViewProjection#toPixels returns null before the map view has a size or a MapPosition),
+        // would throw a NullPointerException on every click
+        if (getBitmap() == null || viewPosition == null)
             return false;
         return contains(viewPosition, tapPoint, mapsforgeMapView.getMapView());
     }
