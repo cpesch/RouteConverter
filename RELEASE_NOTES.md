@@ -45,6 +45,7 @@
 
 ### Fixes
 
+- Clicking on the map no longer fails with an error while a position marker has no place on the screen yet
 - Downloaded offline maps and themes that are unpacked into a folder, for example from RouteConverter Themes or OpenAndroMaps, no longer show as Outdated after RouteConverter restarts, and restarting such a download no longer ends in a file error
 - A map or theme that was removed from the server no longer stays in the list of downloadable maps and themes until the next start
 - A ZIP archive with several KML files no longer loses the positions of the first file and shows those of a later file twice
@@ -64,6 +65,7 @@
 - Show Map Overlays no longer offers overlays that the map catalog marks as inactive, such as the discontinued OpenStreetMap Hillshading (#426)
 - Google Timeline (.json) files are read again when the Android export's first segment is a trip memory, when the file starts with a byte-order mark, and Google Takeout "Location History" exports (Records.json and Semantic Location History) are now read as well (#429)
 - Updates of the offline maps from alternativaslibres.org and osm.paws.cz are recognized: the nightly map catalog update now finds a map that is not the first file in its zip and reads map headers larger than 16 KB
+- Options and the photo panel no longer fail with an error when the stored time zone is not in the time zone list
 - A photo that cannot be read no longer stops the positions table from painting; it shows no thumbnail instead
 
 ## 3.8 — 2026-11-15
