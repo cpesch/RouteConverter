@@ -34,6 +34,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.logging.Logger;
 
 import static javax.swing.SwingUtilities.invokeLater;
 import static javax.swing.event.TableModelEvent.ALL_COLUMNS;
@@ -49,10 +50,12 @@ import static slash.navigation.gui.helpers.ImageHelper.resize;
  * @author Christian Pesch
  */
 public class OverlayPositionsModel implements PositionsModel {
+    private static final Logger log = Logger.getLogger(OverlayPositionsModel.class.getName());
     private static final int IMAGE_HEIGHT_FOR_IMAGE_COLUMN = 200;
     private final PositionsModel delegate;
     private DistanceAndTimeAggregator distanceAndTimeAggregator;
     private final Map<Integer, ImageAndFile> indexToImageAndFile = new HashMap<>();
+    private final Set<Integer> indexWithoutImage = new HashSet<>();
 
     public OverlayPositionsModel(PositionsModel delegate) {
         this.delegate = delegate;
@@ -101,6 +104,7 @@ public class OverlayPositionsModel implements PositionsModel {
 
     private void clearOverlay() {
         indexToImageAndFile.clear();
+        indexWithoutImage.clear();
     }
 
     // TableModel
@@ -344,12 +348,19 @@ public class OverlayPositionsModel implements PositionsModel {
 
     private ImageAndFile getImageAndFile(int rowIndex) {
         ImageAndFile imageAndFile = indexToImageAndFile.get(rowIndex);
-        if (imageAndFile == null) {
+        if (imageAndFile == null && !indexWithoutImage.contains(rowIndex)) {
             NavigationPosition position = getPosition(rowIndex);
             if (position instanceof Wgs84Position wgs84Position) {
                 File file = wgs84Position.getOrigin(File.class);
                 if (file != null && file.exists()) {
-                    BufferedImage resize = resize(file, IMAGE_HEIGHT_FOR_IMAGE_COLUMN);
+                    BufferedImage resize;
+                    try {
+                        resize = resize(file, IMAGE_HEIGHT_FOR_IMAGE_COLUMN);
+                    } catch (RuntimeException | LinkageError e) {
+                        log.warning("Cannot decode photo " + file + ": " + e);
+                        indexWithoutImage.add(rowIndex);
+                        return null;
+                    }
                     if (resize != null) {
                         imageAndFile = new ImageAndFile(new ImageIcon(resize), file);
                         indexToImageAndFile.put(rowIndex, imageAndFile);

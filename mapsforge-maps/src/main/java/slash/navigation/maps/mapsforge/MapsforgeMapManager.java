@@ -363,6 +363,7 @@ public class MapsforgeMapManager {
                 (r1.getDataSource() + r1.getUrl()).compareToIgnoreCase(r2.getDataSource() + r2.getUrl()));
         for (RemoteMap remoteMap : remoteMaps)
             downloadableMapsModel.addOrUpdateItem(remoteMap);
+        retainScanned(downloadableMapsModel, maps);
 
         List<RemoteTheme> themes = remoteFilesAggregator.getThemes();
         RemoteTheme[] remoteThemes = themes.toArray(new RemoteTheme[0]);
@@ -370,6 +371,14 @@ public class MapsforgeMapManager {
                 (r1.getDataSource() + r1.getUrl()).compareToIgnoreCase(r2.getDataSource() + r2.getUrl()));
         for (RemoteTheme remoteTheme : remoteThemes)
             downloadableThemesModel.addOrUpdateItem(remoteTheme);
+        retainScanned(downloadableThemesModel, themes);
+    }
+
+    // visible for testing: drops what left the catalog since the last scan; an empty scan
+    // means the catalog could not be loaded, so the list is kept as-is then
+    static <T extends Item> void retainScanned(ItemTableModel<T> model, List<T> scanned) {
+        if (!scanned.isEmpty())
+            model.retainItems(scanned);
     }
 
     public void queueForDownload(List<? extends RemoteResource> resources) {

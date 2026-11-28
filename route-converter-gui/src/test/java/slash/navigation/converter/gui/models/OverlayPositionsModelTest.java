@@ -21,17 +21,31 @@
 package slash.navigation.converter.gui.models;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 import slash.navigation.base.BaseRoute;
+import slash.navigation.base.Wgs84Position;
+import slash.navigation.gui.helpers.ImageHelper;
+
+import javax.imageio.IIOException;
+import java.io.File;
+import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
 import static slash.navigation.converter.gui.models.PositionColumns.DESCRIPTION_COLUMN_INDEX;
+import static slash.navigation.converter.gui.models.PositionColumns.PHOTO_COLUMN_INDEX;
 import static slash.navigation.converter.gui.models.PositionColumns.TIME_COLUMN_INDEX;
+import static slash.navigation.gui.helpers.ImageHelper.resize;
 
 public class OverlayPositionsModelTest {
     private final PositionsModel delegate = mock(PositionsModel.class);
@@ -71,6 +85,35 @@ public class OverlayPositionsModelTest {
         when(delegate.isCellEditable(0, DESCRIPTION_COLUMN_INDEX)).thenReturn(true);
 
         assertTrue(sut.isCellEditable(0, DESCRIPTION_COLUMN_INDEX));
+    }
+
+    @Test
+    public void photoThatFailsToLinkShowsNoThumbnailAndIsReadOnce(@TempDir File tempDir) throws IOException {
+        assertPhotoThatFailsToDecodeShowsNoThumbnailAndIsReadOnce(tempDir, new UnsatisfiedLinkError("no lcms"));
+    }
+
+    @Test
+    public void photoThatFailsToDecodeShowsNoThumbnailAndIsReadOnce(@TempDir File tempDir) throws IOException {
+        assertPhotoThatFailsToDecodeShowsNoThumbnailAndIsReadOnce(tempDir,
+                new IllegalArgumentException(new IIOException("No image data present to read")));
+    }
+
+    private void assertPhotoThatFailsToDecodeShowsNoThumbnailAndIsReadOnce(File tempDir, Throwable toThrow) throws IOException {
+        File photo = new File(tempDir, "photo.jpg");
+        assertTrue(photo.createNewFile());
+
+        Wgs84Position position = mock(Wgs84Position.class);
+        when(position.getOrigin(File.class)).thenReturn(photo);
+        when(delegate.getPosition(0)).thenReturn(position);
+
+        try (MockedStatic<ImageHelper> mocked = mockStatic(ImageHelper.class)) {
+            mocked.when(() -> resize(any(File.class), anyInt())).thenThrow(toThrow);
+
+            assertNull(sut.getValueAt(0, PHOTO_COLUMN_INDEX));
+            assertNull(sut.getValueAt(0, PHOTO_COLUMN_INDEX));
+
+            mocked.verify(() -> resize(any(File.class), anyInt()));
+        }
     }
 }
 

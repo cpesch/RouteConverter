@@ -76,6 +76,9 @@
 - A Navigon Mobile Navigator link in a file saved as Unicode (UTF-16) text, as Outlook and Word save it, is now read; before, the file came out as garbage tracks
 - ZIP archives written as a stream, such as Google Takeout exports, now open completely: files larger than 8 KB inside them were skipped; a damaged file inside a ZIP archive no longer ends reading the others, a partly downloaded archive is read up to where it breaks off, and files larger than 64 MB inside are skipped
 - Photos in a Google Takeout ZIP archive are now placed from the JSON file Google writes next to each photo (IMG_1.jpg.json), since Google removes the GPS data from most photos; photos without any location no longer show up as position lists without coordinates
+- Clicking on the map no longer fails with an error while a position marker has no place on the screen yet
+- Downloaded offline maps and themes that are unpacked into a folder, for example from RouteConverter Themes or OpenAndroMaps, no longer show as Outdated after RouteConverter restarts, and restarting such a download no longer ends in a file error
+- A map or theme that was removed from the server no longer stays in the list of downloadable maps and themes until the next start
 - A ZIP archive with several KML files no longer loses the positions of the first file and shows those of a later file twice
 - A ZIP archive whose files all have the same format is now shown and saved in that format, for example Garmin POI (.gpi) or KML, instead of always as GPX 1.1; archives with mixed formats still use GPX 1.1
 - A ZIP archive whose settings or README files carry no positions, such as a Google Takeout export, is now shown in the format of the files that do, instead of as GPX 1.1; a ZIP archive without any positions is reported as not readable instead of opening as an empty position list in a random format
@@ -104,6 +107,8 @@
 - TomTom POI (.ov2) files: points west of Greenwich or south of the equator are saved at their exact position, where they moved about 1 m towards it; files with UTF-8 names, with a damaged or padded end and with characters that Windows-1252 leaves undefined are read, the last ones written back unchanged; characters that cannot be saved are reported in the log
 - Geocaching.com/EasyGPS (.loc) files are read more leniently: files with umlauts but without encoding declaration, UTF-16 files and files with control characters open, a damaged end keeps the waypoints before it, and waypoints with broken or missing coordinates are skipped instead of ending up at 0°/0°
 - Garmin POI Database (.xcsv) files are read more leniently: names and descriptions in double quotes keep their commas, lines may end with a carriage return only, and a byte order mark, a header line, comment lines starting with # or ; and Windows-1252 text are understood
+- Options and the photo panel no longer fail with an error when the stored time zone is not in the time zone list
+- A photo that cannot be read no longer stops the positions table from painting; it shows no thumbnail instead
 
 ## 3.8 — 2026-11-15
 
