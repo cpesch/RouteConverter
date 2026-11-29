@@ -25,6 +25,7 @@ import slash.navigation.base.NavigationFormatParser;
 import slash.navigation.base.NavigationFormatRegistry;
 import slash.navigation.base.ParserContextImpl;
 import slash.navigation.base.ParserResult;
+import slash.navigation.base.RouteCharacteristics;
 import slash.navigation.base.UnreadableFileException;
 import slash.navigation.gpsbabel.LittleEndianOutput;
 import slash.navigation.gpx.Gpx10Format;
@@ -796,29 +797,46 @@ public class GarminMapSource6FormatTest {
     }
 
     @Test
-    public void testWritesWaypointsRouteAndTrackOfARoute() throws IOException {
+    public void testWritesARouteAsRouteWithHiddenRouteWaypoints() throws IOException {
+        // GPSBabel 1.5.4 got the positions as waypoints, route and track and wrote all three (D20)
         GpxPosition a = new GpxPosition(11.5, 48.1, 10.0, null, fromMillis(T1 * 1000), "A; note a");
         GpxPosition b = new GpxPosition(11.6, 48.2, null, null, null, "B");
         byte[] bytes = write(route("Tour", a, b));
 
         Builder expected = expectedHeader();
-        expected.record('W', expectedWaypoint("A", 0, 1, 48.1, 11.5, 10.0, "note a", "note a", T1));
-        expected.record('W', expectedWaypoint("B", 0, 1, 48.2, 11.6, null, "B", null, null));
+        // the points exist in the route only: map points of class 8, displayed as symbol
+        expected.record('W', expectedWaypoint("A", 8, 0, 48.1, 11.5, 10.0, "note a", null, T1));
+        expected.record('W', expectedWaypoint("B", 8, 0, 48.2, 11.6, null, null, null, null));
 
         Builder route = new Builder(3).str("Tour").bytes(0);
         bounds(route, 48.2, 11.6, 10.0, 48.1, 11.5, 10.0).i32(2);
-        expectedRoutePointHead(route, "A", 0).i32(2).semi(48.1).semi(11.5).bytes(1).dbl(10.0).semi(48.2).semi(11.6).bytes(0);
+        expectedRoutePointHead(route, "A", 8).i32(2).semi(48.1).semi(11.5).bytes(1).dbl(10.0).semi(48.2).semi(11.6).bytes(0);
         bounds(route, 48.2, 11.6, 10.0, 48.1, 11.5, 10.0).fill(8, 0xFF).fill(2, 0);
-        expectedRoutePointHead(route, "B", 0).i32(0).bytes(1).fill(8, 0xFF).fill(2, 0);
+        expectedRoutePointHead(route, "B", 8).i32(0).bytes(1).fill(8, 0xFF).fill(2, 0);
         route.i32(0).i32(14).bytes(0).str(null);
         expected.record('R', route);
 
-        Builder track = new Builder(3).str("Tour").bytes(0).i32(0).i32(2);
-        track.semi(48.1).semi(11.5).bytes(1).dbl(10.0).bytes(1).i32((int) T1).bytes(0).bytes(0);
-        track.semi(48.2).semi(11.6).bytes(0).bytes(0).bytes(0).bytes(0);
-        expected.record('T', track.i32(0));
-
         assertArrayEquals(end(expected), bytes);
+
+        List<GpxRoute> routes = read(bytes);
+        assertEquals(1, routes.size());
+        assertEquals(Route, routes.get(0).getCharacteristics());
+        assertEquals(2, routes.get(0).getPositionCount());
+    }
+
+    @Test
+    public void testWritesWaypointsAndTracksInTheirOwnFormOnly() throws IOException {
+        GpxPosition a = new GpxPosition(11.5, 48.1, 10.0, null, fromMillis(T1 * 1000), "A; note a");
+        GpxPosition b = new GpxPosition(11.6, 48.2, null, null, null, "B");
+        for (RouteCharacteristics characteristics : asList(Waypoints, Track)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            GpxRoute route = new GpxRoute(new Gpx10Format(), characteristics, "Tour", null, new ArrayList<>(asList(a, b)));
+            format.write(route, out, 0, route.getPositionCount());
+            List<GpxRoute> routes = read(out.toByteArray());
+            assertEquals(1, routes.size(), characteristics.name());
+            assertEquals(characteristics, routes.get(0).getCharacteristics());
+            assertEquals(2, routes.get(0).getPositionCount());
+        }
     }
 
     @Test
@@ -827,17 +845,13 @@ public class GarminMapSource6FormatTest {
         byte[] bytes = write(route(null, unnamed));
 
         Builder expected = expectedHeader();
-        expected.record('W', expectedWaypoint("WPT001", 0, 1, 2.0, 1.0, null, "WPT001", null, null));
-        // the route point has another synthesized name and becomes a map point with the display of class 8,
-        // but GPSBabel's two bit wpt_flags.fmt_use stores its class as 0
-        expected.record('W', expectedWaypoint("RPT001", 0, 0, 2.0, 1.0, null, null, null, null));
+        // the route point gets a synthesized name and becomes a map point of class 8; GPSBabel's two bit
+        // wpt_flags.fmt_use stored its class as 0, which made it a visible waypoint
+        expected.record('W', expectedWaypoint("RPT001", 8, 0, 2.0, 1.0, null, null, null, null));
         Builder route = new Builder(3).str("Route0000").bytes(0);
         bounds(route, 2.0, 1.0, null, 2.0, 1.0, null).i32(1);
-        expectedRoutePointHead(route, "RPT001", 0).i32(0).bytes(1).fill(8, 0xFF).fill(2, 0);
+        expectedRoutePointHead(route, "RPT001", 8).i32(0).bytes(1).fill(8, 0xFF).fill(2, 0);
         expected.record('R', route.i32(0).i32(14).bytes(0).str(null));
-        Builder track = new Builder(3).str("Track0000").bytes(0).i32(0).i32(1);
-        track.semi(2.0).semi(1.0).bytes(0).bytes(0).bytes(0).bytes(0);
-        expected.record('T', track.i32(0));
 
         assertArrayEquals(end(expected), bytes);
     }
@@ -881,8 +895,8 @@ public class GarminMapSource6FormatTest {
         List<GpxRoute> read = read(out.toByteArray());
         assertEquals(3, read.size());
         GpxRoute waypoints = read.get(0);
-        // the route point "Via" is written as a waypoint, too
-        assertEquals(3, waypoints.getPositionCount());
+        // the route point "Via" is written as a hidden map point and stays out of the waypoints (D20)
+        assertEquals(2, waypoints.getPositionCount());
         assertEquals("Home; with notes", waypoints.getPosition(0).getDescription());
         assertEquals(48.1, waypoints.getPosition(0).getLatitude(), 0.0000001);
         assertEquals(11.5, waypoints.getPosition(0).getLongitude(), 0.0000001);
@@ -908,6 +922,38 @@ public class GarminMapSource6FormatTest {
     }
 
     @Test
+    public void testSavingAgainAddsNoWaypoints() throws IOException {
+        // the waypoint at the route point's position has another name, as older writers left it: the route
+        // point used to become another visible waypoint on every save
+        List<GpxRoute> routes = new ArrayList<>();
+        routes.add(new GpxRoute(new Gpx10Format(), Waypoints, null, null, new ArrayList<>(asList(
+                new GpxPosition(8.0, 50.0, null, null, null, "Same"),
+                new GpxPosition(8.2, 50.2, null, null, null, "same.2")))));
+        routes.add(new GpxRoute(new Gpx10Format(), Route, "Route", null, new ArrayList<>(asList(
+                new GpxPosition(8.0, 50.0, null, null, null, "Same"),
+                new GpxPosition(8.2, 50.2, null, null, null, "same")))));
+        for (int save = 0; save < 3; save++) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            format.write(routes, out);
+            routes = read(out.toByteArray());
+            assertEquals(2, routes.size());
+            assertEquals(2, routes.get(0).getPositionCount(), "waypoints after save " + save);
+            assertEquals(2, routes.get(1).getPositionCount(), "route points after save " + save);
+        }
+    }
+
+    @Test
+    public void testAMapPointNoRouteUsesStaysAWaypoint() throws IOException {
+        // a POI the user kept from the map: class 8, but in no route
+        Builder bytes = expectedHeader();
+        bytes.record('W', expectedWaypoint("Museum", 8, 0, 48.1, 11.5, null, null, null, null));
+        List<GpxRoute> routes = read(end(bytes));
+        assertEquals(1, routes.size());
+        assertEquals(Waypoints, routes.get(0).getCharacteristics());
+        assertEquals("Museum", routes.get(0).getPosition(0).getDescription());
+    }
+
+    @Test
     public void testWritesTheUniqueNamesIntoRoutes() throws IOException {
         GpxPosition start = new GpxPosition(10.0, 51.0, null, null, null, "Start");
         GpxPosition first = new GpxPosition(10.5, 51.5, null, null, null, "Kreuzung");
@@ -916,9 +962,8 @@ public class GarminMapSource6FormatTest {
         byte[] bytes = write(route("Tour", start, first, second, end));
 
         List<GpxRoute> routes = read(bytes);
-        assertEquals(3, routes.size());
-        assertEquals(4, routes.get(0).getPositionCount());
-        GpxRoute tour = routes.get(1);
+        assertEquals(1, routes.size());
+        GpxRoute tour = routes.get(0);
         assertEquals(Route, tour.getCharacteristics());
         assertEquals(4, tour.getPositionCount());
         assertEquals("Kreuzung", tour.getPosition(1).getDescription());
@@ -1026,12 +1071,10 @@ public class GarminMapSource6FormatTest {
     public void testWritesAndReadsLargeRoutes() throws IOException {
         List<GpxRoute> routes = read(write(largeRoute(40000)));
 
-        assertEquals(3, routes.size());
-        assertEquals(40000, routes.get(0).getPositionCount());
-        GpxRoute large = routes.get(1);
+        assertEquals(1, routes.size());
+        GpxRoute large = routes.get(0);
         assertEquals(40000, large.getPositionCount());
         assertEquals(47.39999, large.getPosition(39999).getLatitude(), 0.0000001);
-        assertEquals(40000, routes.get(2).getPositionCount());
     }
 
     @Test
