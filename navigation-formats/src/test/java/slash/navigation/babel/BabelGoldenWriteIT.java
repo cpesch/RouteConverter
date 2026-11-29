@@ -110,6 +110,10 @@ public class BabelGoldenWriteIT {
             // audit 2026-11-27, OC B1), 1.5.4 writes a track for every class
             "CompeGPSDataRouteFormat/from10.gpx", "CompeGPSDataRouteFormat/from10trk.gpx", "CompeGPSDataRouteFormat/from11.gpx",
             "CompeGPSDataWaypointFormat/from10.gpx", "CompeGPSDataWaypointFormat/from10trk.gpx", "CompeGPSDataWaypointFormat/from11.gpx",
+            // CompeGPS Data files are written in TwoNav's dialect: UTF-8 with byte order mark and "B  UTF-8" line, four
+            // digit years with milliseconds and a "w" line after each "W" line (D22, TwoNav Land 11.0 check 2026-11-29);
+            // 1.5.4 writes Windows-1252 names next to a single byte degree sign and two digit years
+            "CompeGPSDataTrackFormat/from10.gpx", "CompeGPSDataTrackFormat/from10trk.gpx", "CompeGPSDataTrackFormat/from11.gpx",
             // OziExplorer tracks are written with altitudes of one decimal as GPSBabel master writes them (D18, audit
             // 2026-11-27, OC E8b) and without the name ComplimentsOfGPSBabel (D25, OC E5), 1.5.4 writes whole feet
             "OziExplorerTrackFormat/from10.gpx", "OziExplorerTrackFormat/from10trk.gpx", "OziExplorerTrackFormat/from11.gpx",
