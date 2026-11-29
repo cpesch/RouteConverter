@@ -1000,18 +1000,31 @@ public class GarminMapSource6FormatTest {
         assertArrayEquals(end(expected), out.toByteArray());
     }
 
-    @Test
-    public void testWritesAndReadsLargeRoutesInLinearTime() throws IOException {
+    private static GpxRoute largeRoute(int count) {
         List<GpxPosition> positions = new ArrayList<>();
-        for (int i = 0; i < 40000; i++)
+        for (int i = 0; i < count; i++)
             positions.add(new GpxPosition(8.0 + i / 100000.0, 47.0 + i / 100000.0, null, null, null, "P" + (i % 100)));
-        GpxRoute route = route("Large", positions.toArray(new GpxPosition[0]));
+        return route("Large", positions.toArray(new GpxPosition[0]));
+    }
 
-        long start = System.nanoTime();
-        byte[] bytes = write(route);
-        long written = System.nanoTime();
-        List<GpxRoute> routes = read(bytes);
-        long read = System.nanoTime();
+    private interface Timed {
+        void run() throws IOException;
+    }
+
+    // the fastest of a few runs, so that a pause of a loaded runner does not count
+    private static long fastest(Timed timed) throws IOException {
+        long fastest = Long.MAX_VALUE;
+        for (int i = 0; i < 3; i++) {
+            long start = System.nanoTime();
+            timed.run();
+            fastest = Math.min(fastest, System.nanoTime() - start);
+        }
+        return fastest;
+    }
+
+    @Test
+    public void testWritesAndReadsLargeRoutes() throws IOException {
+        List<GpxRoute> routes = read(write(largeRoute(40000)));
 
         assertEquals(3, routes.size());
         assertEquals(40000, routes.get(0).getPositionCount());
@@ -1019,11 +1032,23 @@ public class GarminMapSource6FormatTest {
         assertEquals(40000, large.getPositionCount());
         assertEquals(47.39999, large.getPosition(39999).getLatitude(), 0.0000001);
         assertEquals(40000, routes.get(2).getPositionCount());
-        // quadratic lookups took 16 s to write and 3 s to read; the write budget below leaves
-        // headroom for a loaded, shared CI runner (observed 3.2 s on nightly) while staying
-        // well under the old quadratic figure
-        assertTrue(written - start < 8_000_000_000L, "write took " + (written - start) / 1000000 + " ms");
-        assertTrue(read - written < 2_000_000_000L, "read took " + (read - written) / 1000000 + " ms");
+    }
+
+    @Test
+    public void testWritesAndReadsLargeRoutesInLinearTime() throws IOException {
+        // four times the positions take about four times as long with the hashed lookups and
+        // sixteen times with the old quadratic ones (16 s to write and 3 s to read 40000 positions);
+        // comparing the two sizes instead of a wall clock budget does not depend on the runner's speed
+        GpxRoute small = largeRoute(10000), big = largeRoute(40000);
+        byte[] smallBytes = write(small), bigBytes = write(big);
+        read(smallBytes);
+        read(bigBytes);
+
+        long smallWrite = fastest(() -> write(small)), bigWrite = fastest(() -> write(big));
+        long smallRead = fastest(() -> read(smallBytes)), bigRead = fastest(() -> read(bigBytes));
+
+        assertTrue(bigWrite < 8 * smallWrite, "write took " + bigWrite / 1000000 + " ms for 40000 positions, " + smallWrite / 1000000 + " ms for 10000");
+        assertTrue(bigRead < 8 * smallRead, "read took " + bigRead / 1000000 + " ms for 40000 positions, " + smallRead / 1000000 + " ms for 10000");
     }
 
     // helpers
