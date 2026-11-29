@@ -44,6 +44,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -91,7 +92,6 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
     static final String WATERMARK_TIME = "00:00:00";
     static final int WRITE_VERSION = 3;
     static final int PROGRAM_VERSION = 605;
-    private static final int FMT_USE_MASK = 3;
     static final double UNKNOWN_ALTITUDE = -99999999.0;
     private static final double ALTITUDE_LIMIT = 1.0e24;
     private static final int NAME_LENGTH = 1024;
@@ -634,10 +634,28 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
                 skipString(input);                  // link
         }
 
+        /**
+         * A map point (class != 0) that a route uses is a waypoint that only exists in the route, as MapSource
+         * and RouteConverter write it: like GPSBabel with its "via" option, it serves the route and does not
+         * show up as a waypoint (D20). A map point that no route uses, a POI the user kept, stays a waypoint.
+         */
+        private List<Wpt> visibleWaypoints() {
+            Set<NameAndPosition> routePoints = new HashSet<>();
+            for (Rte rte : routes)
+                for (Wpt wpt : rte.points)
+                    routePoints.add(NameAndPosition.of(wpt));
+            List<Wpt> result = new ArrayList<>();
+            for (Wpt wpt : waypoints)
+                if (wpt.waypointClass == 0 || !routePoints.contains(NameAndPosition.of(wpt)))
+                    result.add(wpt);
+            return result;
+        }
+
         private List<GpxRoute> toRoutes() {
             List<GpxRoute> result = new ArrayList<>();
-            if (!waypoints.isEmpty())
-                result.add(createRoute(Waypoints, null, null, waypoints));
+            List<Wpt> visible = visibleWaypoints();
+            if (!visible.isEmpty())
+                result.add(createRoute(Waypoints, null, null, visible));
             for (Rte rte : routes)
                 // a route that lost all its points to the salvage is gone
                 if (!rte.points.isEmpty() || (rte.pointsComplete && rte.declaredPoints == 0))
@@ -710,13 +728,19 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
 
     // writing
 
+    /**
+     * Writes the position list in its own form: waypoints, a route or a track. GPSBabel 1.5.4 wrote all three,
+     * since RouteConverter handed it the positions as waypoints, route and track in one GPX exchange file, so a
+     * waypoint list came back as three lists and MapSource and BaseCamp showed a route and a track besides (D20).
+     */
     public void write(GpxRoute route, OutputStream target, int startIndex, int endIndex) throws IOException {
-        // the GPX exchange file carries the positions as waypoints, as a route and as a track
         List<GpxPosition> positions = route.getPositions().subList(startIndex, endIndex);
         Writer writer = new Writer();
-        writer.addWaypoints(positions);
-        writer.addRoute(route, positions, false);
-        writer.addRoute(route, positions, true);
+        switch (route.getCharacteristics()) {
+            case Waypoints -> writer.addWaypoints(positions);
+            case Route -> writer.addRoute(route, positions, false);
+            case Track -> writer.addRoute(route, positions, true);
+        }
         target.write(writer.write());
     }
 
@@ -882,9 +906,10 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
             int waypointClass = gdbWaypointClass(routePoint);
             int icon = gdbWaypointIconNumber(WRITE_VERSION);
             int display = gdbWaypointDisplayMode(waypointClass);
-            // GPSBabel keeps the class in the two bit field wpt_flags.fmt_use ("trick"): the map point
-            // class 8 of a waypoint that only exists in a route is written as 0
-            wpt.waypointClass = waypointClass & FMT_USE_MASK;
+            // a waypoint that only exists in a route is a map point, as MapSource writes it, which the reader
+            // keeps out of the waypoint list (D20). GPSBabel keeps the class in the two bit field
+            // wpt_flags.fmt_use ("trick") and writes it as 0: every save added the route points to the waypoints
+            wpt.waypointClass = waypointClass;
 
             String name = wpt.shortName;
             if (name == null || name.isEmpty()) {
