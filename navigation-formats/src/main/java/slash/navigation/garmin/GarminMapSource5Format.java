@@ -620,13 +620,19 @@ public class GarminMapSource5Format extends GpxBackedNavigationFormat implements
 
     // writing
 
+    /**
+     * Writes the position list in its own form: waypoints, a route or a track. GPSBabel 1.5.4 wrote all three,
+     * since RouteConverter handed it the positions as waypoints, route and track in one GPX exchange file, so a
+     * waypoint list came back as three lists (D20, as for MapSource 6.x).
+     */
     public void write(GpxRoute route, OutputStream target, int startIndex, int endIndex) throws IOException {
-        // the GPX exchange file carries the positions as waypoints, as a route and as a track
         List<GpxPosition> positions = route.getPositions().subList(startIndex, endIndex);
         Writer writer = new Writer();
-        writer.addWaypoints(positions);
-        writer.addRoute(route, positions, false);
-        writer.addRoute(route, positions, true);
+        switch (route.getCharacteristics()) {
+            case Waypoints -> writer.addWaypoints(positions);
+            case Route -> writer.addRoute(route, positions, false);
+            case Track -> writer.addRoute(route, positions, true);
+        }
         target.write(writer.write());
     }
 

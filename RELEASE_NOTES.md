@@ -54,6 +54,7 @@
 
 ### Fixes
 
+- Garmin MapSource 5.x (.mps) files: saving a waypoint list, a route or a track writes only that list, no longer a route and a track besides
 - Garmin MapSource 6.x (.gdb) files: saving a waypoint list, a route or a track writes only that list, no longer a route and a track besides; points that exist only in a route are written as hidden route points, as MapSource does, so saving a file again no longer adds waypoints and BaseCamp no longer lists the route points as waypoints. Reading such a file, the turn points of a calculated route no longer show up as waypoints
 - CompeGPS and TwoNav (.trk, .rte, .wpt) files are now written the way TwoNav writes them, as UTF-8: TwoNav shows the euro sign and every other character, and no longer drops the last point of a route; years after 2069 and milliseconds are kept
 - OziExplorer track, route and waypoint files saved as UTF-8 by other programs, with or without a byte order mark, are now read with their umlauts and other non-Latin characters; before, a byte order mark made the file unreadable and UTF-8 text came out garbled
