@@ -16,7 +16,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,24 +48,34 @@ public class CompeGPSDataRouteFormatTest {
     private static String write(NavigationFormat<GpxRoute> format, GpxRoute route) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         format.write(route, out, 0, route.getPositionCount());
-        return new String(out.toByteArray(), ISO_8859_1);
+        return new String(out.toByteArray(), UTF_8);
+    }
+
+    private static List<GpxRoute> readWritten(CompeGPSDataFormat format, String written) throws IOException {
+        return read(format, written.getBytes(UTF_8));
     }
 
     @Test
-    public void allTextIsWrittenAsWindows1252AndReadBack() throws IOException {
-        // GPSBabel 1.5.4 writes names as UTF-8 next to a single byte degree sign, which reads back as mojibake
+    public void allTextIsWrittenAsUtf8InTheTwoNavDialectAndReadBack() throws IOException {
+        // GPSBabel 1.5.4 writes names as UTF-8 next to a single byte degree sign, which reads back as mojibake;
+        // TwoNav reads a file without byte order mark and "B  UTF-8" line as ISO-8859-1 and loses the euro sign
         CompeGPSDataFormat format = new CompeGPSDataTrackFormat();
         List<GpxPosition> positions = new ArrayList<>();
         positions.add(position(11.0, 48.0, 1.0, "2011-06-03T11:34:37Z", null));
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        format.write(format.createRoute(Track, "Gr\u00F6\u00DFe \u20AC & <x>", positions), out, 0, 1);
-        String written = new String(out.toByteArray(), Charset.forName("windows-1252"));
+        format.write(format.createRoute(Track, "Gr\u00F6\u00DFe \u20AC \u6771\u4EAC & <x>", positions), out, 0, 1);
+        byte[] bytes = out.toByteArray();
+        assertEquals((byte) 0xEF, bytes[0]);
+        assertEquals((byte) 0xBB, bytes[1]);
+        assertEquals((byte) 0xBF, bytes[2]);
+        String written = new String(bytes, UTF_8);
+        assertTrue(written.startsWith("\uFEFFB  UTF-8\nG  WGS 84\n"), written);
         assertTrue(written.contains("48.0000000000\u00BAN 11.0000000000\u00BAE"));
-        assertTrue(written.contains("t 4294967295|Gr\u00F6\u00DFe \u20AC & <x>|-1|-1\n"));
+        assertTrue(written.contains("t 4294967295|Gr\u00F6\u00DFe \u20AC \u6771\u4EAC & <x>|-1|-1\n"));
 
         ParserContextImpl<GpxRoute> context = new ParserContextImpl<>();
         format.read(new ByteArrayInputStream(out.toByteArray()), context);
-        assertEquals("Gr\u00F6\u00DFe \u20AC & <x>", context.getRoutes().get(0).getName());
+        assertEquals("Gr\u00F6\u00DFe \u20AC \u6771\u4EAC & <x>", context.getRoutes().get(0).getName());
     }
 
     @Test
@@ -291,15 +300,19 @@ public class CompeGPSDataRouteFormatTest {
         return new GpxPosition(longitude, latitude, elevation, null, calendar, description);
     }
 
-    private static final String EXPECTED_TRACK = "G  WGS 84\nU  1\n" +
-            "T  A 48.1234567000\u00BAN 11.5000000000\u00BAE 03-JUN-11 11:34:37 s 520.0 0.0 0.0 0.0 0 -1000.0 -1.0 -1.0 -1.0 -1.0\n" +
+    // TwoNav's dialect: byte order mark, "B  UTF-8", four digit years with milliseconds, a "w" line after each "W"
+    private static final String WRITTEN_HEADER = "\uFEFFB  UTF-8\nG  WGS 84\nU  1\n";
+    private static final String W_LINE = "w  Waypoint,0,-1.0,16777215,255,1,7,,0.0,0,-1,0\n";
+
+    private static final String EXPECTED_TRACK = WRITTEN_HEADER +
+            "T  A 48.1234567000\u00BAN 11.5000000000\u00BAE 03-JUN-2011 11:34:37.000 s 520.0 0.0 0.0 0.0 0 -1000.0 -1.0 -1.0 -1.0 -1.0\n" +
             "t 4294967295|My route x|-1|-1\n" +
-            "T  A 48.2000000000\u00BAS 11.6000000000\u00BAW 01-JAN-70 00:00:00 s -9999.0 0.0 0.0 0.0 0 -1000.0 -1.0 -1.0 -1.0 -1.0\n" +
+            "T  A 48.2000000000\u00BAS 11.6000000000\u00BAW 01-JAN-1970 00:00:00.000 s -9999.0 0.0 0.0 0.0 0 -1000.0 -1.0 -1.0 -1.0 -1.0\n" +
             "F  1234\n";
 
     private static final String EXPECTED_WAYPOINTS =
-            "W  Home A 48.1234567000\u00BAN 11.5000000000\u00BAE 03-JUN-11 11:34:37 520.000000 Sweet home\n" +
-            "W  Two_Words A 48.2000000000\u00BAS 11.6000000000\u00BAW 27-MAR-62 00:00:00 -9999.000000\n";
+            "W  Home A 48.1234567000\u00BAN 11.5000000000\u00BAE 03-JUN-2011 11:34:37.000 520.000000 Sweet home\n" + W_LINE +
+            "W  Two_Words A 48.2000000000\u00BAS 11.6000000000\u00BAW 27-MAR-1962 00:00:00.000 -9999.000000\n" + W_LINE;
 
     private static List<GpxPosition> writePositions() {
         List<GpxPosition> positions = new ArrayList<>();
@@ -314,9 +327,9 @@ public class CompeGPSDataRouteFormatTest {
         for (RouteCharacteristics characteristics : asList(Waypoints, Route, Track)) {
             assertEquals(EXPECTED_TRACK, write(new CompeGPSDataTrackFormat(),
                     new CompeGPSDataTrackFormat().createRoute(characteristics, "My route| x", writePositions())));
-            assertEquals(HEADER + EXPECTED_WAYPOINTS, write(new CompeGPSDataWaypointFormat(),
+            assertEquals(WRITTEN_HEADER + EXPECTED_WAYPOINTS, write(new CompeGPSDataWaypointFormat(),
                     new CompeGPSDataWaypointFormat().createRoute(characteristics, "My route| x", writePositions())));
-            assertEquals(HEADER + "R  16711680,My route| x,1,-1\n" + EXPECTED_WAYPOINTS, write(new CompeGPSDataRouteFormat(),
+            assertEquals(WRITTEN_HEADER + "R  16711680,My route| x,1,-1\n" + EXPECTED_WAYPOINTS, write(new CompeGPSDataRouteFormat(),
                     new CompeGPSDataRouteFormat().createRoute(characteristics, "My route| x", writePositions())));
         }
     }
@@ -328,8 +341,8 @@ public class CompeGPSDataRouteFormatTest {
             positions.add(position(12.0, 49.0, 1.5, null, null));
             String written = write(format, format.createRoute(Route, "Name, with\r\ncomma", positions));
             for (String line : written.split("\n"))
-                assertTrue(line.matches("^[GURW] .*"), line);
-            List<GpxRoute> routes = read(format, written);
+                assertTrue(line.matches("^\uFEFF?[BGURWw] .*"), line);
+            List<GpxRoute> routes = readWritten(format, written);
             assertEquals(1, routes.size());
             GpxRoute route = routes.get(0);
             assertEquals(format instanceof CompeGPSDataRouteFormat ? "Name  with comma" : null, route.getName());
@@ -337,8 +350,8 @@ public class CompeGPSDataRouteFormatTest {
             assertEquals("Home; Sweet home", route.getPosition(0).getDescription());
             assertEquals(millis("2011-06-03T11:34:37Z"), route.getPosition(0).getTime().getTimeInMillis());
             assertEquals(520.0, route.getPosition(0).getElevation(), DELTA);
-            // blanks become "_", which only the TwoNav dialect turns back into blanks
-            assertEquals("Two_Words", route.getPosition(1).getDescription());
+            // blanks become "_", which the TwoNav dialect RouteConverter writes turns back into blanks
+            assertEquals("Two Words", route.getPosition(1).getDescription());
             assertNull(route.getPosition(1).getTime());
             assertNull(route.getPosition(1).getElevation());
             assertNull(route.getPosition(2).getDescription());
@@ -476,6 +489,40 @@ public class CompeGPSDataRouteFormatTest {
     }
 
     @Test
+    public void everyWaypointLineIsFollowedByTheAttributeLineTwoNavNeeds() throws IOException {
+        // TwoNav Land 11.0 takes a "W" line over only when the next line comes: without a "w" line after the
+        // last one, the last point of a route is lost, timed or not
+        for (CompeGPSDataFormat format : asList(new CompeGPSDataWaypointFormat(), new CompeGPSDataRouteFormat())) {
+            String written = write(format, format.createRoute(Route, "Route", writePositions()));
+            String[] lines = written.split("\n");
+            int waypoints = 0;
+            for (int i = 0; i < lines.length; i++) {
+                if (lines[i].startsWith("W  ")) {
+                    waypoints++;
+                    assertTrue(i + 1 < lines.length && lines[i + 1].startsWith("w  "), written);
+                }
+            }
+            assertEquals(2, waypoints);
+            assertTrue(written.endsWith(W_LINE), written);
+            assertEquals(2, readWritten(format, written).get(0).getPositionCount());
+        }
+    }
+
+    @Test
+    public void millisecondsAndYearsBeyond2069SurviveWriteAndRead() throws IOException {
+        // two digit years read back 2070 as 1970, and milliseconds were cut (audit 2026-11-27, OC E2)
+        CompeGPSDataFormat format = new CompeGPSDataTrackFormat();
+        List<GpxPosition> positions = new ArrayList<>();
+        positions.add(position(11.0, 48.0, 1.0, "2071-06-03T11:34:37.250Z", null));
+        positions.add(position(11.1, 48.1, 1.0, "1969-06-03T11:34:37.999Z", null));
+        String written = write(format, format.createRoute(Track, "Track", positions));
+        assertTrue(written.contains(" 03-JUN-2071 11:34:37.250 "), written);
+        GpxRoute route = readWritten(format, written).get(0);
+        assertEquals(millis("2071-06-03T11:34:37.250Z"), route.getPosition(0).getTime().getTimeInMillis());
+        assertEquals(millis("1969-06-03T11:34:37.999Z"), route.getPosition(1).getTime().getTimeInMillis());
+    }
+
+    @Test
     public void trackNameWithLineBreakOrPipeStaysOnTheTrackLine() throws IOException {
         CompeGPSDataFormat format = new CompeGPSDataTrackFormat();
         List<GpxPosition> positions = new ArrayList<>();
@@ -483,9 +530,9 @@ public class CompeGPSDataRouteFormatTest {
         positions.add(position(11.6, 48.2, 2.0, "2011-06-03T11:35:37Z", null));
         String written = write(format, format.createRoute(Track, "Name\r\nwith\0| newline\uFFFE", positions));
         for (String line : written.split("\n"))
-            assertTrue(line.matches("^[GUTtF] .*"), line);
+            assertTrue(line.matches("^\uFEFF?[BGUTtF] .*"), line);
         assertTrue(written.contains("t 4294967295|Name with  newline |-1|-1\n"), written);
-        List<GpxRoute> routes = read(format, written);
+        List<GpxRoute> routes = readWritten(format, written);
         assertEquals(1, routes.size());
         assertEquals(2, routes.get(0).getPositionCount());
     }

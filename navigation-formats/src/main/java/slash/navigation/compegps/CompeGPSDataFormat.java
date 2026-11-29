@@ -70,7 +70,12 @@ import static slash.navigation.gpsbabel.GpsBabelText.humanToDec;
 public abstract class CompeGPSDataFormat extends GpxBackedNavigationFormat {
     private static final Logger log = Logger.getLogger(CompeGPSDataFormat.class.getName());
     private static final Charset WINDOWS_1252 = Charset.forName("windows-1252");
-    private static final String DUMMY_WAYPOINT_DATE_TIME = "27-MAR-62 00:00:00";
+    // the date CompeGPS gives a waypoint without time, written with the four digit year TwoNav uses
+    private static final String DUMMY_WAYPOINT_DATE_TIME = "27-MAR-1962 00:00:00.000";
+    private static final String MISSING_TRACK_POINT_DATE_TIME = "01-JAN-1970 00:00:00.000";
+    // the waypoint attributes TwoNav writes after each "W" line: TwoNav takes a waypoint over only when the
+    // next line comes, so without it the last point of a route is lost (TwoNav Land 11.0, 2026-11-29)
+    private static final String WAYPOINT_ATTRIBUTES = "w  Waypoint,0,-1.0,16777215,255,1,7,,0.0,0,-1,0\n";
     private static final String[] MONTHS = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
     private static final Pattern ATOF = Pattern.compile("^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?");
     // a latitude as CompeGPS writes it: 48.1234567890ºN, the Garmin variant has another degree sign
@@ -476,12 +481,14 @@ public abstract class CompeGPSDataFormat extends GpxBackedNavigationFormat {
         return format(Locale.ROOT, "%.10f%c%c", abs(longitude), DEGREE, longitude >= 0 ? 'E' : 'W');
     }
 
+    /** Date and time as TwoNav writes them: four digit year and milliseconds (audit 2026-11-27, OC E2). */
     private static String formatDateTime(CompactCalendar time) {
         if (time == null)
-            return "01-JAN-70 00:00:00";
-        LocalDateTime dateTime = LocalDateTime.ofEpochSecond(Math.floorDiv(time.getTimeInMillis(), 1000L), 0, UTC);
-        return format(Locale.ROOT, "%02d-%s-%02d %02d:%02d:%02d", dateTime.getDayOfMonth(), MONTHS[dateTime.getMonthValue() - 1],
-                dateTime.getYear() % 100, dateTime.getHour(), dateTime.getMinute(), dateTime.getSecond());
+            return MISSING_TRACK_POINT_DATE_TIME;
+        long millis = time.getTimeInMillis();
+        LocalDateTime dateTime = LocalDateTime.ofEpochSecond(Math.floorDiv(millis, 1000L), 0, UTC);
+        return format(Locale.ROOT, "%02d-%s-%04d %02d:%02d:%02d.%03d", dateTime.getDayOfMonth(), MONTHS[dateTime.getMonthValue() - 1],
+                dateTime.getYear(), dateTime.getHour(), dateTime.getMinute(), dateTime.getSecond(), Math.floorMod(millis, 1000L));
     }
 
     private static boolean hasCoordinates(GpxPosition position) {
@@ -521,7 +528,8 @@ public abstract class CompeGPSDataFormat extends GpxBackedNavigationFormat {
     /**
      * "W" lines as GPSBabel's compegps writer emits them: blanks in the name become "_", a waypoint without
      * name gets "_", which reads back as none. Unlike GPSBabel the time of the waypoint is written, if it has
-     * one, and an unknown altitude as TwoNav writes it.
+     * one, an unknown altitude as TwoNav writes it, and each "W" line is followed by the "w" line TwoNav needs
+     * to take the waypoint over.
      */
     private void writeWaypoints(GpxRoute route, int startIndex, int endIndex, StringBuilder builder) {
         List<GpxPosition> positions = route.getPositions();
@@ -540,6 +548,7 @@ public abstract class CompeGPSDataFormat extends GpxBackedNavigationFormat {
             if (!description.isEmpty())
                 builder.append(' ').append(description);
             builder.append('\n');
+            builder.append(WAYPOINT_ATTRIBUTES);
         }
     }
 
@@ -557,6 +566,9 @@ public abstract class CompeGPSDataFormat extends GpxBackedNavigationFormat {
      */
     public void write(GpxRoute route, OutputStream target, int startIndex, int endIndex) throws IOException {
         StringBuilder builder = new StringBuilder();
+        // TwoNav's dialect: byte order mark and "B  UTF-8"; files without are read as ISO-8859-1 by TwoNav,
+        // which loses the Windows-1252 only characters like the euro sign (D22, TwoNav Land 11.0, 2026-11-29)
+        builder.append('\uFEFF').append("B  UTF-8\n");
         builder.append("G  WGS 84\n");
         builder.append("U  1\n");
         RouteCharacteristics characteristics = getRouteCharacteristics();
@@ -566,9 +578,8 @@ public abstract class CompeGPSDataFormat extends GpxBackedNavigationFormat {
             writeRoute(route, startIndex, endIndex, builder);
         else
             writeTrackPoints(route, startIndex, endIndex, builder);
-        // all text is Windows-1252, the charset the reader assumes without BOM or "B  UTF-8" line. GPSBabel 1.5.4
-        // passes names through as UTF-8 next to a single byte degree sign, which reads back as mojibake -
-        // maintainer 2026-11-19: prefer correct behaviour over GPSBabel 1.5.4 bugs
-        target.write(builder.toString().getBytes(WINDOWS_1252));
+        // GPSBabel 1.5.4 passes names through as UTF-8 next to a single byte degree sign, which reads back as
+        // mojibake - maintainer 2026-11-19: prefer correct behaviour over GPSBabel 1.5.4 bugs
+        target.write(builder.toString().getBytes(UTF_8));
     }
 }
