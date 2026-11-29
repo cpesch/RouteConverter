@@ -482,29 +482,26 @@ public class GarminMapSource5FormatTest {
         return output.toByteArray();
     }
 
-    // what GPSBabel 1.5.4 writes for the route of testWriteExactBytes(), record by record, with semicircles
-    // rounded instead of truncated (D18)
+    // what RouteConverter writes for the route of testWriteExactBytes(), record by record: GPSBabel 1.5.4 with
+    // semicircles rounded instead of truncated (D18), the route only and its points as hidden waypoints (D20)
     private static final String EXPECTED =
             // signature, "D" record for version 5 ('i'), "A" record with program version 5.00
             "4d7352636400" +
             "02000000446900" +
             "1b00000041f401535141004a756c20203320323030330030383a33353a333300" +
-            // waypoint "A": class 0 (user), the description as comment and notes, display 1, colour 0, symbol 18
-            "5c000000574100000000000000000000ffffffffffffffffffffffff0000ffffffff79563422d8822d08010000000000" +
-            "002440646100000000000000000000010000000000000012000000000000000000000000000000000000000000006461" +
+            // route point "A": class 8 (hidden), the description as notes, display 1, colour 0, symbol 18
+            "5a000000574100080000000000000000ffffffffffffffffffffffff0000ffffffff79563422d8822d08010000000000" +
+            "00244000000000000000000000010000000000000012000000000000000000000000000000000000000000006461" +
             "00" +
-            // waypoint "B" without elevation: the name as comment
-            "59000000574200000000000000000000ffffffffffffffffffffffff0000ffffffffcf8a46222fb73f08000000000000" +
-            "00000042000000000000000000000100000000000000120000000000000000000000000000000000000000000000" +
-            // route "Test": bounds, two route points and the link between them, trailer
+            // route point "B" without elevation: class 8 (hidden)
+            "58000000574200080000000000000000ffffffffffffffffffffffff0000ffffffffcf8a46222fb73f08000000000000" +
+            "000000000000000000000000000100000000000000120000000000000000000000000000000000000000000000" +
+            // route "Test": bounds, two route points of class 8 and the link between them, trailer
             "db0000005254657374000000cf8a46222fb73f0801000000000000244079563422d8822d080100000000000024400200" +
-            "00004100000000000000000000ffffffffffffffffffffffff0000ffffffff0003000000000000000000000000000000" +
+            "00004100080000000000000000ffffffffffffffffffffffff0000ffffffff0003000000000000000000000000000000" +
             "00000200000079563422d8822d08010000000000002440cf8a46222fb73f0800000000000000000000cf8a46222fb73f" +
-            "0801000000000000244079563422d8822d080100000000000024404200000000000000000000ffffffffffffffffffff" +
+            "0801000000000000244079563422d8822d080100000000000024404200080000000000000000ffffffffffffffffffff" +
             "ffff0000ffffffff000300000000000000000000000000000000000000000001" +
-            // track "Test": display 1, colour 0, the time of the first point, none for the second
-            "4c00000054546573740001000000000200000079563422d8822d080100000000000024400100f1536500000000000000" +
-            "0000cf8a46222fb73f080000000000000000000000000000000000000000000000" +
             // empty map set name with autoname
             "02000000560001";
 
@@ -524,7 +521,8 @@ public class GarminMapSource5FormatTest {
         // a waypoint is written once per name and position: two places named A are two waypoints (D21)
         assertEquals(2, count(bytes, 'W'));
         assertEquals(1, count(bytes, 'R'));
-        assertEquals(1, count(bytes, 'T'));
+        // a route is written as route only (D20)
+        assertEquals(0, count(bytes, 'T'));
     }
 
     @Test
@@ -541,10 +539,10 @@ public class GarminMapSource5FormatTest {
 
     @Test
     public void testWriteRouteWithoutName() throws IOException {
-        byte[] bytes = write(route(Route, null, position(11.5, 48.1, null, 0x12345678L, "A")));
-        List<GpxRoute> routes = read(bytes);
-        assertEquals("Route12345678", routes.get(1).getName());
-        assertEquals("Track12345678", routes.get(2).getName());
+        List<GpxRoute> routes = read(write(route(Route, null, position(11.5, 48.1, null, 0x12345678L, "A"))));
+        assertEquals("Route12345678", routes.get(0).getName());
+        routes = read(write(route(Track, null, position(11.5, 48.1, null, 0x12345678L, "A"))));
+        assertEquals("Track12345678", routes.get(0).getName());
     }
 
     @Test
@@ -587,10 +585,15 @@ public class GarminMapSource5FormatTest {
                 position(11.5, 48.1, 1.5, 1767261600L, "Ä 1"),
                 position(11.501, 48.101, 2.5, 1767261660L, "ß,2; with desc"),
                 position(-11.502, -48.102, null, 1767261720L, "€ 3"));
-        List<GpxRoute> routes = read(write(route));
-        assertEquals(3, routes.size());
-        assertEquals(asList(Waypoints, Route, Track), asList(routes.get(0).getCharacteristics(),
-                routes.get(1).getCharacteristics(), routes.get(2).getCharacteristics()));
+        // each list in its own form (D20): the route points are hidden waypoints that stay out of the waypoints
+        List<GpxRoute> routes = new ArrayList<>();
+        for (RouteCharacteristics characteristics : asList(Waypoints, Route, Track)) {
+            List<GpxRoute> read = read(write(route(characteristics, route.getName(),
+                    route.getPositions().toArray(new GpxPosition[0]))));
+            assertEquals(1, read.size(), characteristics.name());
+            assertEquals(characteristics, read.get(0).getCharacteristics());
+            routes.add(read.get(0));
+        }
         for (GpxRoute read : routes) {
             assertEquals(3, read.getPositionCount());
             for (int i = 0; i < 3; i++) {
@@ -669,7 +672,8 @@ public class GarminMapSource5FormatTest {
                 position(10.5, 51.5, null, null, "Kreuzung"), position(11.0, 52.0, null, null, "Kreuzung"),
                 position(11.5, 52.5, null, null, "Ziel")));
         List<GpxRoute> routes = read(bytes);
-        GpxRoute route = routes.get(1);
+        assertEquals(1, routes.size());
+        GpxRoute route = routes.get(0);
         assertEquals(Route, route.getCharacteristics());
         assertEquals(4, route.getPositionCount());
         // GPSBabel moved the third route point onto the second one
