@@ -26,16 +26,23 @@ import slash.navigation.converter.gui.helpers.RouteConverterLocales;
 import java.util.*;
 import java.util.logging.Logger;
 
-import static java.util.Collections.singletonList;
 import static java.util.Locale.*;
 import static org.junit.jupiter.api.Assertions.fail;
 
 public class ResourceBundleTest {
     private static final Logger log = Logger.getLogger(ResourceBundleTest.class.getName());
     private final List<Locale> LOCALES = RouteConverterLocales.SUPPORTED_LOCALES;
+    // country-aware candidates (nb_NO, pt_BR) but no root bundle and no default-locale fallback:
+    // reducing a candidate straight to its language (dropping the country) would make BRAZIL
+    // (pt_BR) resolve to RouteConverter_pt.properties (Portugal's translations) and NORWAY_BOKMAL
+    // (nb_NO) find no bundle at all, since there is no country-less RouteConverter_nb.properties.
     private static final ResourceBundle.Control NO_FALLBACK_CONTROL = new ResourceBundle.Control() {
         public List<Locale> getCandidateLocales(String baseName, Locale locale) {
-            return singletonList(Locale.of(locale.getLanguage()));
+            List<Locale> result = new ArrayList<>(super.getCandidateLocales(baseName, locale));
+            // keep ROOT when it is the requested locale (Untranslated): an empty list is an invalid Control
+            if (!locale.equals(ROOT))
+                result.remove(ROOT);
+            return result;
         }
 
         public Locale getFallbackLocale(String baseName, Locale locale) {
@@ -137,23 +144,10 @@ public class ResourceBundleTest {
      */
     @Test
     public void everySupportedLocaleHasBundle() {
-        // country-aware candidates (nb_NO, pt_BR) but neither root bundle nor default locale fallback
-        ResourceBundle.Control noRootControl = new ResourceBundle.Control() {
-            public List<Locale> getCandidateLocales(String baseName, Locale locale) {
-                List<Locale> result = new ArrayList<>(super.getCandidateLocales(baseName, locale));
-                result.remove(Locale.ROOT);
-                return result;
-            }
-
-            public Locale getFallbackLocale(String baseName, Locale locale) {
-                return null;
-            }
-        };
-
         List<Locale> missing = new ArrayList<>();
         for (Locale locale : RouteConverterLocales.SUPPORTED_LOCALES) {
             try {
-                ResourceBundle.getBundle("slash/navigation/converter/gui/RouteConverter", locale, noRootControl);
+                ResourceBundle.getBundle("slash/navigation/converter/gui/RouteConverter", locale, NO_FALLBACK_CONTROL);
             } catch (MissingResourceException e) {
                 missing.add(locale);
             }
