@@ -39,7 +39,9 @@ public class ResourceBundleTest {
     private static final ResourceBundle.Control NO_FALLBACK_CONTROL = new ResourceBundle.Control() {
         public List<Locale> getCandidateLocales(String baseName, Locale locale) {
             List<Locale> result = new ArrayList<>(super.getCandidateLocales(baseName, locale));
-            result.remove(ROOT);
+            // keep ROOT when it is the requested locale (Untranslated): an empty list is an invalid Control
+            if (!locale.equals(ROOT))
+                result.remove(ROOT);
             return result;
         }
 
