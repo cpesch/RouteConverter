@@ -3,7 +3,8 @@ name: Mirror gitea master
 # Keeps github master a superset of the gitea factory master by merging gitea -> github on a
 # schedule. The two masters take commits independently (Dependabot + maintainer on github,
 # factory PRs on gitea), so this is a non-destructive merge, not a force-mirror: a clean merge
-# is pushed, a conflict opens an issue for manual reconciliation.
+# is pushed, a conflict opens an issue for manual reconciliation. RELEASE_NOTES.md merges as
+# union while no release cut is in flight; see the merge step.
 #
 # Secrets: RC_RELEASE_PUSH_TOKEN (github PAT, pushes master) and RC_SITE_GITEA_HOST (gitea host)
 # already exist; GITEA_MIRROR_TOKEN must be added - a gitea token with READ access to
@@ -53,6 +54,21 @@ jobs:
           if [ -z "${new_commits}" ]; then
             echo "github master already contains gitea master; nothing to mirror."
             exit 0
+          fi
+
+          # Both masters append bullets under "## Next release", so a window with release notes
+          # on both sides conflicts on that one hunk (#538: 12 red runs 2026-11-24..28, resolved
+          # by hand by keeping both bullets). A union merge keeps both - but only while neither
+          # side changed a heading: a release cut renames "## Next release", and union would then
+          # drop the other side's bullets into the released section. Set in .git/info/attributes
+          # so it applies to this job only.
+          headings() { git show "$1:RELEASE_NOTES.md" | grep -E '^##+ ' || true; }
+          base="$(git merge-base origin/master gitea/master)"
+          if [ "$(headings origin/master)" = "$(headings "${base}")" ] \
+             && [ "$(headings gitea/master)" = "$(headings "${base}")" ]; then
+            echo 'RELEASE_NOTES.md merge=union' >> .git/info/attributes
+          else
+            echo "RELEASE_NOTES.md headings changed since the merge base; merging it without union."
           fi
 
           echo "Merging gitea/master into github master..."
