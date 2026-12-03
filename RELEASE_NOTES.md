@@ -112,6 +112,7 @@
 - Garmin POI Database (.xcsv) files are read more leniently: names and descriptions in double quotes keep their commas, lines may end with a carriage return only, and a byte order mark, a header line, comment lines starting with # or ; and Windows-1252 text are understood
 - Options and the photo panel no longer fail with an error when the stored time zone is not in the time zone list
 - A photo that cannot be read no longer stops the positions table from painting; it shows no thumbnail instead
+- An invalid value typed into the positions table no longer opens error dialogs in a loop until RouteConverter crashes
 
 ## 3.8 — 2026-11-15
 

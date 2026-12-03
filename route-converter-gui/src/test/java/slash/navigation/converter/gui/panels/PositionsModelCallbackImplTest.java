@@ -35,11 +35,15 @@ import slash.navigation.converter.gui.models.UnitSystemModel;
 import slash.navigation.gpx.GpxPosition;
 import slash.navigation.gui.helpers.WindowHelper;
 
+import javax.swing.SwingUtilities;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 import java.util.ListResourceBundle;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.TimeZone;
+import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -797,6 +801,28 @@ public class PositionsModelCallbackImplTest {
 
         verify(position, atLeast(1)).getTime();
         verify(position).setTime(oldTime);
+    }
+
+    // #484 acceptance: the parse error dialog must not open from inside setValueAt, since the table
+    // is still editing at that point and a queued layout pass re-triggers the parse error through
+    // JTable.columnMarginChanged -> stopCellEditing, looping until StackOverflowError
+    @Test
+    public void parseErrorIsReportedAfterTheEditReturns() throws Exception {
+        timeZoneModel.setTimeZone(ZONE_UTC);
+        PositionsModelCallbackImpl impl = (PositionsModelCallbackImpl) sut;
+        List<String> recordedKeys = new ArrayList<>();
+        BiConsumer<String, Object[]> recordingSink = (key, arguments) -> recordedKeys.add(key);
+        impl.setParseErrorSink(recordingSink);
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertFalse(sut.setValueAt(position, DATE_TIME_COLUMN_INDEX, "not a date"), "rejected value must report not applied");
+            assertTrue(recordedKeys.isEmpty(), "parse error must not be reported before the edit returns");
+        });
+
+        SwingUtilities.invokeAndWait(() -> {});
+
+        assertEquals(1, recordedKeys.size());
+        assertEquals("date-time-format-error", recordedKeys.get(0));
     }
 
     private void runSetTimeTestStep(int column, String toSet, CompactCalendar expectedSet) {
