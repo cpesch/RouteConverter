@@ -113,6 +113,7 @@
 - Options and the photo panel no longer fail with an error when the stored time zone is not in the time zone list
 - A photo that cannot be read no longer stops the positions table from painting; it shows no thumbnail instead
 - An invalid value typed into the positions table no longer opens error dialogs in a loop until RouteConverter crashes
+- Updating an offline map theme no longer leaves behind files that the new download dropped or renamed; before, an old file could keep showing up as an extra theme or, on Linux, as a theme that still used its outdated graphics (#483)
 
 ## 3.8 — 2026-11-15
 
