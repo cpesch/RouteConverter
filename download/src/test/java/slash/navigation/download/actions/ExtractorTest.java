@@ -33,6 +33,7 @@ import java.util.zip.ZipOutputStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /**
  * Tests that {@link Extractor} removes files a newer zip dropped or renamed from an earlier
@@ -131,5 +132,55 @@ public class ExtractorTest {
 
         assertTrue(userAdded.exists());
         assertEquals("user", readFile(userAdded));
+    }
+
+    @Test
+    public void extractSkipsAStaleFileItCannotDelete() throws IOException {
+        File v1 = zipOf("A/stale.xml", "v1", "B/other.xml", "other");
+        new Extractor(NOOP_LISTENER).extract(v1, tmp);
+
+        File staleDirectory = new File(tmp, "A");
+        File staleFile = new File(staleDirectory, "stale.xml");
+        assertTrue(staleFile.exists());
+
+        // deletion is governed by the parent directory's write permission on a POSIX file
+        // system, not the file's own permissions; probe that removing it actually takes effect
+        // before relying on it, since a root-run test would bypass the permission check
+        assertTrue(staleDirectory.setWritable(false));
+        boolean deletionIsBlocked = !staleFile.delete();
+        assumeFalse(!deletionIsBlocked, "cannot make deletion fail in this environment (running as root?)");
+
+        try {
+            File v2 = zipOf("B/other.xml", "other");
+            new Extractor(NOOP_LISTENER).extract(v2, tmp);
+
+            assertTrue(staleFile.exists());
+        } finally {
+            assertTrue(staleDirectory.setWritable(true));
+        }
+    }
+
+    @Test
+    public void extractRemovesACaseCollisionLeftOverFromBeforeThisClassTrackedAManifest() throws IOException {
+        // simulate a file that went stale under an older, pre-manifest version of RouteConverter:
+        // it is on disk, but no .rc-extracted-files manifest recorded it
+        File staleFile = new File(tmp, "T/Totm.xml");
+        assertTrue(staleFile.getParentFile().mkdirs());
+        try (FileOutputStream out = new FileOutputStream(staleFile)) {
+            out.write("stale".getBytes(StandardCharsets.UTF_8));
+        }
+
+        File v2 = zipOf("T/TOTM.xml", "v2");
+        new Extractor(NOOP_LISTENER).extract(v2, tmp);
+
+        File themeDirectory = new File(tmp, "T");
+        File[] xmlFiles = themeDirectory.listFiles((dir, name) -> name.toLowerCase().endsWith(".xml"));
+        assertEquals(1, xmlFiles.length);
+        assertEquals("v2", readFile(xmlFiles[0]));
+
+        if (!isCaseInsensitiveFileSystem(tmp)) {
+            assertEquals("TOTM.xml", xmlFiles[0].getName());
+            assertFalse(staleFile.exists());
+        }
     }
 }

@@ -137,7 +137,37 @@ public class Extractor {
             }
         }
 
+        removeCaseCollisionsOnDisk(destination, extractedPaths);
+
         saveManifest(manifestFile, extractedPaths);
+    }
+
+    /**
+     * Catches a case-renamed stale file (e.g. Totm.xml next to a just-written TOTM.xml) that the
+     * manifest-based check above cannot see because it predates this class ever writing a
+     * manifest, so an upgrade self-heals the exact GitHub #483 scenario on its very next extract
+     * instead of only preventing new occurrences. Scoped to a literal case-insensitive name
+     * collision with a file the current zip just wrote, which is why this is safe without a
+     * manifest: a pre-existing file does not by chance share a name with a freshly extracted one
+     * unless it is a leftover from an earlier extract of the same logical download.
+     */
+    private void removeCaseCollisionsOnDisk(File destination, Set<String> extractedPaths) {
+        for (String path : extractedPaths) {
+            File extractedFile = new File(destination, path);
+            File parent = extractedFile.getParentFile();
+            File[] siblings = parent != null ? parent.listFiles() : null;
+            if (siblings == null)
+                continue;
+
+            for (File sibling : siblings) {
+                if (!sibling.getName().equalsIgnoreCase(extractedFile.getName()))
+                    continue;
+                if (sibling.getName().equals(extractedFile.getName()))
+                    continue;
+                if (!isSameFile(sibling, extractedFile))
+                    deleteStaleFile(sibling);
+            }
+        }
     }
 
     private static Set<String> loadManifest(File manifestFile) throws IOException {
