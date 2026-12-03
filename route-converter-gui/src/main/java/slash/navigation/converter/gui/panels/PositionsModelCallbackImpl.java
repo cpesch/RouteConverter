@@ -35,6 +35,7 @@ import slash.navigation.converter.gui.models.TimeZoneModel;
 import javax.swing.*;
 import java.text.MessageFormat;
 import java.util.*;
+import java.util.function.BiConsumer;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
@@ -59,8 +60,20 @@ public class PositionsModelCallbackImpl implements PositionsModelCallback {
 
     private final TimeZoneModel timeZoneModel;
 
+    // package-private so tests can replace it; no running GUI in unit tests, so no dialog there
+    BiConsumer<String, Object[]> parseErrorSink = (messageBundleKey, arguments) -> {
+        BaseRouteConverter instance = BaseRouteConverter.getInstance();
+        if (instance != null)
+            showError(instance.getFrame(), MessageFormat.format(BaseRouteConverter.getBundle().getString(messageBundleKey), arguments),
+                    BaseRouteConverter.getTitle());
+    };
+
     public PositionsModelCallbackImpl(TimeZoneModel timeZoneModel) {
         this.timeZoneModel = timeZoneModel;
+    }
+
+    void setParseErrorSink(BiConsumer<String, Object[]> parseErrorSink) {
+        this.parseErrorSink = parseErrorSink;
     }
 
     public String getStringAt(NavigationPosition position, int columnIndex) {
@@ -374,11 +387,11 @@ public class PositionsModelCallbackImpl implements PositionsModelCallback {
         showParseError(messageBundleKey, stringValue);
     }
 
-    // no running GUI in unit tests, so no dialog there
+    // defers showing the dialog until after the edit returns and the cell editor is removed, so
+    // that a queued layout pass doesn't see the table still editing and re-trigger the parse
+    // error through JTable.columnMarginChanged -> stopCellEditing (#484: that loop ran until
+    // StackOverflowError)
     private void showParseError(String messageBundleKey, Object... arguments) {
-        BaseRouteConverter instance = BaseRouteConverter.getInstance();
-        if (instance != null)
-            showError(instance.getFrame(), MessageFormat.format(BaseRouteConverter.getBundle().getString(messageBundleKey), arguments),
-                    BaseRouteConverter.getTitle());
+        SwingUtilities.invokeLater(() -> parseErrorSink.accept(messageBundleKey, arguments));
     }
 }
