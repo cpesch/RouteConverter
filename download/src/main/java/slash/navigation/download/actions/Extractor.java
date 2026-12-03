@@ -25,6 +25,11 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -44,6 +49,11 @@ import static slash.common.type.CompactCalendar.fromMillis;
  */
 public class Extractor {
     private static final Logger log = getLogger(Extractor.class.getName());
+    // bookkeeping file written at the root of an extract destination: the zip entry paths this
+    // class wrote there on the last extract, so a later update can remove files the new zip
+    // dropped or renamed (GitHub #483) without ever touching a file no download wrote
+    static final String MANIFEST_FILE_NAME = ".rc-extracted-files";
+
     private final CopierListener listener;
 
     public Extractor(CopierListener listener) {
@@ -52,6 +62,7 @@ public class Extractor {
 
     private void doExtract(File tempFile, File destination, boolean flatten) throws IOException {
         File canonicalDestination = destination.getCanonicalFile();
+        Set<String> extractedPaths = flatten ? null : new LinkedHashSet<>();
         try (ZipInputStream zipInputStream = new ZipInputStream(new FileInputStream(tempFile))) {
             ZipEntry entry = zipInputStream.getNextEntry();
             while (entry != null) {
@@ -82,17 +93,89 @@ public class Extractor {
                     }
                     setLastModified(extracted, fromMillis(entry.getTime()));
 
+                    if (extractedPaths != null)
+                        extractedPaths.add(entry.getName());
+
                     zipInputStream.closeEntry();
                 }
 
                 entry = zipInputStream.getNextEntry();
             }
         }
+
+        if (extractedPaths != null)
+            removeFilesDroppedByUpdate(canonicalDestination, extractedPaths);
     }
 
     private void handleDirectory(File directory, ZipEntry entry) throws IOException {
         ensureDirectory(directory.getPath());
         setLastModified(directory, fromMillis(entry.getTime()));
+    }
+
+    /**
+     * Removes files that an earlier extract into {@code destination} wrote but the zip just
+     * extracted there no longer contains, then records {@code extractedPaths} for next time.
+     * Only ever acts on paths this class itself previously wrote into this destination.
+     */
+    private void removeFilesDroppedByUpdate(File destination, Set<String> extractedPaths) throws IOException {
+        File manifestFile = new File(destination, MANIFEST_FILE_NAME);
+        Set<String> previouslyExtracted = loadManifest(manifestFile);
+
+        for (String previous : previouslyExtracted) {
+            if (extractedPaths.contains(previous))
+                continue;
+
+            File previousFile = new File(destination, previous);
+            String renamedTo = findCaseInsensitiveMatch(extractedPaths, previous);
+            if (renamedTo == null) {
+                deleteStaleFile(previousFile);
+            } else if (!isSameFile(previousFile, new File(destination, renamedTo))) {
+                // same name except for case: a case-insensitive file system already overwrote
+                // this file in place when the new entry was written; a case-sensitive one left
+                // it behind as a distinct, now-stale file (GitHub #483)
+                deleteStaleFile(previousFile);
+            }
+        }
+
+        saveManifest(manifestFile, extractedPaths);
+    }
+
+    private static Set<String> loadManifest(File manifestFile) throws IOException {
+        if (!manifestFile.exists())
+            return new LinkedHashSet<>();
+        return new LinkedHashSet<>(Files.readAllLines(manifestFile.toPath(), StandardCharsets.UTF_8));
+    }
+
+    private static void saveManifest(File manifestFile, Set<String> extractedPaths) throws IOException {
+        Files.write(manifestFile.toPath(), extractedPaths, StandardCharsets.UTF_8);
+    }
+
+    private static String findCaseInsensitiveMatch(Set<String> paths, String path) {
+        String lowerCasePath = path.toLowerCase(Locale.ROOT);
+        for (String candidate : paths)
+            if (candidate.toLowerCase(Locale.ROOT).equals(lowerCasePath))
+                return candidate;
+        return null;
+    }
+
+    private static boolean isSameFile(File a, File b) {
+        if (!a.exists())
+            return false;
+        try {
+            return Files.isSameFile(a.toPath(), b.toPath());
+        } catch (IOException e) {
+            // cannot tell -- leave the file in place rather than risk deleting the wrong one
+            log.warning(format("Cannot determine if %s and %s are the same file, leaving %s in place: %s", a, b, a, e));
+            return true;
+        }
+    }
+
+    private void deleteStaleFile(File file) {
+        if (!file.exists())
+            return;
+        log.info(format("Removing %s left over from an earlier extract that the current zip no longer contains", file));
+        if (!file.delete())
+            log.warning(format("Cannot remove stale file %s left over from an earlier extract; it may be locked", file));
     }
 
     public void flatten(File tempFile, File destination) throws IOException {
