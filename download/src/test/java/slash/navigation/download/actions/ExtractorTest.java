@@ -183,4 +183,19 @@ public class ExtractorTest {
             assertFalse(staleFile.exists());
         }
     }
+
+    @Test
+    public void extractKeepsBothEntriesOfAZipDifferingOnlyByCase() throws IOException {
+        // the zip itself ships two entries differing only by case; on a case-insensitive file
+        // system the second overwrites the first in place, so nothing is stale to begin with
+        assumeFalse(isCaseInsensitiveFileSystem(tmp));
+
+        File v1 = zipOf("T/Foo.xml", "lower", "T/FOO.xml", "upper");
+        new Extractor(NOOP_LISTENER).extract(v1, tmp);
+
+        assertTrue(new File(tmp, "T/Foo.xml").exists());
+        assertTrue(new File(tmp, "T/FOO.xml").exists());
+        assertEquals("lower", readFile(new File(tmp, "T/Foo.xml")));
+        assertEquals("upper", readFile(new File(tmp, "T/FOO.xml")));
+    }
 }

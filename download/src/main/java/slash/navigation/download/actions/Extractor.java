@@ -116,12 +116,26 @@ public class Extractor {
      * Removes files that an earlier extract into {@code destination} wrote but the zip just
      * extracted there no longer contains, then records {@code extractedPaths} for next time.
      * Only ever acts on paths this class itself previously wrote into this destination.
+     * <p>
+     * {@code destination} is not necessarily exclusive to one logical download: a data source
+     * directory is shared by every uri that resolves to the same parent folder (several theme
+     * zips in one themes directory, several map zips in one region folder). A manifest entry is
+     * therefore only a deletion candidate when its top-level path is one the current zip itself
+     * writes to -- entries under a top-level path the current zip does not touch belong to a
+     * different logical download sharing this destination and are kept untouched in the manifest.
      */
     private void removeFilesDroppedByUpdate(File destination, Set<String> extractedPaths) throws IOException {
         File manifestFile = new File(destination, MANIFEST_FILE_NAME);
         Set<String> previouslyExtracted = loadManifest(manifestFile);
+        Set<String> currentTopLevelPaths = topLevelPathsOf(extractedPaths);
 
+        Set<String> manifestToKeep = new LinkedHashSet<>();
         for (String previous : previouslyExtracted) {
+            if (!currentTopLevelPaths.contains(topLevelPathOf(previous))) {
+                manifestToKeep.add(previous);
+                continue;
+            }
+
             if (extractedPaths.contains(previous))
                 continue;
 
@@ -139,7 +153,20 @@ public class Extractor {
 
         removeCaseCollisionsOnDisk(destination, extractedPaths);
 
-        saveManifest(manifestFile, extractedPaths);
+        manifestToKeep.addAll(extractedPaths);
+        saveManifest(manifestFile, manifestToKeep);
+    }
+
+    private static String topLevelPathOf(String path) {
+        int separator = path.indexOf('/');
+        return separator < 0 ? path : path.substring(0, separator);
+    }
+
+    private static Set<String> topLevelPathsOf(Set<String> paths) {
+        Set<String> result = new LinkedHashSet<>();
+        for (String path : paths)
+            result.add(topLevelPathOf(path));
+        return result;
     }
 
     /**
@@ -159,15 +186,27 @@ public class Extractor {
             if (siblings == null)
                 continue;
 
+            String directory = directoryOf(path);
             for (File sibling : siblings) {
                 if (!sibling.getName().equalsIgnoreCase(extractedFile.getName()))
                     continue;
                 if (sibling.getName().equals(extractedFile.getName()))
                     continue;
+                // the current zip itself may contain two entries differing only by case
+                // (e.g. Foo.xml and FOO.xml): that sibling was just written by this extract,
+                // not left over from an earlier one, so it must not be treated as stale
+                String siblingPath = directory.isEmpty() ? sibling.getName() : directory + "/" + sibling.getName();
+                if (extractedPaths.contains(siblingPath))
+                    continue;
                 if (!isSameFile(sibling, extractedFile))
                     deleteStaleFile(sibling);
             }
         }
+    }
+
+    private static String directoryOf(String path) {
+        int separator = path.lastIndexOf('/');
+        return separator < 0 ? "" : path.substring(0, separator);
     }
 
     private static Set<String> loadManifest(File manifestFile) throws IOException {
