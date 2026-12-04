@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Tests that {@link Extractor} removes files a newer zip dropped or renamed from an earlier
@@ -145,8 +146,11 @@ public class ExtractorTest {
 
         // deletion is governed by the parent directory's write permission on a POSIX file
         // system, not the file's own permissions; probe that removing it actually takes effect
-        // before relying on it, since a root-run test would bypass the permission check
-        assertTrue(staleDirectory.setWritable(false));
+        // before relying on it, since a root-run test would bypass the permission check. On
+        // some platforms (observed on Windows) even making the directory read-only can fail,
+        // since a directory's read-only attribute does not gate deletion of its children there
+        // the same way POSIX write permission does -- skip rather than fail in that case.
+        assumeTrue(staleDirectory.setWritable(false), "cannot make directory read-only in this environment");
         boolean deletionIsBlocked = !staleFile.delete();
         assumeFalse(!deletionIsBlocked, "cannot make deletion fail in this environment (running as root?)");
 
