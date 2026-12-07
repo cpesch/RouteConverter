@@ -19,10 +19,21 @@
 */
 package slash.navigation.excel;
 
+import org.apache.poi.ss.usermodel.FormulaError;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static slash.navigation.excel.ColumnType.Elevation;
+import static slash.navigation.excel.ColumnType.Heartbeat;
+import static slash.navigation.excel.ColumnType.Latitude;
+import static slash.navigation.excel.ColumnType.Longitude;
+import static slash.navigation.excel.ColumnType.Speed;
 
 /**
  * Tests {@link ExcelPosition} through its in-memory workbook constructor (no files).
@@ -67,5 +78,84 @@ public class ExcelPositionTest {
         ExcelPosition position = new ExcelPosition(0.0, 0.0, null, null, null, null);
 
         assertNotNull(position.getRow());
+    }
+
+    private static Row createRow() {
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet("sheet");
+        return sheet.createRow(0);
+    }
+
+    @Test
+    public void textSpeedThatIsANumberIsRead() {
+        ColumnTypeToRowIndexMapping mapping = ColumnTypeToRowIndexMapping.DEFAULT.copy();
+        Row row = createRow();
+        row.createCell(mapping.getIndex(Speed)).setCellValue("12,5");
+
+        ExcelPosition position = new ExcelPosition(row, mapping);
+
+        assertEquals(12.5, position.getSpeed(), 0.0);
+    }
+
+    @Test
+    public void textSpeedThatIsNoNumberReadsAsNull() {
+        ColumnTypeToRowIndexMapping mapping = ColumnTypeToRowIndexMapping.DEFAULT.copy();
+        Row row = createRow();
+        row.createCell(mapping.getIndex(Speed)).setCellValue("fast");
+
+        ExcelPosition position = new ExcelPosition(row, mapping);
+
+        assertNull(position.getSpeed());
+    }
+
+    @Test
+    public void textCoordinatesAreRead() {
+        ColumnTypeToRowIndexMapping mapping = ColumnTypeToRowIndexMapping.DEFAULT.copy();
+        Row row = createRow();
+        row.createCell(mapping.getIndex(Longitude)).setCellValue("13.5");
+        row.createCell(mapping.getIndex(Latitude)).setCellValue("48.5");
+
+        ExcelPosition position = new ExcelPosition(row, mapping);
+
+        assertEquals(13.5, position.getLongitude(), 0.0);
+        assertEquals(48.5, position.getLatitude(), 0.0);
+    }
+
+    @Test
+    public void booleanAndErrorCellsReadAsNull() {
+        ColumnTypeToRowIndexMapping mapping = ColumnTypeToRowIndexMapping.DEFAULT.copy();
+        Row row = createRow();
+        row.createCell(mapping.getIndex(Elevation)).setCellValue(true);
+        row.createCell(mapping.getIndex(Speed)).setCellErrorValue(FormulaError.NA.getCode());
+
+        ExcelPosition position = new ExcelPosition(row, mapping);
+
+        assertNull(position.getElevation());
+        assertNull(position.getSpeed());
+    }
+
+    @Test
+    public void formulaWithNumericResultIsRead() {
+        ColumnTypeToRowIndexMapping mapping = ColumnTypeToRowIndexMapping.DEFAULT.copy();
+        Row row = createRow();
+        row.createCell(mapping.getIndex(Elevation)).setCellFormula("1+2");
+        Workbook workbook = row.getSheet().getWorkbook();
+        workbook.getCreationHelper().createFormulaEvaluator().evaluateAll();
+
+        ExcelPosition position = new ExcelPosition(row, mapping);
+
+        assertEquals(3.0, position.getElevation(), 0.0);
+    }
+
+    @Test
+    public void textHeartbeatThatIsANumberIsRead() {
+        ColumnTypeToRowIndexMapping mapping = ColumnTypeToRowIndexMapping.DEFAULT.copy();
+        mapping.add(9, Heartbeat);
+        Row row = createRow();
+        row.createCell(mapping.getIndex(Heartbeat)).setCellValue("120");
+
+        ExcelPosition position = new ExcelPosition(row, mapping);
+
+        assertEquals((short) 120, position.getHeartBeat());
     }
 }
