@@ -53,6 +53,7 @@
 
 ### Fixes
 
+- Selecting a map in the Maps dialog right after the start, before the routing data catalog has loaded, no longer crashes RouteConverter
 - Garmin MapSource 5.x (.mps) files: saving a waypoint list, a route or a track writes only that list, no longer a route and a track besides
 - Garmin MapSource 6.x (.gdb) files: saving a waypoint list, a route or a track writes only that list, no longer a route and a track besides; points that exist only in a route are written as hidden route points, as MapSource does, so saving a file again no longer adds waypoints and BaseCamp no longer lists the route points as waypoints. Reading such a file, the turn points of a calculated route no longer show up as waypoints
 - CompeGPS and TwoNav (.trk, .rte, .wpt) files are now written the way TwoNav writes them, as UTF-8: TwoNav shows the euro sign and every other character, and no longer drops the last point of a route; years after 2069 and milliseconds are kept

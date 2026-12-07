@@ -228,4 +228,31 @@ public class BRouterTest {
         assertEquals("trekking", router.getSnapTravelMode(new TravelMode("trekking")).name());
         assertEquals(router.getPreferredTravelMode().name(), router.getSnapTravelMode(null).name());
     }
+
+    @Test
+    public void remainingDownloadSizeIsZeroWithoutSegments() {
+        BRouter routerWithoutSegments = new BRouter(null);
+        MapDescriptor descriptor = mock(MapDescriptor.class);
+        when(descriptor.getBoundingBox()).thenReturn(new BoundingBox(11.0, 49.0, 10.0, 48.0));
+
+        assertEquals(0L, routerWithoutSegments.calculateRemainingDownloadSize(asList(descriptor)));
+    }
+
+    @Test
+    public void coverageTilesAreEmptyWithoutSegments() {
+        BRouter routerWithoutSegments = new BRouter(null);
+
+        Map<BoundingBox, Boolean> coverageTiles = routerWithoutSegments.getCoverageTiles(new BoundingBox(11.0, 49.0, 10.0, 48.0));
+
+        assertTrue(coverageTiles.isEmpty());
+    }
+
+    @Test
+    public void downloadRoutingDataDoesNothingWithoutSegments() {
+        BRouter routerWithoutSegments = new BRouter(null);
+        MapDescriptor descriptor = mock(MapDescriptor.class);
+        when(descriptor.getBoundingBox()).thenReturn(new BoundingBox(11.0, 49.0, 10.0, 48.0));
+
+        routerWithoutSegments.downloadRoutingData(asList(descriptor));
+    }
 }
