@@ -26,7 +26,6 @@ import com.intellij.uiDesigner.core.Spacer;
 import slash.common.helpers.APIKeyRegistry;
 import slash.common.helpers.TimeZoneAndId;
 import slash.common.helpers.TimeZoneAndIds;
-import slash.navigation.babel.BabelFormat;
 import slash.navigation.columbus.ColumbusV1000Device;
 import slash.navigation.common.DegreeFormat;
 import slash.navigation.common.NumberPattern;
@@ -90,7 +89,6 @@ import static slash.navigation.converter.gui.models.FixMapMode.*;
 import static slash.navigation.googlemaps.GoogleMapsServer.*;
 import static slash.navigation.gui.helpers.JMenuHelper.setMnemonic;
 import static slash.navigation.gui.helpers.UIHelper.chooseDirectory;
-import static slash.navigation.gui.helpers.UIHelper.chooseFile;
 import static slash.navigation.gui.helpers.UIHelper.AUTOMATIC_LOOK_AND_FEEL;
 import static slash.navigation.gui.helpers.UIHelper.DARK_LOOK_AND_FEEL;
 import static slash.navigation.gui.helpers.UIHelper.LIGHT_LOOK_AND_FEEL;
@@ -117,8 +115,6 @@ public class OptionsDialog extends SimpleDialog {
     private JButton buttonChooseMapsPath;
     private JTextField textFieldThemesPath;
     private JButton buttonChooseThemesPath;
-    private JTextField textFieldBabelPath;
-    private JButton buttonChooseBabelPath;
     private JCheckBox checkBoxAvoidBridges;
     private JCheckBox checkBoxAvoidFerries;
     private JCheckBox checkBoxAvoidMotorways;
@@ -290,26 +286,6 @@ public class OptionsDialog extends SimpleDialog {
             }
             FixMapMode fixMapMode = (FixMapMode) e.getItem();
             r.getMapPreferencesModel().getFixMapModeModel().setFixMapMode(fixMapMode);
-        });
-
-        textFieldBabelPath.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) {
-                BabelFormat.setBabelPathPreference(textFieldBabelPath.getText());
-            }
-
-            public void removeUpdate(DocumentEvent e) {
-                insertUpdate(e);
-            }
-
-            public void changedUpdate(DocumentEvent e) {
-                insertUpdate(e);
-            }
-        });
-        textFieldBabelPath.setText(BabelFormat.getBabelPathPreference());
-        buttonChooseBabelPath.addActionListener(new FrameAction() {
-            public void run() {
-                chooseBabelPath();
-            }
         });
 
         Border validApiKeyBorder = textFieldGoogleApiKey.getBorder();
@@ -739,14 +715,6 @@ public class OptionsDialog extends SimpleDialog {
         File directory = chooseDirectory(BaseRouteConverter.getInstance().getFrame(), getBundle().getString(titleKey), currentPath);
         if (directory != null) {
             textField.setText(directory.getAbsolutePath());
-        }
-    }
-
-    private void chooseBabelPath() {
-        File selected = chooseFile(BaseRouteConverter.getInstance().getFrame(), getBundle().getString("choose-gpsbabel-path"),
-                BabelFormat.getBabelPathPreference());
-        if (selected != null) {
-            textFieldBabelPath.setText(selected.getAbsolutePath());
         }
     }
 
@@ -1269,7 +1237,7 @@ public class OptionsDialog extends SimpleDialog {
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
         final JPanel panel26 = new JPanel();
-        panel26.setLayout(new GridLayoutManager(5, 1, new Insets(5, 0, 0, 0), -1, -1));
+        panel26.setLayout(new GridLayoutManager(4, 1, new Insets(5, 0, 0, 0), -1, -1));
         tabbedPane1.addTab(this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "paths-services-options-tab"),
                 panel26);
         final JPanel panel27 = new JPanel();
@@ -1321,45 +1289,9 @@ public class OptionsDialog extends SimpleDialog {
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         final JPanel panel29 = new JPanel();
         panel29.setLayout(new GridLayoutManager(1, 1, new Insets(0, 0, 0, 0), -1, -1));
-        panel26.add(panel29, new GridConstraints(4, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
+        panel26.add(panel29, new GridConstraints(3, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_WANT_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_WANT_GROW, null, null, null, 0, false));
-        final JPanel panel30 = new JPanel();
-        panel30.setLayout(new GridLayoutManager(4, 3, new Insets(3, 3, 3, 3), -1, -1));
-        panel26.add(panel30, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
-                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
-                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
-        final JLabel label42 = new JLabel();
-        this.$$$loadLabelText$$$(label42,
-                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "gpsbabel-options"));
-        panel30.add(label42,
-                new GridConstraints(0, 0, 1, 2, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
-                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JSeparator separator10 = new JSeparator();
-        panel30.add(separator10, new GridConstraints(1, 0, 1, 3, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
-                GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_WANT_GROW, null, null, null, 0, false));
-        final JLabel label43 = new JLabel();
-        this.$$$loadLabelText$$$(label43,
-                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "gpsbabel-path"));
-        panel30.add(label43,
-                new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
-                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        textFieldBabelPath = new JTextField();
-        panel30.add(textFieldBabelPath, new GridConstraints(2, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
-                GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, new Dimension(150, -1), null, 0, false));
-        buttonChooseBabelPath = new JButton();
-        buttonChooseBabelPath.setHideActionText(true);
-        buttonChooseBabelPath.setIcon(new ImageIcon(getClass().getResource("/slash/navigation/converter/gui/16/open-action.png")));
-        buttonChooseBabelPath.setToolTipText(
-                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "choose-gpsbabel-path"));
-        panel30.add(buttonChooseBabelPath,
-                new GridConstraints(2, 2, 1, 1, GridConstraints.ANCHOR_EAST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
-                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JPanel panel31 = new JPanel();
-        panel31.setLayout(new GridLayoutManager(1, 1, new Insets(6, 0, 0, 0), -1, -1));
-        panel30.add(panel31, new GridConstraints(3, 0, 1, 3, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
-                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
-                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         final JPanel panel32 = new JPanel();
         panel32.setLayout(new GridLayoutManager(4, 3, new Insets(3, 3, 3, 3), -1, -1));
         panel26.add(panel32, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
@@ -1389,7 +1321,7 @@ public class OptionsDialog extends SimpleDialog {
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         final JPanel panel34 = new JPanel();
         panel34.setLayout(new GridLayoutManager(6, 2, new Insets(3, 3, 3, 3), -1, -1));
-        panel26.add(panel34, new GridConstraints(3, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
+        panel26.add(panel34, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         textFieldGoogleApiKey = new JTextField();

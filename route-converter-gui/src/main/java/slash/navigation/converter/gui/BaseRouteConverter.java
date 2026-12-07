@@ -41,7 +41,6 @@ import slash.navigation.datasources.DataSource;
 import slash.navigation.datasources.DataSourceManager;
 import slash.navigation.download.Download;
 import slash.navigation.download.DownloadManager;
-import slash.navigation.download.Checksum;
 import slash.navigation.download.FileAndChecksum;
 import slash.navigation.feedback.domain.RouteFeedback;
 import slash.navigation.gui.Application;
@@ -105,7 +104,6 @@ import static slash.navigation.converter.gui.models.LocalActionConstants.POSITIO
 import static slash.navigation.datasources.DataSourceManager.FORMAT_XML;
 import static slash.navigation.datasources.DataSourceManager.V1;
 import static slash.navigation.download.Action.Copy;
-import static slash.navigation.download.Action.Extract;
 import static slash.navigation.gui.helpers.JMenuHelper.findItem;
 import static slash.navigation.gui.helpers.JMenuHelper.findMenu;
 import static slash.navigation.gui.helpers.UIHelper.*;
@@ -1417,20 +1415,11 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
 
     protected void downloadDependencies() {
         if (isMac() || isWindows()) {
-            // GPSBabel 1.10.0 no longer reads TomTom POI, MapSource 5, PCX5, CompeGPS and other formats
-            // that RouteConverter passes to GPSBabel, so stay with 1.5.4; drop the entry of a prerelease
-            // that downloaded 1.10.0
+            // every format RouteConverter read and wrote with GPSBabel is read and written natively now
+            // (spec 00083), so GPSBabel is no longer downloaded; drop the queue entries of earlier versions.
+            // The zip files stay on the server for RouteConverter 3.8 and older
             getDownloadManager().removeDownload(THIRDPARTY_URL + "gpsbabel-1.10.0-" + getOperationSystem() + ".zip");
-
-            File directory = getApplicationDirectory("thirdparty/gpsbabel");
-            File executable = new File(directory, isWindows() ? "gpsbabel.exe" : "gpsbabel");
-            // content length + SHA-1 of the extracted gpsbabel binary; last modified omitted (timezone-dependent)
-            Checksum checksum = isWindows()
-                    ? new Checksum(null, 1903616L, "5EA41DED616F17DCC2B52C5C86C82B9211592A61")
-                    : new Checksum(null, 2634236L, "A985795384A707228697FB29F23FF6F74F4EE40D");
-            getDownloadManager().executeDownload("GPSBabel for " + getOperationSystem(),
-                    THIRDPARTY_URL + "gpsbabel-" + getOperationSystem() + ".zip",
-                    Extract, directory, singletonList(new FileAndChecksum(executable, checksum)), null);
+            getDownloadManager().removeDownload(THIRDPARTY_URL + "gpsbabel-" + getOperationSystem() + ".zip");
         }
     }
 
