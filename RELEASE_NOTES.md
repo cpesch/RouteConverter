@@ -110,6 +110,7 @@
 - A photo that cannot be read no longer stops the positions table from painting; it shows no thumbnail instead
 - An invalid value typed into the positions table no longer opens error dialogs in a loop until RouteConverter crashes
 - Updating an offline map theme no longer leaves behind files that the new download dropped or renamed; before, an old file could keep showing up as an extra theme or, on Linux, as a theme that still used its outdated graphics (#483)
+- Excel files with text in a column that holds numbers, such as speed or coordinates, no longer crash RouteConverter when they are opened; text that is a number is read as that number
 
 ## 3.8 — 2026-11-15
 

@@ -31,6 +31,7 @@ import slash.navigation.gpx.GpxPosition;
 import static org.apache.poi.ss.usermodel.CellType.NUMERIC;
 import static slash.common.io.Transfer.parseCalendar;
 import static slash.common.io.Transfer.parseCombinedCoordinates;
+import static slash.common.io.Transfer.parseDouble;
 import static slash.common.io.Transfer.toDouble;
 import static slash.common.type.CompactCalendar.fromDate;
 import static slash.navigation.base.ExtendedSensorNavigationPosition.transferExtendedSensorData;
@@ -89,31 +90,56 @@ public class ExcelPosition extends BaseNavigationPosition implements ExtendedSen
         return index != null ? row.getCell(index) : null;
     }
 
+    // a FORMULA cell has no value of its own; its effective type is the type of its cached result
+    private static CellType effectiveType(Cell cell) {
+        CellType cellType = cell.getCellType();
+        return cellType.equals(CellType.FORMULA) ? cell.getCachedFormulaResultType() : cellType;
+    }
+
     private Double getCellAsDouble(ColumnType type) {
         Cell cell = getCell(type);
-        return cell != null ? cell.getNumericCellValue() : null;
+        if (cell == null)
+            return null;
+        CellType cellType = effectiveType(cell);
+        if (cellType.equals(NUMERIC))
+            return cell.getNumericCellValue();
+        if (cellType.equals(CellType.STRING))
+            return parseDouble(cell.getStringCellValue(), false);
+        return null;
     }
 
     private Short getCellAsShort(ColumnType type) {
-        Cell cell = getCell(type);
-        return cell != null ? Double.valueOf(cell.getNumericCellValue()).shortValue() : null;
+        Double value = getCellAsDouble(type);
+        return value != null ? value.shortValue() : null;
     }
 
     private String getCellAsString(ColumnType type) {
         Cell cell = getCell(type);
         if(cell == null)
             return null;
-        CellType cellType = cell.getCellType();
-        return cellType.equals(NUMERIC)? Double.toString(cell.getNumericCellValue()) : cell.getStringCellValue();
+        CellType cellType = effectiveType(cell);
+        if (cellType.equals(NUMERIC))
+            return Double.toString(cell.getNumericCellValue());
+        if (cellType.equals(CellType.STRING))
+            return cell.getStringCellValue();
+        if (cellType.equals(CellType.BOOLEAN))
+            return Boolean.toString(cell.getBooleanCellValue());
+        if (cellType.equals(CellType.BLANK))
+            return "";
+        return null;
     }
 
     private CompactCalendar getCellAsTime(ColumnType type) {
         Cell cell = getCell(type);
         if (cell == null)
             return null;
-        // tracker exports may store the time as plain text instead of a formatted date cell
-        return cell.getCellType().equals(CellType.STRING) ?
-                parseCalendar(cell.getStringCellValue()) : fromDate(cell.getDateCellValue());
+        CellType cellType = effectiveType(cell);
+        if (cellType.equals(CellType.STRING))
+            // tracker exports may store the time as plain text instead of a formatted date cell
+            return parseCalendar(cell.getStringCellValue());
+        if (cellType.equals(NUMERIC))
+            return fromDate(cell.getDateCellValue());
+        return null;
     }
 
     private double[] getCombinedCoordinates() {
