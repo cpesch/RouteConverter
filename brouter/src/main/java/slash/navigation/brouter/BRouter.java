@@ -467,6 +467,11 @@ public class BRouter extends BaseRoutingService {
 
 
     public long calculateRemainingDownloadSize(List<MapDescriptor> mapDescriptors) {
+        // Segments stay null until the data source catalog has loaded; MapsDialog.updateLabel
+        // can ask for a selected map's download size before that has happened.
+        if (getSegments() == null)
+            return 0L;
+
         Collection<Downloadable> downloadables = getDownloadablesFor(mapDescriptors.stream()
                 .map(MapDescriptor::getBoundingBox)
                 .collect(Collectors.toList())
@@ -485,6 +490,9 @@ public class BRouter extends BaseRoutingService {
     }
 
     public Map<BoundingBox, Boolean> getCoverageTiles(BoundingBox area) {
+        if (getSegments() == null)
+            return new HashMap<>();
+
         Map<BoundingBox, Boolean> result = new HashMap<>();
         forEachTileInBoundingBox(area, (longitude, latitude, tileBoundingBox) -> {
             String key = createFileKey(longitude, latitude);
@@ -553,6 +561,9 @@ public class BRouter extends BaseRoutingService {
     }
 
     public void downloadRoutingData(List<MapDescriptor> mapDescriptors) {
+        if (getSegments() == null)
+            return;
+
         Collection<Downloadable> downloadables = getDownloadablesFor(mapDescriptors.stream()
                 .map(MapDescriptor::getBoundingBox)
                 .collect(toList())
