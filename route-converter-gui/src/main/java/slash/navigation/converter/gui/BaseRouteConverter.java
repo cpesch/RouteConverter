@@ -223,9 +223,15 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
         checkJavaPrequisites();
         checkForGoogleMapsAPIKey();
         show();
-        askForCrashReportConsent();
+        // show() opens the frame with invokeLater, so asking right away would put the modal
+        // dialog up before the frame is visible; the frame then opens over it and hides it,
+        // most visibly when it opens maximized. Queue the question behind the frame, and the
+        // support nudge behind the question so the two dialogs do not stack.
+        invokeLater(() -> {
+            askForCrashReportConsent();
+            updateChecker.checkSupportNudge(getFrame());
+        });
         updateChecker.implicitCheck(getFrame());
-        updateChecker.checkSupportNudge(getFrame());
         crashReporter.offerSpooledReports();
         // show() returns once the synchronous bring-up is done, but the frame and
         // map/profile views are realized later on the EDT — see the "frame shown"
