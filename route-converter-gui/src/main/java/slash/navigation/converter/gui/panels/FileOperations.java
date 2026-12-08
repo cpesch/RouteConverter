@@ -19,7 +19,6 @@
 */
 package slash.navigation.converter.gui.panels;
 
-import slash.navigation.babel.BabelException;
 import slash.navigation.base.*;
 import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.converter.gui.dialogs.MaximumPositionCountDialog;
@@ -145,8 +144,6 @@ class FileOperations {
                     });
                     handleUnreadable(result, path);
                 }
-            } catch (BabelException e) {
-                r.handleBabelError(e);
             } catch (OutOfMemoryError e) {
                 handleOutOfMemoryError(e);
             } catch (FileNotFoundException e) {
@@ -319,8 +316,6 @@ class FileOperations {
                         handleUnreadable(result, path);
                     }
                 }
-            } catch (BabelException e) {
-                r.handleBabelError(e);
             } catch (OutOfMemoryError e) {
                 handleOutOfMemoryError(e);
             } catch (Throwable t) {

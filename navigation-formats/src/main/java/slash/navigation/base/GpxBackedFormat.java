@@ -21,8 +21,8 @@
 package slash.navigation.base;
 
 /**
- * Marks a {@link NavigationFormat} that exchanges positions through GPX, i.e. the GPSBabel-based
- * formats ({@code slash.navigation.babel.BabelFormat}) and their native replacements
+ * Marks a {@link NavigationFormat} that exchanges positions through GPX like the GPSBabel-based
+ * formats of RouteConverter 3.8 and older did: their native replacements
  * ({@link GpxBackedNavigationFormat}).
  *
  * @author Christian Pesch

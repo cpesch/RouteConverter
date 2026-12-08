@@ -45,13 +45,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * Compares what the GPSBabel-backed formats write today against the golden files recorded by
- * {@link BabelGoldenGenerator}, so a later native port of one of these formats can be checked
- * against the same baseline (spec 00083 H1).
+ * Compares what the native formats write against the golden files GPSBabel 1.5.4 recorded for
+ * them while RouteConverter still used it (spec 00083 H1), see {@link BabelGoldens}.
  *
- * Needs the golden files the maintainer records post-merge by running
- * {@link BabelGoldenGenerator} with GPSBabel 1.5.4 present; excluded from the hermetic CI run
- * (see the {@code failsafe.hermetic.excludes} profiles in the root pom) until then.
+ * Needs the golden files from the samples repository; excluded from the hermetic CI run (see the
+ * {@code failsafe.hermetic.excludes} profiles in the root pom).
  *
  * @author Christian Pesch
  */
@@ -128,7 +126,7 @@ public class BabelGoldenWriteIT {
     private final NavigationFormatRegistry registry = new AllNavigationFormatRegistry();
 
     private static List<String> readAllowlist(String className, String sample) throws IOException {
-        File allowlistFile = new File(BabelGoldenGenerator.goldenClassDirectory(className), "allowlist.txt");
+        File allowlistFile = new File(BabelGoldens.goldenClassDirectory(className), "allowlist.txt");
         if (!allowlistFile.exists())
             return List.of();
 
@@ -310,13 +308,13 @@ public class BabelGoldenWriteIT {
     }
 
     private void compareInput(String className, NavigationFormat<?> format, String inputName, List<String> differences) throws IOException {
-        File writeDirectory = BabelGoldenGenerator.goldenDirectory(className, "write");
+        File writeDirectory = BabelGoldens.goldenDirectory(className, "write");
         File bytesGolden = new File(writeDirectory, inputName + format.getExtension());
         File errorGolden = new File(writeDirectory, inputName + ".error");
 
         if (errorGolden.exists()) {
             try {
-                BabelGoldenGenerator.writeBytes(format, BabelGoldenGenerator.createWriteInputRoute(inputName));
+                BabelGoldens.writeBytes(format, BabelGoldens.createWriteInputRoute(inputName));
                 differences.add(className + " " + inputName + ": expected write to throw, but it succeeded");
             } catch (Exception expected) {
                 // the golden expects a write failure and got one - nothing to compare
@@ -332,7 +330,7 @@ public class BabelGoldenWriteIT {
         byte[] expectedBytes = Files.readAllBytes(bytesGolden.toPath());
         byte[] actualBytes;
         try {
-            actualBytes = BabelGoldenGenerator.writeBytes(format, BabelGoldenGenerator.createWriteInputRoute(inputName));
+            actualBytes = BabelGoldens.writeBytes(format, BabelGoldens.createWriteInputRoute(inputName));
         } catch (IOException refused) {
             if (!REFUSED_BY_DESIGN.contains(className + "/" + inputName))
                 throw refused;
@@ -355,16 +353,16 @@ public class BabelGoldenWriteIT {
 
     @Test
     public void compareWriteGoldensToGpsBabel() throws IOException {
-        Map<String, NavigationFormat<?>> formatsByName = BabelGoldenGenerator.indexFormatsBySimpleName(registry.getWriteFormats());
+        Map<String, NavigationFormat<?>> formatsByName = BabelGoldens.indexFormatsBySimpleName(registry.getWriteFormats());
         Set<String> writableClassNames = new LinkedHashSet<>();
-        for (BabelGoldenGenerator.Sample sample : BabelGoldenGenerator.readSamples())
+        for (BabelGoldens.Sample sample : BabelGoldens.readSamples())
             if (formatsByName.get(sample.className()) != null && !WITHOUT_GPSBABEL_WRITER.contains(sample.className()))
                 writableClassNames.add(sample.className());
 
         List<String> allDifferences = new ArrayList<>();
         for (String className : writableClassNames) {
             NavigationFormat<?> format = formatsByName.get(className);
-            for (String inputName : BabelGoldenGenerator.WRITE_INPUT_NAMES)
+            for (String inputName : BabelGoldens.WRITE_INPUT_NAMES)
                 compareInput(className, format, inputName, allDifferences);
         }
 

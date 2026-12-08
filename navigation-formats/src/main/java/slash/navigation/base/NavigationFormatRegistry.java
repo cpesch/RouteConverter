@@ -21,7 +21,6 @@ package slash.navigation.base;
 
 import slash.navigation.alan.AlanTrackLogFormat;
 import slash.navigation.alan.AlanWaypointsAndRoutesFormat;
-import slash.navigation.babel.*;
 import slash.navigation.ozi.*;
 import slash.navigation.bcr.MTP0607Format;
 import slash.navigation.bcr.MTP0809Format;
@@ -237,7 +236,7 @@ public class NavigationFormatRegistry {
         // kind of meta-format
         addFormat(ZipFormat.class);
 
-        // GPSBabel-based formats
+        // formats RouteConverter 3.8 and older read and wrote with GPSBabel
         addFormat(GarminMapSource6Format.class);
         addFormat(GarminMapSource5Format.class);
         addFormat(TourExchangeFormat.class);

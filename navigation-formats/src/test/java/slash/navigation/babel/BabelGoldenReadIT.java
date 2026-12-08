@@ -41,13 +41,11 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static slash.navigation.base.NavigationTestCase.ROUTE_PATH;
 
 /**
- * Compares what the GPSBabel-backed formats read today against the golden files recorded by
- * {@link BabelGoldenGenerator}, so a later native port of one of these formats can be checked
- * against the same baseline (spec 00083 H1).
+ * Compares what the native formats read against the golden files GPSBabel 1.5.4 recorded for
+ * them while RouteConverter still used it (spec 00083 H1), see {@link BabelGoldens}.
  *
- * Needs the golden files the maintainer records post-merge by running
- * {@link BabelGoldenGenerator} with GPSBabel 1.5.4 present; excluded from the hermetic CI run
- * (see the {@code failsafe.hermetic.excludes} profiles in the root pom) until then.
+ * Needs the golden files from the samples repository; excluded from the hermetic CI run (see the
+ * {@code failsafe.hermetic.excludes} profiles in the root pom).
  *
  * @author Christian Pesch
  */
@@ -57,7 +55,7 @@ public class BabelGoldenReadIT {
     private final NavigationFormatParser parser = new NavigationFormatParser(registry);
 
     private static List<String> readAllowlist(String className, String samplePath) throws IOException {
-        File allowlistFile = new File(BabelGoldenGenerator.goldenClassDirectory(className), "allowlist.txt");
+        File allowlistFile = new File(BabelGoldens.goldenClassDirectory(className), "allowlist.txt");
         if (!allowlistFile.exists())
             return List.of();
 
@@ -76,15 +74,15 @@ public class BabelGoldenReadIT {
 
     @Test
     public void compareReadGoldensToGpsBabel() throws IOException {
-        Map<String, NavigationFormat<?>> formatsByName = BabelGoldenGenerator.indexFormatsBySimpleName(registry.getReadFormats());
+        Map<String, NavigationFormat<?>> formatsByName = BabelGoldens.indexFormatsBySimpleName(registry.getReadFormats());
         List<String> allDifferences = new ArrayList<>();
 
-        for (BabelGoldenGenerator.Sample sample : BabelGoldenGenerator.readSamples()) {
+        for (BabelGoldens.Sample sample : BabelGoldens.readSamples()) {
             NavigationFormat<?> format = formatsByName.get(sample.className());
             if (format == null)
                 throw new IllegalStateException("Cannot find read format " + sample.className());
 
-            File golden = new File(BabelGoldenGenerator.goldenClassDirectory(sample.className()),
+            File golden = new File(BabelGoldens.goldenClassDirectory(sample.className()),
                     "read" + File.separator + sample.path().replace("/", "__") + ".json");
             if (!golden.exists()) {
                 fail("Missing read golden " + golden);

@@ -36,9 +36,8 @@ import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
 
 /**
- * The base of native replacements for the GPSBabel-based formats (spec 00083): reuses
- * {@code slash.navigation.babel.BabelFormat}'s GPX-exchange semantics without requiring the
- * GPSBabel executable.
+ * The base of the native replacements for the GPSBabel-based formats of RouteConverter 3.8 and
+ * older (spec 00083): keeps their GPX-exchange semantics without the GPSBabel executable.
  *
  * @author Christian Pesch
  */
