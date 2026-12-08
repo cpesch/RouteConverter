@@ -35,6 +35,8 @@ import slash.navigation.gpx.GpxRoute;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.Charset;
@@ -1056,13 +1058,16 @@ public class GarminMapSource6FormatTest {
         void run() throws IOException;
     }
 
-    // the fastest of a few runs, so that a pause of a loaded runner does not count
+    // the fastest of a few runs, measured as this thread's own CPU time: a build that runs modules in parallel
+    // (-T 1C) or compacts (a GC STW pause suspends every thread) steals wall-clock time without this thread ever
+    // running, which inflated the ratio below on a shared runner even at the fastest of several wall-clock runs
     private static long fastest(Timed timed) throws IOException {
+        ThreadMXBean threadMXBean = ManagementFactory.getThreadMXBean();
         long fastest = Long.MAX_VALUE;
         for (int i = 0; i < 5; i++) {
-            long start = System.nanoTime();
+            long start = threadMXBean.getCurrentThreadCpuTime();
             timed.run();
-            fastest = Math.min(fastest, System.nanoTime() - start);
+            fastest = Math.min(fastest, threadMXBean.getCurrentThreadCpuTime() - start);
         }
         return fastest;
     }
@@ -1082,10 +1087,11 @@ public class GarminMapSource6FormatTest {
         // four times the positions take about four times as long with the hashed lookups and
         // sixteen times with the old quadratic ones (16 s to write and 3 s to read 40000 positions);
         // comparing the two sizes instead of a wall clock budget does not depend on the runner's speed.
-        // the small size writes/reads fast enough to dodge a young-gen GC pause that the large size
-        // almost always incurs, so the ratio carries a constant-time outlier on top of the real, linear
-        // scaling (observed 10.67x write on a shared runner); stay well under the quadratic figures
-        // (22x write, 14x read) while giving that outlier headroom
+        // fastest() measures this thread's CPU time rather than wall-clock time, so neither a GC STW
+        // pause (observed 10.67x write with wall-clock timing on a shared runner) nor a sibling Maven
+        // module's build stealing the CPU (-T 1C runs modules in parallel; observed 17.64x) land on top
+        // of the real, linear scaling; stay well under the quadratic figures (22x write, 14x read) while
+        // giving remaining scheduler jitter headroom
         GpxRoute small = largeRoute(10000), big = largeRoute(40000);
         byte[] smallBytes = write(small), bigBytes = write(big);
         read(smallBytes);
