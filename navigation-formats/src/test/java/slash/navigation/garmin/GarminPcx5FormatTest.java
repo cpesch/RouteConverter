@@ -639,8 +639,7 @@ public class GarminPcx5FormatTest {
 
     @Test
     public void isRegisteredInPlaceOfTheGpsBabelFormat() {
-        // the registry imports slash.navigation.babel.* and slash.navigation.garmin.GarminPcx5Format explicitly: the single-type import
-        // wins (JLS 6.4.1), so addFormat(GarminPcx5Format.class) keeps its position but now means the native class
+        // the native class keeps the position of the GPSBabel-backed format it replaced
         List<String> names = new ArrayList<>();
         for (NavigationFormat<?> format : new NavigationFormatRegistry().getReadFormats())
             names.add(format.getClass().getName());

@@ -24,7 +24,6 @@ import com.intellij.uiDesigner.core.GridLayoutManager;
 import slash.common.helpers.APIKeyRegistry;
 import slash.common.log.LoggingHelper;
 import slash.common.system.Version;
-import slash.navigation.babel.BabelException;
 import slash.navigation.base.NavigationFormatRegistry;
 import slash.navigation.base.RouteCharacteristics;
 import slash.navigation.columbus.ColumbusV1000Device;
@@ -645,11 +644,6 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
     }
 
     // dialogs for external components
-
-    public void handleBabelError(final BabelException e) {
-        invokeLater(() -> showError(frame,
-                MessageFormat.format(getBundle().getString("babel-error"), e.getBabelPath()), frame.getTitle()));
-    }
 
     public void handleOpenError(final Throwable throwable, final String path) {
         invokeLater(() -> {

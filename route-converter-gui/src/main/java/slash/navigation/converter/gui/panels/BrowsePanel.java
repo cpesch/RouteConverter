@@ -23,7 +23,6 @@ package slash.navigation.converter.gui.panels;
 import com.intellij.uiDesigner.core.GridConstraints;
 import com.intellij.uiDesigner.core.GridLayoutManager;
 import com.intellij.uiDesigner.core.Spacer;
-import slash.navigation.babel.BabelException;
 import slash.navigation.base.*;
 import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.converter.gui.actions.*;
@@ -478,8 +477,6 @@ public class BrowsePanel implements PanelInTab {
             } else {
                 r.handleUnsupportedFormat(path);
             }
-        } catch (BabelException e) {
-            r.handleBabelError(e);
         } catch (OutOfMemoryError e) {
             handleOutOfMemoryError(e);
         } catch (FileNotFoundException e) {

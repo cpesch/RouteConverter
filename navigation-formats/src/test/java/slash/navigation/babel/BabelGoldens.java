@@ -20,13 +20,11 @@
 
 package slash.navigation.babel;
 
-import org.junit.jupiter.api.Test;
 import slash.navigation.base.AllNavigationFormatRegistry;
 import slash.navigation.base.BaseRoute;
 import slash.navigation.base.NavigationFormat;
 import slash.navigation.base.NavigationFormatConverter;
 import slash.navigation.base.NavigationFormatParser;
-import slash.navigation.base.NavigationFormatRegistry;
 import slash.navigation.base.ParserResult;
 import slash.navigation.gpx.Gpx10Format;
 import slash.navigation.gpx.GpxPosition;
@@ -35,36 +33,30 @@ import slash.navigation.gpx.GpxRoute;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
-import static java.util.Collections.singletonList;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static slash.common.type.CompactCalendar.fromMillis;
 import static slash.navigation.base.NavigationTestCase.ROUTE_PATH;
 import static slash.navigation.base.NavigationTestCase.TEST_PATH;
 import static slash.navigation.base.RouteCharacteristics.Route;
 
 /**
- * Generates the golden files {@link BabelGoldenReadIT} and {@link BabelGoldenWriteIT} compare
- * against, recording what GPSBabel-backed formats deliver today (spec 00083 H1). Not matched by
- * surefire's default patterns; run explicitly:
- * {@code mvn -pl navigation-formats test -Dtest=BabelGoldenGenerator -Dbabel.golden.generate=true}
+ * Locates the golden files {@link BabelGoldenReadIT} and {@link BabelGoldenWriteIT} compare
+ * against and builds their inputs. GPSBabel 1.5.4 recorded the goldens for the formats
+ * RouteConverter 3.8 and older read and wrote with it (spec 00083 H1); the generator was
+ * removed together with GPSBabel, so the goldens are a fixed baseline now.
  *
  * @author Christian Pesch
  */
 
-public class BabelGoldenGenerator {
+public class BabelGoldens {
     private static final String GOLDEN_VERSION = "babel-1.5.4";
     private static final String SAMPLES_RESOURCE = "babel-golden-samples.txt";
     static final List<String> WRITE_INPUTS = List.of("from10.gpx", "from10trk.gpx", "from11.gpx");
@@ -76,7 +68,7 @@ public class BabelGoldenGenerator {
 
     static List<Sample> readSamples() throws IOException {
         List<Sample> result = new ArrayList<>();
-        try (InputStream stream = BabelGoldenGenerator.class.getResourceAsStream(SAMPLES_RESOURCE)) {
+        try (InputStream stream = BabelGoldens.class.getResourceAsStream(SAMPLES_RESOURCE)) {
             if (stream == null)
                 throw new IOException("Cannot find resource " + SAMPLES_RESOURCE);
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
@@ -103,52 +95,11 @@ public class BabelGoldenGenerator {
         return new File(goldenClassDirectory(className), kind);
     }
 
-    private static void writeFile(File file, byte[] bytes) throws IOException {
-        File parent = file.getParentFile();
-        if (!parent.exists() && !parent.mkdirs())
-            throw new IOException("Cannot create directory " + parent);
-        try (OutputStream out = new FileOutputStream(file)) {
-            out.write(bytes);
-        }
-    }
-
-    private static void writeText(File file, String text) throws IOException {
-        writeFile(file, text.getBytes(StandardCharsets.UTF_8));
-    }
-
     static Map<String, NavigationFormat<?>> indexFormatsBySimpleName(List<NavigationFormat<BaseRoute<?, ?>>> formats) {
         Map<String, NavigationFormat<?>> result = new HashMap<>();
         for (NavigationFormat<?> format : formats)
             result.put(format.getClass().getSimpleName(), format);
         return result;
-    }
-
-    /**
-     * Only GPSBabel-backed formats are recorded: a format that has been ported natively keeps the
-     * golden GPSBabel once produced for it, which is the oracle the port is checked against.
-     */
-    static boolean isGpsBabelBacked(NavigationFormat<?> format) {
-        return format instanceof BabelFormat;
-    }
-
-    private void generateReadGoldens(NavigationFormatRegistry registry) throws IOException {
-        Map<String, NavigationFormat<?>> formatsByName = indexFormatsBySimpleName(registry.getReadFormats());
-        NavigationFormatParser parser = new NavigationFormatParser(registry);
-
-        for (Sample sample : readSamples()) {
-            NavigationFormat<?> format = formatsByName.get(sample.className());
-            if (format == null)
-                throw new IllegalStateException("Cannot find read format " + sample.className());
-            if (!isGpsBabelBacked(format))
-                continue;
-
-            File source = new File(ROUTE_PATH + sample.path());
-            ParserResult result = parser.read(source, singletonList(format));
-            String json = result.isSuccessful() ? BabelGoldenDump.toJson(result.getAllRoutes()) : "{\"routes\":[]}";
-
-            String fileName = sample.path().replace("/", "__") + ".json";
-            writeText(new File(goldenDirectory(sample.className(), "read"), fileName), json);
-        }
     }
 
     static final List<String> WRITE_INPUT_NAMES;
@@ -186,7 +137,7 @@ public class BabelGoldenGenerator {
     /**
      * Builds the route for one of {@link #WRITE_INPUT_NAMES} - the fixed set of write-golden
      * inputs, independent of the per-class samples in {@code babel-golden-samples.txt} - keeping
-     * {@link BabelGoldenGenerator} and {@link BabelGoldenWriteIT} looking at the exact same input.
+     * the recorded goldens and {@link BabelGoldenWriteIT} looking at the exact same input.
      */
     static GpxRoute createWriteInputRoute(String inputName) throws IOException {
         if ("synthetic".equals(inputName))
@@ -204,42 +155,5 @@ public class BabelGoldenGenerator {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         anyFormat.write(converted, out, 0, converted.getPositionCount());
         return out.toByteArray();
-    }
-
-    private void writeWriteGolden(String className, NavigationFormat<?> format, String inputName, GpxRoute route) throws IOException {
-        File writeDirectory = goldenDirectory(className, "write");
-        try {
-            byte[] bytes = writeBytes(format, route);
-            writeFile(new File(writeDirectory, inputName + format.getExtension()), bytes);
-        } catch (Exception e) {
-            writeText(new File(writeDirectory, inputName + ".error"), String.valueOf(e.getMessage()));
-        }
-    }
-
-    private void generateWriteGoldens(NavigationFormatRegistry registry) throws IOException {
-        Map<String, NavigationFormat<?>> formatsByName = indexFormatsBySimpleName(registry.getWriteFormats());
-        Set<String> classNames = new LinkedHashSet<>();
-        for (Sample sample : readSamples())
-            classNames.add(sample.className());
-
-        for (String className : classNames) {
-            NavigationFormat<?> format = formatsByName.get(className);
-            if (format == null || !format.isSupportsWriting() || !isGpsBabelBacked(format))
-                continue;
-
-            // a fresh route per write: formats like OziExplorerFormat#prepareForWriting modify the route they
-            // are given, and BabelGoldenWriteIT hands every write a fresh route, too
-            for (String inputName : WRITE_INPUT_NAMES)
-                writeWriteGolden(className, format, inputName, createWriteInputRoute(inputName));
-        }
-    }
-
-    @Test
-    public void generate() throws IOException {
-        assumeTrue(Boolean.getBoolean("babel.golden.generate"));
-
-        NavigationFormatRegistry registry = new AllNavigationFormatRegistry();
-        generateReadGoldens(registry);
-        generateWriteGoldens(registry);
     }
 }

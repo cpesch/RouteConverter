@@ -105,17 +105,10 @@
         <Method name="handleOutOfMemoryError"/>
     </Match>
 
-    <!-- well-known install locations probed for GPSBabel, and the default
-         mirror directory of the maintainer-only catalog mirror tool -->
+    <!-- the default mirror directory of the maintainer-only catalog mirror tool -->
     <Match>
         <Bug pattern="DMI_HARDCODED_ABSOLUTE_FILENAME"/>
-        <Or>
-            <And>
-                <Class name="slash.navigation.babel.BabelFormat"/>
-                <Method name="findBabel"/>
-            </And>
-            <Class name="slash.navigation.download.tools.gui.CatalogMirrorFrame"/>
-        </Or>
+        <Class name="slash.navigation.download.tools.gui.CatalogMirrorFrame"/>
     </Match>
 
     <!-- the first line of a .poly file is the polygon name, which is skipped -->
