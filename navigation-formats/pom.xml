@@ -91,7 +91,6 @@
             <version>1.0-20200524</version>
         </dependency>
 
-        <!-- XLS, XSLX support -->
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi</artifactId>
@@ -169,10 +168,7 @@
     </dependencies>
 
     <profiles>
-        <!-- Automatically activated when src-rc-samples is available (local dev machine).
-             Removes the *IT.java Surefire exclusion so fixture-dependent integration tests
-             run alongside unit tests during 'mvn test'. On CI, src-rc-samples is absent,
-             the profile stays inactive, and *IT tests remain excluded. -->
+        <!-- Active when src-rc-samples exists: run *IT with unit tests. -->
         <profile>
             <id>local-with-samples</id>
             <activation>
@@ -323,10 +319,7 @@
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <!-- Ratcheted down from 0.74 → 0.31 on 2026-06-07: actual = 0.33
-                                                 on 225-class bundle. 0.74 was aspirational; never met since
-                                                 Phase 5 set it. 0.31 floor prevents regression; raise as Phase 9+
-                                                 tests catch up. -->
+                                            <!-- Ratchet: raise when re-measured, never lower. -->
                                             <minimum>0.31</minimum>
                                         </limit>
                                     </limits>

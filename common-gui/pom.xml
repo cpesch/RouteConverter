@@ -24,7 +24,6 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <!-- Apache License 2.0 -->
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf</artifactId>
             <version>${flatlaf.version}</version>

@@ -12,15 +12,11 @@
 
     <build>
         <resources>
-            <!-- Default resource dir, re-declared because the LICENSE resource
-                 below otherwise overrides the implicit default. -->
+            <!-- Re-declared: the LICENSE resource below replaces the default. -->
             <resource>
                 <directory>src/main/resources</directory>
             </resource>
-            <!-- Canonical license, bundled at jar root. Replaces the deleted
-                 route-converter-license module (spec 00045): this gui jar is a
-                 transitive dependency of every build, so LICENSE flows into
-                 each fat jar (the shade filters drop root *.txt, not LICENSE). -->
+            <!-- LICENSE at jar root; flows into every fat jar. -->
             <resource>
                 <directory>${project.basedir}/..</directory>
                 <includes>
