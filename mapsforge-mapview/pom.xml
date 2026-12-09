@@ -63,9 +63,7 @@
                 </exclusion>
             </exclusions>
         </dependency>
-        <!-- ImageIO plugin registered via META-INF/services; needed because some tile servers
-             serve WebP tiles, sometimes under .png-named URLs, and ImageIO.read() picks its
-             decoder by magic bytes, not by file extension. -->
+        <!-- WebP tiles, sometimes served under .png URLs. -->
         <dependency>
             <groupId>com.twelvemonkeys.imageio</groupId>
             <artifactId>imageio-webp</artifactId>
@@ -99,10 +97,7 @@
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <!-- Floor set 2026-07-05: actual is 0.20 after extracting and unit-testing
-                                                 the painters, tile factory, overlay manager and update decoupler.
-                                                 The bulk of MapsforgeMapView / MapSelector / AwtGraphicMapView needs a
-                                                 live map view, so 0.18 prevents regression with a little headroom. -->
+                                            <!-- Ratchet: raise when re-measured, never lower. -->
                                             <minimum>0.18</minimum>
                                         </limit>
                                     </limits>

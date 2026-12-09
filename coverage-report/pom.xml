@@ -194,9 +194,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <!-- Jacoco prepare-agent builds some command-line params without -->
-                    <!-- which jacoco will not instrument. Hence it is important to add -->
-                    <!-- those command-line params here (${argLine} holds those params) -->
+                    <!-- ${argLine} carries the jacoco agent -->
                     <argLine>${argLine} -Xms256m -Xmx2048m</argLine>
                     <forkCount>${surefire.forkCount}</forkCount>
                     <runOrder>random</runOrder>

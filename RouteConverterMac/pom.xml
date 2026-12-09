@@ -37,8 +37,7 @@
                                         <Permissions>all-permissions</Permissions>
                                         <Codebase>www.routeconverter.com</Codebase>
                                         <Application-Name>RouteConverter</Application-Name>
-                                        <!-- keeps FlatLaf's Java 9+ classes (HiDPI icon support, #271) usable
-                                             instead of silently falling back to its Java 8 code path -->
+                                        <!-- FlatLaf's Java 9+ classes (HiDPI icons) -->
                                         <Multi-Release>true</Multi-Release>
                                     </manifestEntries>
                                 </transformer>
@@ -62,8 +61,7 @@
                                         <exclude>META-INF/*</exclude>
                                         <exclude>META-INF/jb/**</exclude>
                                         <exclude>META-INF/maven/**</exclude>
-                                        <!-- keep META-INF/versions/**, see Multi-Release manifest entry above (#271);
-                                             module-info.class there is still dropped, same as the unversioned class -->
+                                        <!-- keep META-INF/versions/** for Multi-Release; module-info.class still dropped -->
                                         <exclude>META-INF/versions/*/module-info.class</exclude>
                                         <exclude>mozilla/**</exclude>
                                         <exclude>repackage/**</exclude>
@@ -85,16 +83,8 @@
 
     <profiles>
         <profile>
-            <!-- LOCAL macOS build only: compile the shared
-                 mac-launcher/JavaAppLauncher.m stub (issue #206) into the
-                 universal target/RouteConverter that the assembly descriptors
-                 require. On CI the Linux assembly runner fetches the hosted
-                 stub instead (see the assembly comment above), so this gate
-                 keeps clang — unavailable off macOS — from breaking that build.
-                 -mmacosx-version-min is mandatory: without it clang stamps the
-                 stub with the host SDK as its floor, and macOS refuses to exec a
-                 binary whose minos exceeds the running OS (#393). Keep it in step
-                 with .github/workflows/build-mac-jre.yml. -->
+            <!-- Local macOS only: compile mac-launcher/JavaAppLauncher.m; CI fetches the hosted stub.
+                 -mmacosx-version-min must match .github/workflows/build-mac-jre.yml. -->
             <id>mac-native-launcher</id>
             <activation>
                 <os>
@@ -128,13 +118,7 @@
             </build>
         </profile>
         <profile>
-            <!-- Assemble the macos-{x64,aarch64}.xml .app bundles. Enabled with
-                 -DmacApp. The release/prerelease Linux runner (_build-linux-mac.yml)
-                 passes it after fetching the universal Contents/MacOS/RouteConverter
-                 stub into target/RouteConverter; on a local macOS build pass -DmacApp
-                 too (the mac-native-launcher profile above compiles that stub). The
-                 plain `mvn verify` CI omits it, so RouteConverterMac only builds its
-                 shaded jar there and does not fail on the (absent) stub. -->
+            <!-- .app bundles via -DmacApp; needs the native stub in target/ (CI fetches it, local macOS compiles it). -->
             <id>mac-app</id>
             <activation>
                 <property>

@@ -31,9 +31,7 @@
                                         <Specification-Vendor>Christian Pesch</Specification-Vendor>
                                         <Implementation-Version>${maven.build.timestamp.clone}</Implementation-Version>
                                         <Implementation-Vendor>Linux</Implementation-Vendor>
-                                        <!-- runs on the user's own Java: the guard, compiled for
-                                             Java 8, says which Java to install when this one is
-                                             older than the bytecode needs, then starts the app -->
+                                        <!-- guard (Java 8 bytecode) names the Java to install, then starts the app -->
                                         <Main-Class>slash.navigation.javaguard.JavaVersionGuard</Main-Class>
                                         <Guarded-Main-Class>slash.navigation.converter.gui.TimeAlbumPro</Guarded-Main-Class>
                                         <Required-Java-Version>${java.version}</Required-Java-Version>
@@ -42,8 +40,7 @@
                                         <Permissions>all-permissions</Permissions>
                                         <Codebase>www.routeconverter.com www.routeconverter.de</Codebase>
                                         <Application-Name>TimeAlbumPro</Application-Name>
-                                        <!-- keeps FlatLaf's Java 9+ classes (HiDPI icon support, #271) usable
-                                             instead of silently falling back to its Java 8 code path -->
+                                        <!-- FlatLaf's Java 9+ classes (HiDPI icons) -->
                                         <Multi-Release>true</Multi-Release>
                                     </manifestEntries>
                                 </transformer>
@@ -67,8 +64,7 @@
                                         <exclude>META-INF/*</exclude>
                                         <exclude>META-INF/jb/**</exclude>
                                         <exclude>META-INF/maven/**</exclude>
-                                        <!-- keep META-INF/versions/**, see Multi-Release manifest entry above (#271);
-                                             module-info.class there is still dropped, same as the unversioned class -->
+                                        <!-- keep META-INF/versions/** for Multi-Release; module-info.class still dropped -->
                                         <exclude>META-INF/versions/*/module-info.class</exclude>
                                         <exclude>mozilla/**</exclude>
                                         <exclude>repackage/**</exclude>

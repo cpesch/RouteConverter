@@ -10,18 +10,10 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <!--
-      Merge of the former TimeAlbumProWindows (shaded launcher jar) and
-      TimeAlbumProWindowsBundle (NSIS installer that embeds a jlink JRE), per
-      specs/00044. shade produces TimeAlbumProWindows.jar; the resource-filtered
-      TimeAlbumPro.nsi drives the bundled installer in CI (makensis). The old
-      launch4j needs-Java .exe is dropped; CI publishes the NSIS output as
-      TimeAlbumProWindows.exe (the kept survivor filename).
-    -->
+    <!-- Shaded launcher jar + NSIS installer with bundled jlink JRE. -->
     <build>
         <resources>
-            <!-- Filter TimeAlbumPro.nsi (${jre.version}, version, build number)
-                 into target/ for makensis. -->
+            <!-- Filter TimeAlbumPro.nsi into target/ for makensis. -->
             <resource>
                 <directory>src/main/resources</directory>
                 <targetPath>${basedir}/target</targetPath>
@@ -55,8 +47,7 @@
                                         <Permissions>all-permissions</Permissions>
                                         <Codebase>www.routeconverter.com</Codebase>
                                         <Application-Name>TimeAlbumPro</Application-Name>
-                                        <!-- keeps FlatLaf's Java 9+ classes (HiDPI icon support, #271) usable
-                                             instead of silently falling back to its Java 8 code path -->
+                                        <!-- FlatLaf's Java 9+ classes (HiDPI icons) -->
                                         <Multi-Release>true</Multi-Release>
                                     </manifestEntries>
                                 </transformer>
@@ -80,8 +71,7 @@
                                         <exclude>META-INF/*</exclude>
                                         <exclude>META-INF/jb/**</exclude>
                                         <exclude>META-INF/maven/**</exclude>
-                                        <!-- keep META-INF/versions/**, see Multi-Release manifest entry above (#271);
-                                             module-info.class there is still dropped, same as the unversioned class -->
+                                        <!-- keep META-INF/versions/** for Multi-Release; module-info.class still dropped -->
                                         <exclude>META-INF/versions/*/module-info.class</exclude>
                                         <exclude>mozilla/**</exclude>
                                         <exclude>repackage/**</exclude>

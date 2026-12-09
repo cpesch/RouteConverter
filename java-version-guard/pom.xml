@@ -16,12 +16,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
-                    <!-- The guard is the Main-Class of the Linux jars and must start on
-                         any Java a user may still have, to tell that Java is too old
-                         instead of dying with an UnsupportedClassVersionError. Its tests
-                         run on the build JDK (JUnit 6 needs 17+). -options silences
-                         javac's "release 8 is obsolete" note, which failOnWarning
-                         would turn into an error. -->
+                    <!-- Linux jars' Main-Class: must start on any old Java to report it. -options silences "release 8 is obsolete". -->
                     <release>8</release>
                     <testRelease>${java.version}</testRelease>
                     <compilerArgs combine.children="append">
