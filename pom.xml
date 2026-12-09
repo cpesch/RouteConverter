@@ -33,7 +33,6 @@
         </repository>
     </repositories>
 
-    <!-- Moved here from route-converter-build/pom.xml (folded into root, spec 00045). -->
     <pluginRepositories>
         <pluginRepository>
             <id>oss-sonatype-snapshots</id>
@@ -44,10 +43,7 @@
         </pluginRepository>
     </pluginRepositories>
 
-    <!-- No <distributionManagement>: this project does not publish to Maven
-         Central or any Maven repository. Releases ship as raw .exe / .jar /
-         .app.zip files via release.yml's rsync to static.routeconverter.com,
-         not as Maven artefacts. -->
+    <!-- No <distributionManagement>: releases ship as .exe/.jar/.app.zip via release.yml, not Maven artefacts. -->
 
     <scm>
         <connection>scm:git:https://github.com/cpesch/RouteConverter</connection>
@@ -58,73 +54,46 @@
     <properties>
         <skip.unit.tests>false</skip.unit.tests>
         <skip.integration.tests>true</skip.integration.tests>
-        <!-- CI test builds pass -Dshade.skip=true: no test reads a shaded jar.
-             The plugin has a skip parameter but no user property for it. -->
+        <!-- CI test builds pass -Dshade.skip=true; the plugin has no user property for skip. -->
         <shade.skip>false</shade.skip>
-        <!-- Test JVMs per module; CI may override with -Dsurefire.forkCount. -->
+        <!-- CI may override with -Dsurefire.forkCount. -->
         <surefire.forkCount>1.5C</surefire.forkCount>
         <itCoverageAgent />
         <failsafe.hermetic.excludes>**/__never__.java</failsafe.hermetic.excludes>
-        <!-- Extra failsafe exclude for CI, where the private samples checkout
-             is absent (build.yml's nightly Hermetic ITs job). -->
+        <!-- CI exclude where the private samples checkout is absent. -->
         <failsafe.ci.excludes>**/__never__.java</failsafe.ci.excludes>
 
-        <!-- Fallback for local builds. CI workflows override at invocation
-             time with -Dmaven.build.number=${{ github.run_number }}. -->
+        <!-- Local fallback; CI passes -Dmaven.build.number=${{ github.run_number }}. -->
         <maven.build.number>0</maven.build.number>
 
-        <!-- Folded here from route-converter-build/pom.xml (spec 00045). -->
         <maven.build.timestamp.format>yyyy-MM-dd HH:mm:ss</maven.build.timestamp.format>
         <!-- workaround for https://issues.apache.org/jira/browse/MASSEMBLY-603 -->
         <maven.build.timestamp.clone>${maven.build.timestamp}</maven.build.timestamp.clone>
-        <!-- Single source of truth for the bundled Temurin JDK / jlinked JRE
-             patch version. Consumed by RouteConverterWindows and
-             TimeAlbumProWindows (via NSI resource filtering, ${jre.version}),
-             and the build-windows-jre / build-mac-jre / prerelease / release
-             GitHub workflows (grep on this pom). -->
+        <!-- Bundled Temurin JRE version: NSIS filtering in *Windows modules + JRE/release workflows grep it. -->
         <jre.version>25.0.5</jre.version>
-        <!-- Exact Temurin build the hosted stripped JREs are jlinked from
-             (build-mac-jre / build-windows-jre pass it to setup-java). A bare
-             jre.version resolves per platform to the newest respin, and
-             Adoptium publishes respins platform by platform (25.0.5.1+2 came
-             for mac aarch64 before mac x64 and Windows), so the bundles would
-             ship different builds. Must be a build of jre.version that exists
-             for mac aarch64, mac x64 and windows x64. -->
+        <!-- Exact Temurin build for jlink: Adoptium ships respins per platform, so pin one
+             that exists for mac aarch64, mac x64 and windows x64. -->
         <jre.build>25.0.5+8</jre.build>
 
         <java.version>25</java.version>
-        <!-- Floor tracks .mvn/wrapper/maven-wrapper.properties (the wrapper
-             is what CI and the release ritual use) exactly: spotbugs-maven-
-             plugin 4.10.x requires Maven >= 3.8.9, and the wrapper ships
-             3.9.16, so enforcing anything lower lets the enforcer pass on a
-             Maven that then fails later inside SpotBugs with an opaque
-             plugin-resolution error instead of the enforcer's own message. -->
+        <!-- Keep equal to .mvn/wrapper/maven-wrapper.properties (spotbugs needs a recent Maven). -->
         <maven.version>[3.9.16,)</maven.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <alephformatter.version>0.1.1</alephformatter.version>
-        <!-- FlatLaf look-and-feel, Apache License 2.0 (https://www.formdev.com/flatlaf/) -->
         <flatlaf.version>3.8</flatlaf.version>
         <httpclient.version>5.6.5</httpclient.version>
         <jackson.version>2.23.0</jackson.version>
         <jackson-annotations.version>2.23</jackson-annotations.version>
         <jackson3.version>3.3.0</jackson3.version>
         <janino.version>3.1.12</janino.version>
-        <!-- jaxb-api.version / jaxb-impl.version must stay on the same JAXB
-             major as the jaxb2-maven-plugin's bundled xjc (see the plugin
-             entry in pluginManagement below). -->
+        <!-- Same JAXB major as jaxb2-maven-plugin's bundled xjc. -->
         <jaxb-api.version>4.0.5</jaxb-api.version>
         <jaxb-impl.version>4.0.9</jaxb-impl.version>
-        <!-- Single source of truth for the JUnit platform (junit-bom pins
-             jupiter and the platform itself). All tests run on JUnit Jupiter;
-             the JUnit 4 vintage engine was removed when the migration
-             finished. -->
+        <!-- junit-bom: pins Jupiter and the platform. -->
         <junit.version>6.1.3</junit.version>
-        <!-- Single source of truth for log4j. Keeps the transitive log4j-api
-             (via poi-ooxml, which still ships a vulnerable 2.24.3) in lockstep
-             with the log4j-to-slf4j bridge in the launcher poms
-             (CVE-2026-49844, Dependabot alerts 233-241). -->
+        <!-- Overrides poi-ooxml's vulnerable log4j-api, in lockstep with log4j-to-slf4j (CVE-2026-49844). -->
         <log4j.version>2.26.1</log4j.version>
         <mapsforge.version>0.30.0</mapsforge.version>
         <slf4j.version>2.0.20</slf4j.version>
@@ -176,12 +145,7 @@
 
     <build>
         <extensions>
-            <!-- wagon-ssh-external dropped 2026-06-07: previously powered
-                 mvn deploy via scpexe; no longer used (no Maven repo
-                 publish). -->
-
-            <!-- SCM extensions stay: maven-release-plugin (release:prepare)
-                 uses them to tag + push. -->
+            <!-- SCM extensions: maven-release-plugin uses them to tag and push. -->
             <extension>
                 <groupId>org.apache.maven.wagon</groupId>
                 <artifactId>wagon-scm</artifactId>
@@ -221,48 +185,22 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>3.16.0</version>
                     <configuration>
-                        <!-- release (not source/target): validates against the target JDK's
-                             API, so a build on a newer JDK (matrix 25) can't silently emit
-                             references to APIs absent from the Java 25 floor. -->
+                        <!-- release (not source/target) also checks the API surface. -->
                         <release>${java.version}</release>
                         <encoding>UTF-8</encoding>
-                        <!-- javac warnings fail the build, so a
-                             warning-free compile cannot silently regress. rawtypes,
-                             deprecation, fallthrough and unchecked have graduated out
-                             of the -Xlint bulk and are enforced below for main sources
-                             (rawtypes measured clean at 9ec6c736f;
-                             deprecation and fallthrough measured 0 reactor-wide,
-                             main sources, on 2026-09-26, issue #215, host JDK 21 —
-                             the CI matrix's other JDK, 25, isn't a separate risk here:
-                             <release>${java.version}</release> pins the API surface to
-                             21 regardless of host JDK, and fallthrough is purely
-                             syntactic; unchecked measured 0 reactor-wide, main sources,
-                             on 2026-09-27, issue #222, after suppressing its 16 residual
-                             hits at the 6 generated-code call sites in kml's JAXB
-                             ObjectFactory classes — binding21/binding22/binding22beta,
-                             see the @SuppressWarnings("unchecked") comments there).
-                             serial and this-escape stay OFF deliberately: still the
-                             unmeasured -Xlint bulk — see the tracking issue. -->
+                        <!-- Warnings fail the build for the -Xlint categories enabled below (main
+                             sources only). serial and this-escape stay off until measured clean. -->
                         <failOnWarning>true</failOnWarning>
                         <compilerArgs>
                             <arg>-Xlint:rawtypes,deprecation,fallthrough,unchecked</arg>
-                            <!-- javac silently caps warning output at 100 by default;
-                                 raise it so a future CI failure log shows the true count
-                                 instead of truncating (the rawtypes campaign's phase 1/2 both hit
-                                 wrong headline numbers because of this cap). Does not
-                                 change gate behaviour: failOnWarning already fires on
-                                 the first warning regardless of the print cap. -->
+                            <!-- javac prints at most 100 warnings by default; show the true count. -->
                             <arg>-Xmaxwarns</arg>
                             <arg>100000</arg>
                         </compilerArgs>
                     </configuration>
                     <executions>
                         <execution>
-                            <!-- Test sources deliberately stay exempt from -Xlint:rawtypes
-                                 (rawtypes campaign decision) — combine.self="override" replaces
-                                 the parent's compilerArgs for this execution instead of
-                                 merging into it; without it Maven merges the -Xlint:rawtypes
-                                 arg into the test-compile execution too. -->
+                            <!-- Test sources exempt from -Xlint: override, not merge, compilerArgs. -->
                             <id>default-testCompile</id>
                             <configuration>
                                 <compilerArgs combine.self="override" />
@@ -281,12 +219,7 @@
                     <version>3.2.0</version>
                 </plugin>
                 <plugin>
-                    <!-- Version/config pinned here; the execution is activated
-                         for every module by the plugin entry (no version/config,
-                         just <executions>) in the real <plugins> below — same
-                         split as build-helper-maven-plugin and spotbugs-maven-plugin
-                         (issue #209: this plugin was pinned here but never actually
-                         bound anywhere, so it silently never ran). -->
+                    <!-- Bound for every module in <plugins> below. -->
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-enforcer-plugin</artifactId>
                     <version>3.7.0</version>
@@ -334,12 +267,7 @@
                     <artifactId>maven-javadoc-plugin</artifactId>
                     <version>3.12.0</version>
                     <configuration>
-                        <!--
-                            IntelliJ-generated methods carry "@noinspection ALL"
-                            which Javadoc rejects as an unknown tag. Don't fail
-                            the goal — javadoc:aggregate is publish-only and
-                            should not gate the release pipeline.
-                        -->
+                        <!-- Javadoc rejects IntelliJ's "@noinspection ALL"; publish-only, never gate on it. -->
                         <doclint>none</doclint>
                         <failOnError>false</failOnError>
                     </configuration>
@@ -354,10 +282,7 @@
                     <artifactId>maven-resources-plugin</artifactId>
                     <version>3.5.0</version>
                     <configuration>
-                        <!-- ISO-8859-1 (byte-identity) so resource *filtering* of
-                             binary resources (e.g. RouteConverterPortable.exe) round-trips
-                             every byte; UTF-8 throws MalformedInputException on binaries.
-                             Text resources: .java=UTF-8 (compiler), .properties=UTF-8 below. -->
+                        <!-- ISO-8859-1 so filtering binaries (e.g. RouteConverterPortable.exe) keeps every byte. -->
                         <encoding>ISO-8859-1</encoding>
                         <propertiesEncoding>UTF-8</propertiesEncoding>
                     </configuration>
@@ -397,9 +322,7 @@
                         <excludeFilterFile>${maven.multiModuleProjectDirectory}/config/spotbugs-exclude.xml</excludeFilterFile>
                     </configuration>
                 </plugin>
-                <!-- The bundled JAXB tooling version here is the xjc version used
-                     for codegen (4.1.0 -> xjc 4.0.6); keep jaxb-api.version /
-                     jaxb-impl.version on the same JAXB major as this plugin. -->
+                <!-- Bundled xjc sets the JAXB major for jaxb-api.version / jaxb-impl.version. -->
                 <plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>jaxb2-maven-plugin</artifactId>
@@ -445,11 +368,7 @@
         </pluginManagement>
 
         <plugins>
-            <!-- ENFORCER - fails fast on an old Maven/Java, before anything else
-                 runs (issue #209). Version/config pinned in pluginManagement
-                 above; only <executions> needed here to activate it for every
-                 module (phase repeated explicitly, matching the spotbugs-check
-                 entry below, even though it's already enforce's default phase). -->
+            <!-- Enforcer: fail fast on an old Maven/Java. Config in pluginManagement. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
@@ -464,13 +383,7 @@
                 </executions>
             </plugin>
 
-            <!-- Spotless (opt-in: no execution binding, so it never runs on a
-                 normal build). Run `mvn spotless:check` to verify or
-                 `mvn spotless:apply` to fix. ratchetFrom limits formatting to
-                 files changed vs origin/master, so the legacy tree is untouched
-                 and only new/modified code is normalized (git fetch-depth 0 in
-                 CI). licenseHeader auto-applies the GPL header ($YEAR preserves
-                 each file's existing copyright year). -->
+            <!-- Spotless, opt-in via `mvn spotless:check|apply`; only files changed vs origin/master. -->
             <plugin>
                 <groupId>com.diffplug.spotless</groupId>
                 <artifactId>spotless-maven-plugin</artifactId>
@@ -494,12 +407,7 @@
                 </configuration>
             </plugin>
 
-            <!-- Folded here from route-converter-build/pom.xml (spec 00045).
-                 Version pinned in pluginManagement above. Executions live in
-                 <plugins> (not pluginManagement) so they actually run for every
-                 module: ${current.year} + ${parsedVersion.*} are consumed by the
-                 NSIS/launch4j resource filtering in RouteConverterWindows /
-                 TimeAlbumProWindows etc. -->
+            <!-- ${current.year} and ${parsedVersion.*} for NSIS/launch4j resource filtering. -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>build-helper-maven-plugin</artifactId>
@@ -519,12 +427,7 @@
                         <configuration>
                             <name>current.year</name>
                             <pattern>yyyy</pattern>
-                            <!-- Without these, timestamp-property warns "Using platform
-                                 locale (de_DE actually) to format date/time, i.e. build
-                                 is platform dependent!" once per module (46 lines). A
-                                 yyyy pattern is digits-only, so the value is unchanged —
-                                 this only pins the formatting to make the build
-                                 reproducible off the developer's locale. -->
+                            <!-- Silences the per-module "platform locale" warning. -->
                             <locale>en</locale>
                             <timeZone>UTC</timeZone>
                         </configuration>
@@ -532,23 +435,21 @@
                 </executions>
             </plugin>
 
-            <!-- UNIT test 'mvn clean install' (optionally: -P dev) -->
+            <!-- Unit tests -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <!-- When using '@Category( MyUnitTest.class)': MyUnitTest</groups>-->
                     <skipTests>${skip.unit.tests}</skipTests>
                     <excludes>
                         <exclude>**/*IT.java</exclude>
                         <exclude>**/*IntegrationTest.java</exclude>
                     </excludes>
-                    <!-- optional: works also when skipped -->
                     <forkCount>${surefire.forkCount}</forkCount>
                 </configuration>
             </plugin>
 
-            <!-- INTEGRATION test via 'mvn clean install -P integration-test -->
+            <!-- Integration tests (-P integration-test) -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
@@ -569,7 +470,6 @@
                                 <exclude>${failsafe.hermetic.excludes}</exclude>
                                 <exclude>${failsafe.ci.excludes}</exclude>
                             </excludes>
-                            <!-- When using '@Categrory('MyIntegrationtest'): <groups>MyIntegrationTest</groups>-->
                             <reuseForks>true</reuseForks>
                             <argLine>${itCoverageAgent}</argLine>
                         </configuration>
@@ -577,8 +477,7 @@
                 </executions>
             </plugin>
 
-            <!-- SPOTBUGS - code quality gate: fails verify on any finding that
-                 survives config/spotbugs-exclude.xml; skip with -Dspotbugs.skip -->
+            <!-- SpotBugs gate on verify; skip with -Dspotbugs.skip -->
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
@@ -593,15 +492,7 @@
                 </executions>
             </plugin>
 
-            <!-- OWASP dependency-check (issue #212): no execution bound here, so
-                 `mvn verify` is unaffected and it never runs per-PR. This gives the
-                 plugin's <configuration> (in particular suppressionFile) to a
-                 direct `mvn dependency-check:aggregate -DfailBuildOnCVSS=7` the same
-                 way the weekly .github/workflows/dependency-check.yml invokes it,
-                 so both honour the same suppressions and scan the same
-                 cross-module dependency set (use :aggregate here too, not :check -
-                 :check at the reactor root scans each module's own dependency
-                 subset instead). -->
+            <!-- OWASP dependency-check: unbound; run `mvn dependency-check:aggregate` like the weekly workflow. -->
             <plugin>
                 <groupId>org.owasp</groupId>
                 <artifactId>dependency-check-maven</artifactId>
@@ -634,7 +525,6 @@
                         </goals>
                         <phase>pre-integration-test</phase>
                         <configuration>
-                            <!--<destFile>${sonar.jacoco.itReportPath}</destFile>-->
                             <propertyName>itCoverageAgent</propertyName>
                             <excludes>
                                 <exclude>**/binding*/**</exclude>
@@ -844,9 +734,7 @@
                     </exclusion>
                 </exclusions>
             </dependency>
-            <!-- poi-ooxml 5.5.1 -> commons-compress 1.28.0 pulls commons-lang3 3.18.0, whose
-                 FastDateParser makes JDK 24+ print "three-letter time zone ID" warnings;
-                 3.20.0 maps the deprecated short IDs (commons-lang #1483) -->
+            <!-- Newer than poi-ooxml's: avoids JDK 24+ "three-letter time zone ID" warnings. -->
             <dependency>
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-lang3</artifactId>
@@ -872,19 +760,13 @@
                 <artifactId>log4j-to-slf4j</artifactId>
                 <version>${log4j.version}</version>
             </dependency>
-            <!-- graphhopper-core 11.0 pulls GraphHopper's fork of the Jackson JTS
-                 module at 2.19.2; keep it on the latest release, which matches the
-                 managed jackson.version more closely. Its CVE-2021-23408 report is a
-                 CPE false positive, suppressed in config/dependency-check-suppressions.xml. -->
+            <!-- Newer than graphhopper-core's; CVE-2021-23408 is a suppressed false positive. -->
             <dependency>
                 <groupId>com.graphhopper.external</groupId>
                 <artifactId>jackson-datatype-jts</artifactId>
                 <version>2.21.0</version>
             </dependency>
-            <!-- graphhopper-core 11.0 (latest release) pulls janino/commons-compiler
-                 3.1.9, flagged with CVE-2023-33546 (CVSS 5.5) by the weekly
-                 dependency-check; GraphHopper uses janino to compile custom models
-                 (our travel restrictions). Keep both on the same patch release. -->
+            <!-- graphhopper-core pulls janino 3.1.9 (CVE-2023-33546); keep both janino artifacts in step. -->
             <dependency>
                 <groupId>org.codehaus.janino</groupId>
                 <artifactId>commons-compiler</artifactId>
@@ -895,11 +777,7 @@
                 <artifactId>janino</artifactId>
                 <version>${janino.version}</version>
             </dependency>
-            <!-- graphhopper-core 11.0 (latest release) still pulls kotlin-stdlib
-                 1.6.20, which has CVE-2026-53914 (CVSS 9.8) and fails the weekly
-                 dependency-check gate (issue #212). kotlin-stdlib is backward
-                 compatible; 2.x no longer depends on kotlin-stdlib-common, so the
-                 1.6.20 -common jar drops out of the tree as well. -->
+            <!-- graphhopper-core pulls kotlin-stdlib 1.6.20 (CVE-2026-53914). -->
             <dependency>
                 <groupId>org.jetbrains.kotlin</groupId>
                 <artifactId>kotlin-stdlib</artifactId>

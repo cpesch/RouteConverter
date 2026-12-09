@@ -278,13 +278,13 @@ public abstract class KmlFormat extends BaseKmlFormat {
     }
 
     /**
-     * Extracts positions from a Point/LineString/MultiGeometry element by dispatching on the
+     * Extracts positions from a Point/LineString/LinearRing/Polygon/MultiGeometry element by dispatching on the
      * element's local name rather than its JAXB-bound Java type. KML 2.1/2.2-beta/2.2 each
      * generate separate, unrelated PointType/LineStringType/MultiGeometryType classes with no
      * shared supertype, but all three expose an identical getCoordinates() shape on Point/
-     * LineString -- read here via reflection so one method serves all three instead of each
+     * LineString/LinearRing and getOuterBoundaryIs().getLinearRing() on Polygon -- read here via reflection so one method serves all three instead of each
      * duplicating the same instanceof chain. Geometry kinds other than Point/LineString/
-     * MultiGeometry (e.g. KML 2.2's gx:Track) are left to the caller, matching the original
+     * LinearRing/Polygon/MultiGeometry (e.g. KML 2.2's gx:Track) are left to the caller, matching the original
      * per-version code, which also silently ignored anything it didn't explicitly check for.
      *
      * multiGeometryChildrenOf supplies the version-specific MultiGeometry child accessor
@@ -304,7 +304,14 @@ public abstract class KmlFormat extends BaseKmlFormat {
             return positions;
         Object value = geometryElement.getValue();
         switch (geometryElement.getName().getLocalPart()) {
-            case "Point", "LineString" -> positions.addAll(asKmlPositions(reflectGetCoordinates(value)));
+            case "Point", "LineString", "LinearRing" -> positions.addAll(asKmlPositions(reflectGetCoordinates(value)));
+            case "Polygon" -> {
+                // only the outer boundary is read; inner boundaries (holes) are ignored
+                Object outerBoundary = reflectGet(value, "getOuterBoundaryIs");
+                Object linearRing = outerBoundary != null ? reflectGet(outerBoundary, "getLinearRing") : null;
+                if (linearRing != null)
+                    positions.addAll(asKmlPositions(reflectGetCoordinates(linearRing)));
+            }
             case "MultiGeometry" -> {
                 for (JAXBElement<?> child : multiGeometryChildrenOf.apply(value))
                     positions.addAll(recurse.apply(child));
@@ -316,10 +323,14 @@ public abstract class KmlFormat extends BaseKmlFormat {
 
     @SuppressWarnings("unchecked")
     private List<String> reflectGetCoordinates(Object geometryValue) {
+        return (List<String>) reflectGet(geometryValue, "getCoordinates");
+    }
+
+    private Object reflectGet(Object value, String getterName) {
         try {
-            return (List<String>) geometryValue.getClass().getMethod("getCoordinates").invoke(geometryValue);
+            return value.getClass().getMethod(getterName).invoke(value);
         } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
-            throw new IllegalStateException("Cannot read coordinates from " + geometryValue.getClass(), e);
+            throw new IllegalStateException("Cannot call " + getterName + " on " + value.getClass(), e);
         }
     }
 

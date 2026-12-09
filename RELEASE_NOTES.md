@@ -20,6 +20,7 @@
 - Pasting or opening a Google Maps shared list link (maps.app.goo.gl or the full placelists/list link) now imports it as a waypoint list, one waypoint per place, named after the list (#445)
 - Garmin POI (.gpi) files: the address, phone number, e-mail and web address of a POI are now read into its description; before, they were lost on the way through GPSBabel
 - Garmin POI (.gpi) files are read more leniently: Thai, Japanese, Chinese, Korean, Vietnamese and ASCII code pages and an unknown code page no longer decline the file, a string with the preferred language of the user is chosen from multi-language texts, texts of 32 KB and more, empty texts and description records with a plain text or a web address are read, and a broken POI or a file that ends early costs only that POI, not the whole file
+- KML and KMZ files with areas (polygons), for example drawn in Google My Maps or Google Earth, can now be opened: the outline of each area becomes a track
 
 ### Changes
 
@@ -54,6 +55,7 @@
 
 ### Fixes
 
+- The zoom level box above the map showed three dots instead of the zoom level with the System look and feel on Windows
 - Selecting a map in the Maps dialog right after the start, before the routing data catalog has loaded, no longer crashes RouteConverter
 - The question whether to send anonymous error reports, asked once at start, no longer hides behind the main window, where it could not be answered while RouteConverter waited for it, most often when the window opens maximized
 - Garmin MapSource 5.x (.mps) files: saving a waypoint list, a route or a track writes only that list, no longer a route and a track besides

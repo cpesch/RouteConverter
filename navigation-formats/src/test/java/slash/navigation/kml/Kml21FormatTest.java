@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static slash.common.TestCase.assertDoubleEquals;
+import static slash.navigation.base.RouteCharacteristics.Track;
 
 public class Kml21FormatTest {
     private final Kml21Format format = new Kml21Format();
@@ -172,5 +173,33 @@ public class Kml21FormatTest {
         assertEquals(3, routes.get(0).getPositionCount());
         assertDoubleEquals(1.0, routes.get(0).getPositions().get(0).getLongitude());
         assertDoubleEquals(3.0, routes.get(0).getPositions().get(2).getLongitude());
+    }
+
+    private List<KmlRoute> readPolygonKml(String geometry) throws Exception {
+        String string = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+                "<kml xmlns=\"http://earth.google.com/kml/2.1\">\n" +
+                "<Document><Placemark><name>area</name>\n" + geometry + "\n</Placemark></Document></kml>";
+        ParserContext<KmlRoute> context = new ParserContextImpl<>();
+        format.read(new ByteArrayInputStream(string.getBytes()), context);
+        return context.getRoutes();
+    }
+
+    @Test
+    public void testPolygonOuterBoundaryIsTrack() throws Exception {
+        List<KmlRoute> routes = readPolygonKml("<Polygon>" +
+                "<outerBoundaryIs><LinearRing><coordinates>10.0,50.0,0 10.1,50.0,0 10.1,50.1,0 10.0,50.1,0 10.0,50.0,0</coordinates></LinearRing></outerBoundaryIs>" +
+                "<innerBoundaryIs><LinearRing><coordinates>10.04,50.04,0 10.06,50.04,0 10.06,50.06,0 10.04,50.04,0</coordinates></LinearRing></innerBoundaryIs>" +
+                "</Polygon>");
+        assertEquals(1, routes.size());
+        KmlRoute route = routes.get(0);
+        assertEquals(Track, route.getCharacteristics());
+        assertTrue(route.getName().contains("area"));
+        assertEquals(5, route.getPositionCount());
+        KmlPosition first = route.getPositions().get(0);
+        KmlPosition last = route.getPositions().get(4);
+        assertDoubleEquals(first.getLongitude(), last.getLongitude());
+        assertDoubleEquals(first.getLatitude(), last.getLatitude());
+        for (KmlPosition position : route.getPositions())
+            assertTrue(position.getLongitude() != 10.04 && position.getLongitude() != 10.06, "no inner ring coordinate expected");
     }
 }
