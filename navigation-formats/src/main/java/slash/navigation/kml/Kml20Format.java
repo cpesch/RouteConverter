@@ -216,8 +216,14 @@ public class Kml20Format extends KmlFormat {
     }
 
     private List<KmlPosition> extractPositions(LineString lineString) {
+        return extractPositions(lineString.getCoordinates());
+    }
+
+    private List<KmlPosition> extractPositions(String coordinates) {
         List<KmlPosition> result = new ArrayList<>();
-        for (NavigationPosition position : parsePositions(lineString.getCoordinates())) {
+        if (coordinates == null)
+            return result;
+        for (NavigationPosition position : parsePositions(coordinates)) {
             result.add(asKmlPosition(position));
         }
         return result;
@@ -234,6 +240,16 @@ public class Kml20Format extends KmlFormat {
             }
             if (element instanceof MultiGeometry multiGeometry) {
                 result.addAll(extractPositions(multiGeometry.getExtrudeOrTessellateOrAltitudeMode()));
+            }
+            if (element instanceof LinearRing linearRing) {
+                result.addAll(extractPositions(linearRing.getCoordinates()));
+            }
+            if (element instanceof Polygon polygon) {
+                // only the outer boundary is read; inner boundaries (holes) are ignored
+                OuterBoundaryIs outerBoundary = polygon.getOuterBoundaryIs();
+                LinearRing linearRing = outerBoundary != null ? outerBoundary.getLinearRing() : null;
+                if (linearRing != null)
+                    result.addAll(extractPositions(linearRing.getCoordinates()));
             }
             if (element instanceof GeometryCollection geometryCollection) {
                 for (LineString lineString : geometryCollection.getLineString())

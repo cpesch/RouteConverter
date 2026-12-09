@@ -20,6 +20,7 @@
 - Pasting or opening a Google Maps shared list link (maps.app.goo.gl or the full placelists/list link) now imports it as a waypoint list, one waypoint per place, named after the list (#445)
 - Garmin POI (.gpi) files: the address, phone number, e-mail and web address of a POI are now read into its description; before, they were lost on the way through GPSBabel
 - Garmin POI (.gpi) files are read more leniently: Thai, Japanese, Chinese, Korean, Vietnamese and ASCII code pages and an unknown code page no longer decline the file, a string with the preferred language of the user is chosen from multi-language texts, texts of 32 KB and more, empty texts and description records with a plain text or a web address are read, and a broken POI or a file that ends early costs only that POI, not the whole file
+- KML and KMZ files with areas (polygons), for example drawn in Google My Maps or Google Earth, can now be opened: the outline of each area becomes a track
 
 ### Changes
 
