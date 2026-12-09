@@ -55,6 +55,7 @@
 
 ### Fixes
 
+- The zoom level box above the map showed three dots instead of the zoom level with the System look and feel on Windows
 - Selecting a map in the Maps dialog right after the start, before the routing data catalog has loaded, no longer crashes RouteConverter
 - The question whether to send anonymous error reports, asked once at start, no longer hides behind the main window, where it could not be answered while RouteConverter waited for it, most often when the window opens maximized
 - Garmin MapSource 5.x (.mps) files: saving a waypoint list, a route or a track writes only that list, no longer a route and a track besides

@@ -57,10 +57,8 @@ import static java.lang.Integer.MAX_VALUE;
 import static java.util.Arrays.asList;
 import static slash.common.helpers.ThreadHelper.invokeInAwtEventQueue;
 import static slash.common.io.Transfer.toArray;
-import static slash.common.system.Platform.isWindows;
 import static slash.navigation.gui.events.Range.asRange;
 import static slash.navigation.gui.helpers.UIHelper.browse;
-import static slash.navigation.gui.helpers.UIHelper.getMaxWidth;
 import static slash.navigation.maps.tileserver.TileServerMapManager.extractCopyrightHref;
 import static slash.navigation.mapview.mapsforge.renderer.LocalMapListCellRenderer.DOWNLOAD_MAP;
 import static slash.navigation.mapview.mapsforge.renderer.LocalMapListCellRenderer.SEPARATOR_TO_DOWNLOAD_MAP;
@@ -80,6 +78,7 @@ public class MapSelector {
             FILL_BOTH, SIZEPOLICY_CAN_SHRINK | SIZEPOLICY_CAN_GROW, SIZEPOLICY_CAN_SHRINK | SIZEPOLICY_CAN_GROW,
             new Dimension(0, 0), new Dimension(0, 0), new Dimension(MAX_VALUE, MAX_VALUE), 0, false);
     private JPanel contentPane;
+    private static final Integer PROTOTYPE_ZOOM_LEVEL = 22;
     private JComboBox<Integer> comboBoxZoom;
     private JComboBox<LocalMap> comboBoxMap;
     private JComboBox<LocalTheme> comboBoxTheme;
@@ -103,13 +102,9 @@ public class MapSelector {
             Integer zoom = (Integer) e.getItem();
             mapView.setZoomLevel(zoom.byteValue());
         });
-        int width = getMaxWidth("19", 0);
-        // several people report the zoom box with three dots ... instead of a number on Windows
-        if (isWindows()) {
-            width = width * 2;
-        }
-        comboBoxZoom.setMaximumSize(new Dimension(width, comboBoxZoom.getMaximumSize().height));
-        comboBoxZoom.setPreferredSize(new Dimension(width, comboBoxZoom.getPreferredSize().height));
+        // size the box from its widest value so the look and feel adds its own arrow button and insets;
+        // a fixed pixel width showed three dots ... instead of the zoom level with the Windows system look
+        comboBoxZoom.setPrototypeDisplayValue(PROTOTYPE_ZOOM_LEVEL);
 
         MapViewPosition mapViewPosition = mapView.getModel().mapViewPosition;
         mapViewPosition.addObserver(
