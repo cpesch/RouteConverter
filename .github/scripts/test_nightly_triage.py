@@ -22,6 +22,7 @@ ISSUES_PATH = f"/repos/{REPO}/issues?labels=from:nightly&state=open"
 PULLS_PATH = f"/repos/{REPO}/pulls?state=all&sort=updated&direction=desc&per_page=100"
 RUNS_PATH = f"/repos/{REPO}/actions/workflows/77/runs?per_page=100"
 REPO_PATH = f"/repos/{REPO}"
+LEDGER_ARTIFACTS_PATH = f"/repos/{REPO}/actions/artifacts?name=nightly-ledger&per_page=10"
 
 LOG = b"[ERROR] Tests run: 1, Failures: 1"
 
@@ -98,7 +99,8 @@ class FakeApi:
     """Records calls and serves canned responses; ``queues`` is a per-path FIFO."""
 
     def __init__(self, routes, queues=None):
-        self.routes = routes
+        # No ledger artifact yet unless a test says otherwise.
+        self.routes = {("GET", LEDGER_ARTIFACTS_PATH): {"artifacts": []}, **routes}
         self.queues = queues or {}
         self.calls = []
 
@@ -128,6 +130,27 @@ def run_triage(api, repo=REPO, run_id=RUN_ID, dry_run=False, settings=None, env=
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = nightly_triage.triage(api, repo, run_id, dry_run=dry_run, settings=settings, env=env)
     return code, out.getvalue(), err.getvalue()
+
+
+def run_triage_ledger(api, **kwargs):
+    """Run the triage with NIGHTLY_LEDGER_OUT set; returns (code, out, err, ledger or None)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "out", "nightly-ledger.json")
+        env = dict(kwargs.pop("env", None) or {})
+        env["NIGHTLY_LEDGER_OUT"] = path
+        code, out, err = run_triage(api, env=env, **kwargs)
+        ledger = None
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                ledger = json.load(f)
+    return code, out, err, ledger
+
+
+def ledger_zip(ledger):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("nightly-ledger.json", json.dumps(ledger))
+    return buf.getvalue()
 
 
 def create_issue_call(api, path=f"/repos/{REPO}/issues"):
@@ -177,7 +200,7 @@ class GreenCloseTest(unittest.TestCase):
 
 
 class FlakyRerunTest(unittest.TestCase):
-    def test_fail_then_green_updates_ledger_without_opening_issue(self):
+    def test_fail_then_green_files_flaky_issue_and_records_ledger(self):
         api = FakeApi(
             {
                 ("GET", f"{RUN_PATH}/attempts/1/jobs"): jobs_response(job("Java 21", "failure", 1, failed=True)),
@@ -193,11 +216,19 @@ class FlakyRerunTest(unittest.TestCase):
             },
             queues={("GET", RUN_PATH): [run(), run(run_attempt=2)]},
         )
-        code, _, _ = run_triage(api)
+        code, _, _, ledger = run_triage_ledger(api)
         self.assertEqual(code, 0)
         creates = [c for c in api.calls if c[0] == "POST" and c[1] == f"/repos/{REPO}/issues"]
         self.assertEqual(len(creates), 1)
-        self.assertEqual(creates[0][2]["title"], "nightly: flaky ledger")
+        self.assertNotIn("ledger", creates[0][2]["title"])
+        self.assertIn("nightly:flaky", creates[0][2]["labels"])
+        self.assertEqual(len(ledger["flaky"]), 1)
+        entry = next(iter(ledger["flaky"].values()))
+        self.assertEqual(entry["workflow"], "build")
+        self.assertTrue(entry["test"])
+        self.assertEqual(len(entry["dates"]), 1)
+        self.assertEqual(ledger["repo"], REPO)
+        self.assertEqual(ledger["run_url"], f"https://github.com/{REPO}/actions/runs/{RUN_ID}")
 
 
 class DeterministicOpenTest(unittest.TestCase):
@@ -250,11 +281,11 @@ class TimeoutInfraTest(unittest.TestCase):
             },
             queues={("GET", RUN_PATH): [run(), run()]},
         )
-        code, _, err = run_triage(api, env={"NIGHTLY_POLL_TIMEOUT_S": "0"})
+        code, _, err, ledger = run_triage_ledger(api, env={"NIGHTLY_POLL_TIMEOUT_S": "0"})
         self.assertEqual(code, 0)
         self.assertIn("ntfy skipped", err)
-        create = create_issue_call(api)
-        self.assertEqual(create[2]["title"], "nightly: infra streak")
+        self.assertEqual([c for c in api.calls if c[0] in ("POST", "PATCH") and "/issues" in c[1]], [])
+        self.assertEqual(ledger["infra"], {"streaks": {"build": 1}})
 
 
 class PrereleaseInfraTest(unittest.TestCase):
@@ -287,12 +318,10 @@ class PrereleaseInfraTest(unittest.TestCase):
         fd, summary_path = tempfile.mkstemp()
         os.close(fd)
         self.addCleanup(os.remove, summary_path)
-        code, _, _ = run_triage(api, env={"GITHUB_STEP_SUMMARY": summary_path}, ls_files=[])
+        code, _, _, ledger = run_triage_ledger(api, env={"GITHUB_STEP_SUMMARY": summary_path}, ls_files=[])
         self.assertEqual(code, 0)
-        self.assertEqual([c for c in api.calls if c[0] == "POST" and c[1] == f"/repos/{REPO}/issues"][0][2]["title"], "nightly: infra streak")
-        self.assertEqual([c for c in api.calls if c[0] == "POST" and c[1] == f"/repos/{REPO}/issues"][0][2]["labels"], ["from:nightly"])
-        created_body = [c for c in api.calls if c[0] == "POST" and c[1] == f"/repos/{REPO}/issues"][0][2]["body"]
-        self.assertEqual(nightly_issue.parse_state(created_body), {"streaks": {"prerelease": 1}})
+        self.assertEqual([c for c in api.calls if c[0] == "POST" and c[1] == f"/repos/{REPO}/issues"], [])
+        self.assertEqual(ledger["infra"], {"streaks": {"prerelease": 1}})
         with open(summary_path, encoding="utf-8") as f:
             content = f.read()
         self.assertIn("Workflow: prerelease", content)
@@ -736,7 +765,7 @@ class PreviousScheduledTest(unittest.TestCase):
 
 
 class DriftCommentTest(unittest.TestCase):
-    def test_changed_drift_comments_on_existing_ledger_issue(self):
+    def test_changed_drift_lands_in_ledger_and_closes_legacy_issue(self):
         current_zip = drift_zip({"java": "21.0.1"})
         previous_zip = drift_zip({"java": "21.0.0"})
         api = FakeApi(
@@ -759,16 +788,23 @@ class DriftCommentTest(unittest.TestCase):
                 },
                 ("GET", f"/repos/{REPO}/actions/artifacts/2/zip"): previous_zip,
                 ("POST", f"/repos/{REPO}/issues/60/comments"): {},
+                ("PATCH", f"/repos/{REPO}/issues/60"): {},
             }
         )
-        code, _, _ = run_triage(api)
+        code, _, _, ledger = run_triage_ledger(api)
         self.assertEqual(code, 0)
         writes = [c for c in api.calls if c[0] in ("POST", "PATCH", "DELETE")]
-        self.assertEqual(len(writes), 1)
-        self.assertEqual(writes[0][1], f"/repos/{REPO}/issues/60/comments")
-        self.assertIn("java", writes[0][2]["body"])
+        self.assertEqual([(m, p) for m, p, _ in writes], [
+            ("POST", f"/repos/{REPO}/issues/60/comments"),
+            ("PATCH", f"/repos/{REPO}/issues/60"),
+        ])
+        self.assertIn("nightly-ledger", writes[0][2]["body"])
+        self.assertEqual(writes[1][2]["state"], "closed")
+        self.assertEqual(len(ledger["drift"]), 1)
+        self.assertEqual(ledger["drift"][0]["diff"], {"java": ["21.0.0", "21.0.1"]})
+        self.assertEqual(ledger["drift"][0]["workflow"], "build")
 
-    def test_creates_drift_ledger_issue_when_missing(self):
+    def test_drift_without_legacy_issue_files_no_issue(self):
         current_zip = drift_zip({"java": "21.0.1"})
         previous_zip = drift_zip({"java": "21.0.0"})
         api = FakeApi(
@@ -790,17 +826,12 @@ class DriftCommentTest(unittest.TestCase):
                     "artifacts": [{"id": 2, "name": "drift-snapshot"}]
                 },
                 ("GET", f"/repos/{REPO}/actions/artifacts/2/zip"): previous_zip,
-                ("POST", f"/repos/{REPO}/issues"): {"number": 51},
-                ("POST", f"/repos/{REPO}/issues/51/comments"): {},
             }
         )
-        code, _, _ = run_triage(api)
+        code, _, _, ledger = run_triage_ledger(api)
         self.assertEqual(code, 0)
-        create = create_issue_call(api)
-        self.assertEqual(create[2]["title"], "nightly: drift log")
-        self.assertEqual(create[2]["labels"], ["from:nightly"])
-        comments = [c for c in api.calls if c[0] == "POST" and c[1] == f"/repos/{REPO}/issues/51/comments"]
-        self.assertEqual(len(comments), 1)
+        self.assertEqual([c for c in api.calls if c[0] in ("POST", "PATCH", "DELETE")], [])
+        self.assertEqual(len(ledger["drift"]), 1)
 
     def test_identical_snapshots_no_comment(self):
         same_zip = drift_zip({"java": "21.0.1"})
@@ -912,20 +943,20 @@ class DeterministicWithDriftTest(unittest.TestCase):
                 ("POST", f"/repos/{REPO}/issues"): {"number": 42},
                 ("POST", f"/repos/{REPO}/issues/42/labels"): [],
                 ("POST", f"/repos/{REPO}/issues/60/comments"): {},
+                ("PATCH", f"/repos/{REPO}/issues/60"): {},
             },
             queues={("GET", RUN_PATH): [run(), run(run_attempt=2)]},
         )
-        code, _, _ = run_triage(api, ls_files=["src/test/java/slash/nav/FooTest.java"])
+        code, _, _, ledger = run_triage_ledger(api, ls_files=["src/test/java/slash/nav/FooTest.java"])
         self.assertEqual(code, 0)
         create = create_issue_call(api)
         self.assertIn("### Env diff vs last green nightly", create[2]["body"])
         self.assertIn("| java | 21.0.0 | 21.0.1 |", create[2]["body"])
-        comment = next(c for c in api.calls if c[0] == "POST" and c[1] == f"/repos/{REPO}/issues/60/comments")
-        self.assertIn("java", comment[2]["body"])
+        self.assertEqual(ledger["drift"][0]["diff"], {"java": ["21.0.0", "21.0.1"]})
 
 
 class DriftDryRunTest(unittest.TestCase):
-    def test_dry_run_prints_drift_comment_line_and_no_writes(self):
+    def test_dry_run_prints_ledger_lines_and_no_writes(self):
         current_zip = drift_zip({"java": "21.0.1"})
         previous_zip = drift_zip({"java": "21.0.0"})
         api = FakeApi(
@@ -951,9 +982,78 @@ class DriftDryRunTest(unittest.TestCase):
         )
         code, out, _ = run_triage(api, dry_run=True)
         self.assertEqual(code, 0)
-        self.assertIn("DRY-RUN update_ledger #60 drift (1 keys)", out)
+        self.assertIn("DRY-RUN close #60 legacy ledger issue", out)
+        self.assertIn("DRY-RUN ledger flaky=0 drift=1", out)
         writes = [c for c in api.calls if c[0] in ("POST", "PATCH", "DELETE")]
         self.assertEqual(writes, [])
+
+
+
+class LedgerArtifactTest(unittest.TestCase):
+    def _infra_api(self, issues, artifacts, extra=None):
+        routes = {
+            ("GET", f"{RUN_PATH}/attempts/1/jobs"): jobs_response(job("Java 21", "failure", 1, failed=True)),
+            ("GET", f"/repos/{REPO}/actions/jobs/1/logs"): LOG,
+            ("GET", f"{RUN_PATH}/artifacts"): {"artifacts": []},
+            ("POST", f"{RUN_PATH}/rerun-failed-jobs"): {},
+            ("GET", ISSUES_PATH): issues,
+            ("GET", PULLS_PATH): [],
+            ("GET", RUNS_PATH): {"workflow_runs": []},
+            ("GET", REPO_PATH): {"default_branch": "master"},
+            ("GET", LEDGER_ARTIFACTS_PATH): {"artifacts": artifacts},
+            ("POST", f"/repos/{REPO}/issues"): {"number": 99},
+        }
+        routes.update(extra or {})
+        return FakeApi(routes, queues={("GET", RUN_PATH): [run(), run()]})
+
+    def test_streak_from_newest_artifact_reaches_threshold(self):
+        old = {"version": 1, "flaky": {}, "infra": {"streaks": {"build": 0}}, "drift": []}
+        new = {"version": 1, "flaky": {"abc": ["2026-10-01"]}, "infra": {"streaks": {"build": 2}}, "drift": []}
+        api = self._infra_api(
+            [],
+            [
+                {"id": 5, "name": "nightly-ledger", "created_at": "2026-10-09T03:30:00Z"},
+                {"id": 6, "name": "nightly-ledger", "created_at": "2026-10-10T03:30:00Z"},
+                {"id": 7, "name": "nightly-ledger", "created_at": "2026-10-11T03:30:00Z", "expired": True},
+            ],
+            {
+                ("GET", f"/repos/{REPO}/actions/artifacts/5/zip"): ledger_zip(old),
+                ("GET", f"/repos/{REPO}/actions/artifacts/6/zip"): ledger_zip(new),
+            },
+        )
+        code, _, _, ledger = run_triage_ledger(api, env={"NIGHTLY_POLL_TIMEOUT_S": "0"})
+        self.assertEqual(code, 0)
+        create = create_issue_call(api)
+        self.assertIn("nightly:infra", create[2]["labels"])
+        self.assertEqual(ledger["infra"], {"streaks": {"build": 3}})
+        self.assertNotIn("abc", ledger["flaky"])  # older than 30 days
+
+    def test_legacy_issue_seeds_ledger_once_and_is_closed(self):
+        legacy = issue(70, "nightly: infra streak", {"streaks": {"build": 2}}, ["from:nightly"])
+        api = self._infra_api(
+            [legacy],
+            [],
+            {
+                ("POST", f"/repos/{REPO}/issues/70/comments"): {},
+                ("PATCH", f"/repos/{REPO}/issues/70"): {},
+            },
+        )
+        code, _, _, ledger = run_triage_ledger(api, env={"NIGHTLY_POLL_TIMEOUT_S": "0"})
+        self.assertEqual(code, 0)
+        self.assertEqual(ledger["infra"], {"streaks": {"build": 3}})
+        self.assertIn("nightly:infra", create_issue_call(api)[2]["labels"])
+        close = next(c for c in api.calls if c[0] == "PATCH" and c[1] == f"/repos/{REPO}/issues/70")
+        self.assertEqual(close[2]["state"], "closed")
+
+    def test_unreadable_artifact_falls_back_to_empty(self):
+        api = self._infra_api(
+            [],
+            [{"id": 5, "name": "nightly-ledger", "created_at": "2026-10-10T03:30:00Z"}],
+            {("GET", f"/repos/{REPO}/actions/artifacts/5/zip"): b"not a zip"},
+        )
+        code, _, _, ledger = run_triage_ledger(api, env={"NIGHTLY_POLL_TIMEOUT_S": "0"})
+        self.assertEqual(code, 0)
+        self.assertEqual(ledger["infra"], {"streaks": {"build": 1}})
 
 
 if __name__ == "__main__":

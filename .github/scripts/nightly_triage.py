@@ -5,7 +5,7 @@ Entry point for the ``nightly-triage`` workflow. Fetches a scheduled run,
 re-runs the failed jobs, classifies the outcome into deduplicated
 :class:`nightly_model.Finding`s, and executes the actions
 :func:`nightly_decide.plan` decides on (open/close issues, relabel, comment,
-update rolling ledgers, notify). Talks to the GitHub REST API through an
+update the rolling ledger artifact, notify). Talks to the GitHub REST API through an
 injectable :class:`Api`, so tests can substitute a fake transport.
 
 Python 3 stdlib only.
@@ -24,12 +24,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
-from datetime import date
+from datetime import date, datetime, timezone
 
 import nightly_classify
 import nightly_decide
 import nightly_drift
 import nightly_issue
+import nightly_ledger
 from nightly_model import JobResult, TIMEOUT
 
 DEFAULT_API_URL = "https://api.github.com"
@@ -37,6 +38,10 @@ DEFAULT_POLL_TIMEOUT_S = 1500
 POLL_INTERVAL_S = 30
 # The factory topic; the publisher user may write nowhere else (anonymous: deny-all).
 NTFY_URL = "https://ntfy.routeconverter.com/factory-rc"
+LEGACY_LEDGER_CLOSE = (
+    "The nightly ledger no longer lives in issues: it is kept in the `nightly-ledger` "
+    "workflow artifact and shown on the maintainer cockpit Agenda."
+)
 # Per-workflow repro command, keyed by the stem _workflow_name() returns.
 # "prerelease" names both platform build steps (_build-linux-mac.yml "Build",
 # _build-windows.yml "Build (incl. bundle modules…)") since either can fail;
@@ -265,6 +270,30 @@ def fetch_drift(api, repo, run_id):
     return nightly_drift.parse(text)
 
 
+def fetch_ledger(api, repo):
+    """Download the newest ``nightly-ledger`` artifact and parse its JSON.
+
+    Returns ``None`` when no unexpired artifact exists (first run, or more
+    than its retention without a triage) or it cannot be read; the caller
+    then seeds the ledger from the legacy ledger issues.
+    """
+    name = nightly_ledger.ARTIFACT_NAME
+    try:
+        data = api.request("GET", f"/repos/{repo}/actions/artifacts?name={name}&per_page=10") or {}
+        candidates = [
+            a for a in data.get("artifacts", []) if a.get("name") == name and not a.get("expired")
+        ]
+        if not candidates:
+            return None
+        newest = max(candidates, key=lambda a: (a.get("created_at") or "", a.get("id") or 0))
+        payload = api.request("GET", f"/repos/{repo}/actions/artifacts/{newest['id']}/zip", raw=True)
+        with zipfile.ZipFile(io.BytesIO(payload)) as zf:
+            text = zf.read(nightly_ledger.FILE_NAME).decode("utf-8", "replace")
+    except (urllib.error.URLError, zipfile.BadZipFile, KeyError, ValueError):
+        return None
+    return nightly_ledger.parse(text)
+
+
 def _previous_scheduled(runs, run_id):
     """Most recent scheduled, completed run in ``runs`` that started before ``run_id``.
 
@@ -366,29 +395,6 @@ def _match_prs(issue_number, prs):
     open_prs = [pr for pr in matching if pr.get("state") == "open"]
     open_pr = min(pr["number"] for pr in open_prs) if open_prs else None
     return open_pr, attempt_pr_state
-
-
-def _ledgers(open_issues):
-    flaky_ledger = {}
-    infra_streaks = {}
-    for issue in open_issues:
-        title = issue.get("title")
-        state = nightly_issue.parse_state(issue.get("body") or "") or {}
-        if title == nightly_issue.LEDGER_TITLES["flaky"]:
-            flaky_ledger = state
-        elif title == nightly_issue.LEDGER_TITLES["infra"]:
-            infra_streaks = nightly_decide.infra_streaks(state)
-    return flaky_ledger, infra_streaks
-
-
-def _ledger_numbers(open_issues):
-    titles = {title: kind for kind, title in nightly_issue.LEDGER_TITLES.items()}
-    numbers = {}
-    for issue in open_issues:
-        kind = titles.get(issue.get("title"))
-        if kind:
-            numbers[kind] = issue["number"]
-    return numbers
 
 
 def _build_issues(open_issues, prs):
@@ -507,38 +513,18 @@ def _do_update_state(api, repo, action):
     api.request("PATCH", f"/repos/{repo}/issues/{action.issue}", {"body": new_body})
 
 
-def _do_update_ledger(api, repo, action, ledger_numbers):
+def _do_update_ledger(ledger, action):
     kind = action.data["kind"]
-    title = nightly_issue.LEDGER_TITLES[kind]
-    number = ledger_numbers.get(kind)
     if kind == "flaky":
-        signature = action.data["sig"]
-        date_str = action.data["date"]
-        if number is None:
-            body = nightly_issue.ledger_body(kind, {signature: [date_str]})
-            created = api.request("POST", f"/repos/{repo}/issues", {"title": title, "body": body, "labels": ["from:nightly"]})
-            ledger_numbers[kind] = created["number"]
-            return
-        issue = api.request("GET", f"/repos/{repo}/issues/{number}")
-        old = nightly_issue.parse_state(issue.get("body") or "") or {}
-        new_state = dict(old)
-        new_state[signature] = list(new_state.get(signature, ())) + [date_str]
-        api.request("PATCH", f"/repos/{repo}/issues/{number}", {"body": nightly_issue.write_state(issue.get("body") or "", new_state)})
+        nightly_ledger.record_flaky(
+            ledger,
+            action.data["sig"],
+            action.data["date"],
+            action.data.get("test", ""),
+            action.data.get("workflow", "build"),
+        )
     elif kind == "infra":
-        streak = action.data["streak"]
-        workflow = action.data["workflow"]
-        if number is None:
-            body = nightly_issue.ledger_body(kind, {"streaks": {workflow: streak}})
-            created = api.request("POST", f"/repos/{repo}/issues", {"title": title, "body": body, "labels": ["from:nightly"]})
-            ledger_numbers[kind] = created["number"]
-            return
-        issue = api.request("GET", f"/repos/{repo}/issues/{number}")
-        old = nightly_issue.parse_state(issue.get("body") or "") or {}
-        streaks = nightly_decide.infra_streaks(old)
-        streaks[workflow] = streak
-        new_state = {key: value for key, value in old.items() if key != "streak"}
-        new_state["streaks"] = streaks
-        api.request("PATCH", f"/repos/{repo}/issues/{number}", {"body": nightly_issue.write_state(issue.get("body") or "", new_state)})
+        nightly_ledger.set_infra(ledger, action.data["workflow"], action.data["streak"])
 
 
 def ntfy_publish(url, title, body, token):
@@ -565,7 +551,7 @@ def _do_ntfy(env, action, repo, run):
     ntfy_publish(NTFY_URL, title, body, token)
 
 
-def _execute(api, repo, actions, render_ctx, files_by_sig, ledger_numbers, env, run):
+def _execute(api, repo, actions, render_ctx, files_by_sig, ledger, env, run):
     current_issue = None
     for action in actions:
         if action.kind == "open_issue":
@@ -581,27 +567,35 @@ def _execute(api, repo, actions, render_ctx, files_by_sig, ledger_numbers, env, 
         elif action.kind == "update_state":
             _do_update_state(api, repo, action)
         elif action.kind == "update_ledger":
-            _do_update_ledger(api, repo, action, ledger_numbers)
+            _do_update_ledger(ledger, action)
         elif action.kind == "ntfy":
             _do_ntfy(env, action, repo, run)
         else:
             print(f"unknown action kind: {action.kind}", file=sys.stderr)
 
 
-def _drift_log_comment(api, repo, env_diff, run_url, open_issues, dry_run):
-    if not env_diff:
-        return
-    title = nightly_issue.LEDGER_TITLES["drift"]
-    number = next((issue["number"] for issue in open_issues if issue.get("title") == title), None)
+def _close_legacy_ledgers(api, repo, numbers, dry_run):
+    for number in numbers:
+        if dry_run:
+            print(f"DRY-RUN close #{number} legacy ledger issue")
+            continue
+        api.request("POST", f"/repos/{repo}/issues/{number}/comments", {"body": LEGACY_LEDGER_CLOSE})
+        api.request("PATCH", f"/repos/{repo}/issues/{number}", {"state": "closed", "state_reason": "not_planned"})
+
+
+def _write_ledger(ledger, env, dry_run):
     if dry_run:
-        print(f"DRY-RUN update_ledger #{number if number is not None else 0} drift ({len(env_diff)} keys)")
+        print(f"DRY-RUN ledger flaky={len(ledger['flaky'])} drift={len(ledger['drift'])} "
+              f"infra={json.dumps(ledger['infra']['streaks'], sort_keys=True)}")
         return
-    if number is None:
-        body = nightly_issue.ledger_body("drift", {})
-        created = api.request("POST", f"/repos/{repo}/issues", {"title": title, "body": body, "labels": ["from:nightly"]})
-        number = created["number"]
-    comment = nightly_drift.drift_comment(env_diff, run_url)
-    api.request("POST", f"/repos/{repo}/issues/{number}/comments", {"body": comment})
+    path = env.get("NIGHTLY_LEDGER_OUT")
+    if not path:
+        return
+    directory = os.path.dirname(path)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(nightly_ledger.dump(ledger))
 
 
 def _dry_run_line(action):
@@ -699,9 +693,11 @@ def triage(api, repo, run_id, dry_run=False, settings=None, env=None):
     if trunk_all:
         trunk_overlap_sigs |= {finding.signature for finding in findings if finding.klass == "deterministic"}
 
-    flaky_ledger, infra_streaks = _ledgers(open_issues)
+    ledger = fetch_ledger(api, repo)
+    seeded, legacy_numbers = nightly_ledger.from_issues(open_issues)
+    if ledger is None:
+        ledger = seeded
     issues = _build_issues(open_issues, prs)
-    ledger_numbers = _ledger_numbers(open_issues)
 
     final_jobs = first_jobs if (rerun_jobs is None or rerun_jobs is TIMEOUT) else rerun_jobs
     green_jobs = frozenset(job.name for job in final_jobs if job.conclusion == "success")
@@ -713,8 +709,8 @@ def triage(api, repo, run_id, dry_run=False, settings=None, env=None):
         green_jobs=green_jobs,
         files_by_sig=files_by_sig,
         trunk_overlap_sigs=frozenset(trunk_overlap_sigs),
-        flaky_ledger=flaky_ledger,
-        infra_streaks=infra_streaks,
+        flaky_ledger=nightly_ledger.flaky_dates(ledger),
+        infra_streaks=dict(ledger["infra"]["streaks"]),
         workflow=workflow,
     )
     actions = nightly_decide.plan(findings, issues, ctx, settings)
@@ -725,9 +721,19 @@ def triage(api, repo, run_id, dry_run=False, settings=None, env=None):
         for action in actions:
             print(_dry_run_line(action))
     else:
-        _execute(api, repo, actions, render_ctx, files_by_sig, ledger_numbers, env, run)
+        _execute(api, repo, actions, render_ctx, files_by_sig, ledger, env, run)
 
-    _drift_log_comment(api, repo, env_diff, render_ctx["run_url"], open_issues, dry_run)
+    today = ctx.today
+    nightly_ledger.add_drift(ledger, today.isoformat(), workflow, render_ctx["run_url"], env_diff)
+    nightly_ledger.finish(
+        ledger,
+        repo,
+        today,
+        datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        render_ctx["run_url"],
+    )
+    _close_legacy_ledgers(api, repo, legacy_numbers, dry_run)
+    _write_ledger(ledger, env, dry_run)
 
     _step_summary(actions, env, env_diff, workflow)
     return 0

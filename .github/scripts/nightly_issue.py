@@ -16,6 +16,8 @@ FILER_MARKER = "<!-- factory:filer=nightly-triage -->"
 
 STATE_RE = re.compile(r"<!-- nightly-state (\{.*?\}) -->", re.DOTALL)
 
+# Legacy ledger issues: only read to seed the nightly-ledger artifact once and
+# then closed (nightly_ledger.from_issues).
 LEDGER_TITLES = {
     "flaky": "nightly: flaky ledger",
     "infra": "nightly: infra streak",
@@ -28,12 +30,6 @@ LABELS = {
     "infra": "nightly:infra",
     "forward_compat": "nightly:forward-compat",
     "deterministic": "nightly:deterministic",
-}
-
-_LEDGER_EXPLANATIONS = {
-    "flaky": "Tracks flaky-test occurrences by signature within the rolling window.",
-    "infra": "Tracks the current consecutive infra-failure streak.",
-    "drift": "Tracks environment drift observed between nightly runs.",
 }
 
 _UNDER_TEST_SUFFIXES = ("Test", "Tests", "IT")
@@ -231,7 +227,3 @@ def resolved_comment(run_url, pr=None):
     if pr is not None:
         return f"{comment}; PR #{pr} may be moot."
     return f"{comment}."
-
-
-def ledger_body(kind, state):
-    return write_state(_LEDGER_EXPLANATIONS[kind], state)

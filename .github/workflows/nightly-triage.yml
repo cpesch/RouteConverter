@@ -3,7 +3,10 @@ name: Nightly triage
 # specs/00078 (rc-meta): turns a failed nightly run of RouteConverter CI into
 # triaged issues. One job re-runs the failed jobs, polls for the re-run,
 # classifies (flaky / infra / deterministic) and files, comments on or closes
-# `from:nightly` issues (.github/scripts/nightly_triage.py).
+# `from:nightly` issues (.github/scripts/nightly_triage.py). The rolling ledger
+# (flaky dates, infra streaks, env drift) is not an issue: it is carried from
+# run to run as the `nightly-ledger` artifact, which the maintainer cockpit
+# (rc-meta spec 00084) reads for its Agenda.
 #
 # Kill switches (repo variables): NIGHTLY_TRIAGE=0 stops the whole loop;
 # NIGHTLY_AUTOAPPROVE stops the triage adding `agent:approved`. Unset counts as
@@ -57,7 +60,18 @@ jobs:
           NTFY_PUBLISHER_TOKEN: ${{ secrets.NTFY_PUBLISHER_TOKEN }}
           RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+          NIGHTLY_LEDGER_OUT: ${{ runner.temp }}/nightly-ledger/nightly-ledger.json
         run: |
           args=(--run-id "$RUN_ID")
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           python3 .github/scripts/nightly_triage.py "${args[@]}"
+      # Written only by a non-dry-run triage that got past the early exits; a
+      # missing file keeps the previous artifact as the current ledger.
+      - name: Upload ledger
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-ledger
+          path: ${{ runner.temp }}/nightly-ledger/nightly-ledger.json
+          if-no-files-found: ignore
+          retention-days: 90

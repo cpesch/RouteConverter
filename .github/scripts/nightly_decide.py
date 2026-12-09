@@ -32,7 +32,8 @@ class Settings:
     autoapprove: bool
     max_open_approved: int = 3
     max_failed_attempts: int = 2
-    flaky_threshold: int = 2
+    # Every flaky occurrence files (or comments on) a per-test issue.
+    flaky_threshold: int = 1
     flaky_window_days: int = 7
     infra_streak_threshold: int = 3
 
@@ -94,12 +95,33 @@ def _within_flaky_window(date_iso, today, window_days):
     return (today - date.fromisoformat(date_iso)).days < window_days
 
 
+def _test_label(finding):
+    """Human-readable identity of a finding for the ledger: ``Class#method`` or the jobs."""
+    if finding.tests:
+        first = finding.tests[0]
+        return f"{first.test_class}#{first.method}"
+    return ", ".join(sorted(finding.jobs)) or finding.signature
+
+
 def _plan_flaky(finding, matched, ctx, settings, sort_key, today_iso):
     entries = []
     dates = ctx.flaky_ledger.get(finding.signature, ())
     count = sum(1 for d in dates if _within_flaky_window(d, ctx.today, settings.flaky_window_days)) + 1
     entries.append(
-        (sort_key, Action("update_ledger", None, {"kind": "flaky", "sig": finding.signature, "date": today_iso}))
+        (
+            sort_key,
+            Action(
+                "update_ledger",
+                None,
+                {
+                    "kind": "flaky",
+                    "sig": finding.signature,
+                    "date": today_iso,
+                    "test": _test_label(finding),
+                    "workflow": finding.workflow,
+                },
+            ),
+        )
     )
     if matched is None and count >= settings.flaky_threshold:
         entries.append(

@@ -184,10 +184,18 @@ class FlakyTest(unittest.TestCase):
         self.assertTrue(by_kind(actions, "open_issue"))
         self.assertTrue(by_kind(actions, "update_ledger"))
 
+    def test_first_flake_opens_issue_by_default(self):
+        finding = make_finding(klass="flaky", sig="flakysig")
+        actions = nd.plan([finding], [], make_ctx(), make_settings())
+        opened = by_kind(actions, "open_issue")
+        self.assertTrue(opened)
+        self.assertIn("nightly:flaky", opened[0].data["labels"])
+        self.assertTrue(by_kind(actions, "update_ledger"))
+
     def test_spread_over_window_does_not_open_issue(self):
         finding = make_finding(klass="flaky", sig="flakysig")
         ctx = make_ctx(flaky_ledger={"flakysig": ["2026-10-04"]})
-        actions = nd.plan([finding], [], ctx, make_settings())
+        actions = nd.plan([finding], [], ctx, make_settings(flaky_threshold=2))
         self.assertFalse(by_kind(actions, "open_issue"))
         self.assertTrue(by_kind(actions, "update_ledger"))
 

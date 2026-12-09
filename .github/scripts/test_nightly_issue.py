@@ -232,11 +232,6 @@ class CommentHelpersTest(unittest.TestCase):
     def test_still_failing_comment(self):
         self.assertEqual(ni.still_failing_comment(3, "https://example.com/runs/3"), "Still failing on night 3. [Run](https://example.com/runs/3)")
 
-    def test_ledger_body_carries_state(self):
-        body = ni.ledger_body("flaky", {"a": 1})
-        self.assertTrue(body.startswith("Tracks flaky-test occurrences"))
-        self.assertEqual(ni.parse_state(body), {"a": 1})
-
 
 if __name__ == "__main__":
     unittest.main()
