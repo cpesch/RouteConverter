@@ -133,7 +133,9 @@ jobs:
         run: |
           for m in RouteConverterWindows TimeAlbumProWindows; do
             rm -rf "$m/jre-${JRE_VERSION}"
-            unzip -q "jre-cache/${JRE_BASE}.zip" -d "$m/jre-${JRE_VERSION}"
+            # 7z, not unzip: Git for Windows 2.56.1.windows.2 dropped unzip.exe
+            # from the runner image (actions/runner-images#15504).
+            7z x -y -bso0 -bsp0 "jre-cache/${JRE_BASE}.zip" "-o$m/jre-${JRE_VERSION}"
           done
           ls RouteConverterWindows/jre-${JRE_VERSION}/bin/java.exe
           ls TimeAlbumProWindows/jre-${JRE_VERSION}/bin/java.exe
