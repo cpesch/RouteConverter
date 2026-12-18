@@ -224,9 +224,18 @@ jobs:
           import glob, sys
           import xml.etree.ElementTree as ET
           PRIORITY = {"1": "High", "2": "Medium", "3": "Low"}
+          reports = sorted(glob.glob("**/target/spotbugsXml.xml", recursive=True))
+          if not reports:
+              # No reports means no analysis ran (wrong CWD, a module not
+              # binding the goal, a plugin quirk) — that is not a pass.
+              msg = "no spotbugsXml.xml reports found; SpotBugs did not run"
+              with open("/tmp/verify-spotbugs-summary.txt", "w") as out:
+                  out.write(msg + "\n")
+              print(f"::error::SpotBugs: {msg}")
+              sys.exit(1)
           bugs, errors = [], []
-          for path in sorted(glob.glob("**/target/spotbugsXml.xml", recursive=True)):
-              module = path[: -len("/target/spotbugsXml.xml")]
+          for path in reports:
+              module = path.rsplit("/target/spotbugsXml.xml", 1)[0] or "."
               root = ET.parse(path).getroot()
               for bug in root.iter("BugInstance"):
                   where = ""
