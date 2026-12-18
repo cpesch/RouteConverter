@@ -31,7 +31,7 @@ import static slash.common.io.Files.asLogString;
  * @author Christian Pesch
  */
 
-public record TileServer(String id, String description, String urlPattern, List<String> hosts, boolean active,
+public record TileServer(String id, String description, String urlPattern, String hidpiUrlPattern, List<String> hosts, boolean active,
                          int minZoom, int maxZoom, String copyright, String copyrightText) implements Item {
 
     public String getUrl() {

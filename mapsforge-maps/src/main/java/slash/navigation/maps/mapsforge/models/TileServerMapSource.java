@@ -52,6 +52,8 @@ public class TileServerMapSource extends AbstractTileSource {
     private final TileServer tileServer;
     // set when the tile layer is created, read by the TileDownloadThreads
     private volatile boolean alpha = false;
+    // set when the tile layer is created: download the tiles at twice the pixel size
+    private volatile boolean hiDpi = false;
     // getTileUrl() runs on several TileDownloadThreads at once; separate flags so one cause
     // logging first doesn't permanently suppress a later, unrelated cause
     private final AtomicBoolean loggedNonPlainApiKeyWarning = new AtomicBoolean(false);
@@ -123,6 +125,22 @@ public class TileServerMapSource extends AbstractTileSource {
         this.alpha = alpha;
     }
 
+    public TileServer getTileServer() {
+        return tileServer;
+    }
+
+    public boolean hasHiDpiPattern() {
+        return tileServer.hidpiUrlPattern() != null && !tileServer.hidpiUrlPattern().isBlank();
+    }
+
+    public boolean isHiDpi() {
+        return hiDpi;
+    }
+
+    public void setHiDpi(boolean hiDpi) {
+        this.hiDpi = hiDpi;
+    }
+
     static String appendApiKey(String url, String apiKey, boolean mapbox) {
         if (apiKey == null)
             return url;
@@ -138,7 +156,8 @@ public class TileServerMapSource extends AbstractTileSource {
 
     public URL getTileUrl(Tile tile) throws MalformedURLException {
         // Integer.toString() avoids points that group digits
-        String bareUrl = AlephFormatter.str(tileServer.urlPattern())
+        String urlPattern = hiDpi && hasHiDpiPattern() ? tileServer.hidpiUrlPattern() : tileServer.urlPattern();
+        String bareUrl = AlephFormatter.str(urlPattern)
                 .arg("host", getHostName())
                 .arg("language", Locale.getDefault().getLanguage())
                 .arg("tilex", Integer.toString(tile.tileX))

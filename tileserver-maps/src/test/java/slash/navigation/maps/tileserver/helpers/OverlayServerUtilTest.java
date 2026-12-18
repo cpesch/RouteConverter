@@ -66,6 +66,18 @@ public class OverlayServerUtilTest {
             </catalog>
             """;
 
+    private static final String XML_WITH_HIDPI_URL_PATTERN = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <catalog xmlns="http://api.routeconverter.com/v1/schemas/overlayserver-catalog">
+                <overlayServer id="osm" name="OpenStreetMap" minZoom="1" maxZoom="18" active="true">
+                    <host>a.tile.openstreetmap.org</host>
+                    <urlPattern>/overlay/{z}/{x}/{y}.png</urlPattern>
+                    <hidpiUrlPattern>/overlay/{z}/{x}/{y}@2x.png</hidpiUrlPattern>
+                    <copyright>osm</copyright>
+                </overlayServer>
+            </catalog>
+            """;
+
     @Test
     public void testUnmarshalOverlayCatalog() throws Exception {
         CatalogType catalogType = OverlayServerUtil.unmarshal(new ByteArrayInputStream(XML.getBytes(StandardCharsets.UTF_8)));
@@ -82,6 +94,16 @@ public class OverlayServerUtilTest {
         assertEquals(17, overlayServerType.getMaxZoom().intValue());
         assertEquals(Boolean.FALSE, overlayServerType.isActive());
         assertNull(overlayServerType.getAttribution());
+        assertNull(overlayServerType.getHidpiUrlPattern());
+    }
+
+    @Test
+    public void testUnmarshalHidpiUrlPattern() throws Exception {
+        CatalogType catalogType = OverlayServerUtil.unmarshal(new ByteArrayInputStream(XML_WITH_HIDPI_URL_PATTERN.getBytes(StandardCharsets.UTF_8)));
+
+        OverlayServerType overlayServerType = catalogType.getOverlayServer().get(0);
+        assertEquals("/overlay/{z}/{x}/{y}.png", overlayServerType.getUrlPattern());
+        assertEquals("/overlay/{z}/{x}/{y}@2x.png", overlayServerType.getHidpiUrlPattern());
     }
 
     @Test
