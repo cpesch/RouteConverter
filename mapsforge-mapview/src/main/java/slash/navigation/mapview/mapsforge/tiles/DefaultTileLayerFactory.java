@@ -43,6 +43,7 @@ import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 import slash.navigation.maps.mapsforge.mbtiles.TileMBTilesLayer;
 import slash.navigation.maps.mapsforge.models.TileServerMapSource;
 import slash.navigation.maps.tileserver.TileServer;
+import slash.navigation.maps.tileserver.TileServerPreferences;
 import slash.navigation.mapview.mapsforge.MapsforgeMapView;
 
 import java.io.File;
@@ -54,6 +55,7 @@ import static org.mapsforge.map.rendertheme.internal.MapsforgeThemes.OSMARENDER;
 import static slash.common.io.Directories.getApplicationDirectory;
 import static slash.common.io.Directories.getTemporaryDirectory;
 import static slash.common.io.Transfer.encodeUri;
+import static slash.navigation.maps.tileserver.TileServerPreferences.useHiDpiPattern;
 
 /**
  * Default {@link TileLayerFactory} building the real mapsforge tile layers and caches.
@@ -71,21 +73,25 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
      * every tile for at least 7 days. mapsforge doesn't keep the headers with a cached tile.
      */
     static final long PERSISTENT_TILE_MAXIMUM_AGE = DAYS.toMillis(7);
+    static final String HIDPI_CACHE_ID_SUFFIX = "@2x";
 
     private final MapsforgeMapManager mapManager;
     private final MapViewPosition mapViewPosition;
     private final HillsRenderConfig hillsRenderConfig;
     private final XmlRenderThemeMenuCallback menuCallback;
     private final GraphicFactory graphicFactory;
+    // the DisplayModel's tile size: 256 pixels times the display scale, fixed for the session
+    private final int tileSize;
 
     public DefaultTileLayerFactory(MapsforgeMapManager mapManager, MapViewPosition mapViewPosition,
                                    HillsRenderConfig hillsRenderConfig, XmlRenderThemeMenuCallback menuCallback,
-                                   GraphicFactory graphicFactory) {
+                                   GraphicFactory graphicFactory, int tileSize) {
         this.mapManager = mapManager;
         this.mapViewPosition = mapViewPosition;
         this.hillsRenderConfig = hillsRenderConfig;
         this.menuCallback = menuCallback;
         this.graphicFactory = graphicFactory;
+        this.tileSize = tileSize;
     }
 
     private TileCache createTileCache(String cacheId) {
@@ -102,7 +108,7 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
      */
     private TileCache createPersistentTileCache(String cacheId) {
         TileCache firstLevelTileCache = new InMemoryTileCache(preferences.getInt(FIRST_LEVEL_TILE_CACHE_SIZE_PREFERENCE, 256));
-        File cacheDirectory = new File(getPersistentTileCacheDirectory(), encodeUri(cacheId));
+        File cacheDirectory = getPersistentTileCacheDirectory(cacheId);
         TileCache secondLevelTileCache = new FileSystemTileCache(preferences.getInt(PERSISTENT_TILE_CACHE_SIZE_PREFERENCE, 4096), cacheDirectory, graphicFactory, true);
         return new RefreshingTileCache(new TwoLevelTileCache(firstLevelTileCache, secondLevelTileCache), PERSISTENT_TILE_MAXIMUM_AGE);
     }
@@ -110,6 +116,33 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
     // visible for testing
     File getPersistentTileCacheDirectory() {
         return getApplicationDirectory("cache" + separator + "tiles");
+    }
+
+    /**
+     * The cached tiles are scaled to the display's tile size: tiles cached at another display scale
+     * would be drawn at the wrong size, so every tile size gets a directory of its own.
+     */
+    File getPersistentTileCacheDirectory(String cacheId) {
+        return new File(new File(getPersistentTileCacheDirectory(), encodeUri(cacheId)), Integer.toString(tileSize));
+    }
+
+    // visible for testing
+    String getHiDpiTiles() {
+        return TileServerPreferences.getHiDpiTiles();
+    }
+
+    /**
+     * Lets a tile server with a URL pattern for tiles at twice the pixel size use it on HiDPI displays.
+     * Those tiles are cached apart from the others.
+     *
+     * @return the cache id for the tiles the tile source downloads
+     */
+    String selectTileUrlPattern(TileSource tileSource, String cacheId) {
+        if (!(tileSource instanceof TileServerMapSource mapSource))
+            return cacheId;
+        boolean hiDpi = useHiDpiPattern(mapSource.getTileServer().hidpiUrlPattern(), tileSize, getHiDpiTiles());
+        mapSource.setHiDpi(hiDpi);
+        return hiDpi ? cacheId + HIDPI_CACHE_ID_SUFFIX : cacheId;
     }
 
     static boolean isPersistentlyCached(TileSource tileSource) {
@@ -144,7 +177,8 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
         };
     }
 
-    private TileDownloadLayer createDownloadLayer(TileSource tileSource, String cacheId) {
+    private TileDownloadLayer createDownloadLayer(TileSource tileSource, String mapCacheId) {
+        String cacheId = selectTileUrlPattern(tileSource, mapCacheId);
         TileCache tileCache = isPersistentlyCached(tileSource) ? createPersistentTileCache(cacheId) : createTileCache(cacheId);
         return new TileDownloadLayer(tileCache, mapViewPosition, tileSource, graphicFactory);
     }

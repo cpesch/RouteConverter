@@ -65,13 +65,74 @@ public class DefaultTileLayerFactoryTest {
     }
 
     private DefaultTileLayerFactory createFactory() {
+        return createFactory(256, "auto");
+    }
+
+    private DefaultTileLayerFactory createFactory(int tileSize, String hiDpiTiles) {
         MapViewPosition mapViewPosition = new MapViewPosition(new DisplayModel());
         return new DefaultTileLayerFactory(mock(MapsforgeMapManager.class), mapViewPosition,
-                mock(HillsRenderConfig.class), mock(XmlRenderThemeMenuCallback.class), INSTANCE) {
+                mock(HillsRenderConfig.class), mock(XmlRenderThemeMenuCallback.class), INSTANCE, tileSize) {
             File getPersistentTileCacheDirectory() {
                 return persistentTileCacheDirectory;
             }
+
+            String getHiDpiTiles() {
+                return hiDpiTiles;
+            }
         };
+    }
+
+    private static TileServer hiDpiTileServer(String copyright) {
+        return new TileServer("hidpi", "Test", "https://#{host}/#{zoom}/#{tilex}/#{tiley}.png",
+                "https://#{host}/#{zoom}/#{tilex}/#{tiley}@2x.png", List.of("tiles.example.org"), true, 0, 18,
+                copyright, "Copyright");
+    }
+
+    @Test
+    public void persistentCacheDirectoryIsPerTileSize() {
+        assertEquals(new File(new File(persistentTileCacheDirectory, "osm"), "256"),
+                createFactory(256, "auto").getPersistentTileCacheDirectory("osm"));
+        assertEquals(new File(new File(persistentTileCacheDirectory, "osm"), "512"),
+                createFactory(512, "auto").getPersistentTileCacheDirectory("osm"));
+    }
+
+    @Test
+    public void hiDpiDisplaysUseTheHiDpiPatternAndCache() {
+        TileServerMapSource mapSource = new TileServerMapSource(hiDpiTileServer("cc"));
+
+        assertEquals("hidpi@2x", createFactory(512, "auto").selectTileUrlPattern(mapSource, "hidpi"));
+        assertTrue(mapSource.isHiDpi());
+
+        assertEquals("hidpi", createFactory(256, "auto").selectTileUrlPattern(mapSource, "hidpi"));
+        assertFalse(mapSource.isHiDpi());
+    }
+
+    @Test
+    public void hiDpiPreferenceOverridesTheDisplay() {
+        TileServerMapSource mapSource = new TileServerMapSource(hiDpiTileServer("cc"));
+
+        assertEquals("hidpi", createFactory(512, "never").selectTileUrlPattern(mapSource, "hidpi"));
+        assertFalse(mapSource.isHiDpi());
+        assertEquals("hidpi@2x", createFactory(256, "always").selectTileUrlPattern(mapSource, "hidpi"));
+        assertTrue(mapSource.isHiDpi());
+    }
+
+    @Test
+    public void tileServersWithoutHiDpiPatternKeepTheirCache() {
+        TileServerMapSource mapSource = new TileServerMapSource(tileServer());
+
+        assertEquals("test", createFactory(512, "always").selectTileUrlPattern(mapSource, "test"));
+        assertFalse(mapSource.isHiDpi());
+        assertEquals("mapnik", createFactory(512, "always").selectTileUrlPattern(OpenStreetMapMapnik.INSTANCE, "mapnik"));
+    }
+
+    @Test
+    public void hiDpiOverlaysAreCachedPersistentlyApart() {
+        createFactory(512, "auto").createOverlayLayer(hiDpiTileServer("OpenStreetMap")).getTileCache().destroy();
+
+        assertTrue(new File(persistentTileCacheDirectory, "hidpi@2x").isDirectory() ||
+                new File(persistentTileCacheDirectory, "hidpi%402x").isDirectory());
+        assertFalse(new File(persistentTileCacheDirectory, "hidpi").exists());
     }
 
     private static TileServer tileServer() {
@@ -79,7 +140,7 @@ public class DefaultTileLayerFactoryTest {
     }
 
     private static TileServer tileServer(String id, String copyright) {
-        return new TileServer(id, "Test", "https://{$serverpart}/{$z}/{$x}/{$y}.png",
+        return new TileServer(id, "Test", "https://{$serverpart}/{$z}/{$x}/{$y}.png", null,
                 List.of("tiles.example.org"), true, 0, 18, copyright, "Copyright");
     }
 
@@ -109,7 +170,7 @@ public class DefaultTileLayerFactoryTest {
         assertTrue(before.getTileCache() instanceof RefreshingTileCache);
         before.getTileCache().put(job, INSTANCE.createTileBitmap(256, true));
         before.getTileCache().destroy();
-        assertTrue(new File(persistentTileCacheDirectory, "OpenStreetMap").isDirectory());
+        assertTrue(new File(new File(persistentTileCacheDirectory, "OpenStreetMap"), "256").isDirectory());
 
         TileCache after = createFactory().createOverlayLayer(tileServer).getTileCache();
         // the persistent FileSystemTileCache reads its directory in a background thread
