@@ -1,7 +1,8 @@
 # PR verification for factory workspaces.
 #
 # ADAPTED copy of factory/verify/verify.yml.template: same trust properties,
-# plus a release-notes gate before the compile gate (rc/RouteConverter#337).
+# plus a release-notes gate before the compile gate (rc/RouteConverter#337)
+# and a SpotBugs gate after the test suite.
 # verify-template-sha256: 0d3bf0853ef2
 # ^ rc-meta scripts/check-verify-onboarding.sh compares that stamp with the
 #   template's current hash. When the template changes, re-derive and re-stamp.
@@ -189,6 +190,74 @@ jobs:
           } | awk '!seen[$0]++' > /tmp/verify-summary.txt || true
           exit "$RC"
 
+      # Same gate as the root pom's spotbugs-check execution (verify phase,
+      # threshold Medium, config/spotbugs-exclude.xml), which the test step
+      # never reaches. Without it a finding first showed up in GitHub's
+      # SpotBugs job after the mirror push and turned GitHub master red
+      # (2026-10-23, PR #299, AT_STALE_THREAD_WRITE_OF_PRIMITIVE).
+      # Runs even when tests failed, as long as the sources compile, so one
+      # round reports both. `compile` is a no-op on the classes the earlier
+      # steps built; no package phase (shade, launch4j, platform bundles),
+      # which is what GitHub's `verify` spends most of its time on.
+      # spotbugs:spotbugs instead of spotbugs:check: check stops the reactor
+      # at the first module with a finding and skips every module downstream
+      # of it. spotbugs:spotbugs applies the same threshold and exclude filter
+      # into each module's target/spotbugsXml.xml without failing; the step
+      # then lists and counts every BugInstance and analysis error, which is
+      # what check fails on.
+      - name: spotbugs
+        id: spotbugs
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [[ -x ./mvnw ]]; then MVN=./mvnw; else MVN=mvn; fi
+          RC=0
+          "$MVN" -B -ntp -T 1C -DskipTests -Djacoco.skip=true compile spotbugs:spotbugs 2>&1 \
+            | tee /tmp/verify-spotbugs.log || RC=$?
+          if [[ "$RC" -ne 0 ]]; then
+            # The analysis itself did not finish: no verdict on the diff.
+            grep -E '^\[ERROR\]' /tmp/verify-spotbugs.log | head -40 > /tmp/verify-spotbugs-summary.txt || true
+            exit "$RC"
+          fi
+          python3 - <<'PY'
+          import glob, sys
+          import xml.etree.ElementTree as ET
+          PRIORITY = {"1": "High", "2": "Medium", "3": "Low"}
+          bugs, errors = [], []
+          for path in sorted(glob.glob("**/target/spotbugsXml.xml", recursive=True)):
+              module = path[: -len("/target/spotbugsXml.xml")]
+              root = ET.parse(path).getroot()
+              for bug in root.iter("BugInstance"):
+                  where = ""
+                  line = bug.find("SourceLine")
+                  if line is None:
+                      line = bug.find("Method/SourceLine")
+                  if line is None:
+                      line = bug.find("Class/SourceLine")
+                  if line is not None:
+                      start = line.get("start")
+                      where = f" At {line.get('sourcefile')}" + (f":[line {start}]" if start else "")
+                  cls = bug.find("Class")
+                  name = f" [{cls.get('classname')}]" if cls is not None else ""
+                  bugs.append(f"{module}: {PRIORITY.get(bug.get('priority'), bug.get('priority'))}: "
+                              f"{bug.findtext('LongMessage', '').strip()}{name}{where} {bug.get('type')}")
+              summary = root.find("Errors")
+              # check fails on errors; missing classes alone do not count
+              if summary is not None and int(summary.get("errors", 0)):
+                  errors.append(f"{module}: {summary.get('errors')} analysis errors, "
+                                f"{summary.get('missingClasses')} missing classes")
+          with open("/tmp/verify-spotbugs-summary.txt", "w") as out:
+              for entry in bugs + errors:
+                  out.write(entry + "\n")
+              out.write(f"Total bugs: {len(bugs)}, modules with analysis errors: {len(errors)}\n")
+          print(open("/tmp/verify-spotbugs-summary.txt").read(), end="")
+          if bugs or errors:
+              open("/tmp/verify-spotbugs-failed", "w").write(str(len(bugs)))
+              print(f"::error::SpotBugs: {len(bugs)} bugs, {len(errors)} modules with analysis errors")
+              sys.exit(1)
+          PY
+
       - name: report failure on PR
         if: failure()
         shell: bash
@@ -196,6 +265,8 @@ jobs:
           GITEA_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_INPUT: ${{ github.event.inputs.pr || github.event.pull_request.number }}
           MVN_RC: ${{ steps.mvn.outputs.rc }}
+          MVN_OUTCOME: ${{ steps.mvn.outcome }}
+          SPOTBUGS_OUTCOME: ${{ steps.spotbugs.outcome }}
         run: |
           set -uo pipefail
           # PR number: dispatch input, or the pull_request event payload.
@@ -218,6 +289,15 @@ jobs:
           elif [[ -e /tmp/verify-compile-failed ]]; then
             HEADLINE='🤖 **verify failed** — the sources do not compile (the test suite never ran).'
           # Maven logs a failed build at ERROR level: `[ERROR] BUILD FAILURE`.
+          # Tests passed, so the red comes from the SpotBugs gate.
+          elif [[ "$MVN_OUTCOME" == "success" ]]; then
+            if [[ -e /tmp/verify-spotbugs-failed ]]; then
+              HEADLINE="🤖 **verify failed** — SpotBugs found $(cat /tmp/verify-spotbugs-failed) bug(s) (the test suite passed). Fix the code; extend config/spotbugs-exclude.xml only for a false positive, with the reason."
+            else
+              HEADLINE='🤖 **verify inconclusive** — the SpotBugs analysis did not finish (the test suite passed). Check the run log; re-dispatch verify if it is a runner fault.'
+            fi
+            SUMMARY="$(head -c 4000 /tmp/verify-spotbugs-summary.txt 2>/dev/null || echo 'no summary captured')"
+            SPOTBUGS_OUTCOME=reported
           elif grep -qE '^\[(INFO|ERROR)\] BUILD (SUCCESS|FAILURE)' /tmp/verify-mvn.log 2>/dev/null; then
             HEADLINE='🤖 **verify failed** — test suite did not pass.'
           elif [[ -s /tmp/verify-mvn.log ]]; then
@@ -230,6 +310,10 @@ jobs:
           else
             HEADLINE='🤖 **verify inconclusive** — the runner produced no build output (infra fault, not your diff). Re-dispatch verify on this branch.'
             echo "::warning::verify inconclusive: no Maven output in /tmp/verify-mvn.log — runner fault, not a test failure"
+          fi
+          # Tests and SpotBugs both red: one comment carries both lists.
+          if [[ "$SPOTBUGS_OUTCOME" == "failure" ]]; then
+            SUMMARY="${SUMMARY}"$'\n\n'"--- SpotBugs ---"$'\n'"$(head -c 3000 /tmp/verify-spotbugs-summary.txt 2>/dev/null || echo 'no summary captured')"
           fi
           BODY="$(jq -n --arg h "$HEADLINE" --arg s "$SUMMARY" --arg run "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
             '{body: ($h + "\n\n```\n" + $s + "\n```\n\n[Workflow run](" + $run + ")")}')"
