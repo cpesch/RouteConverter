@@ -32,6 +32,7 @@ import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 
 import static java.lang.String.format;
+import static java.lang.System.currentTimeMillis;
 
 /**
  * Helps to convert addresses into geographic coordinates.
@@ -100,7 +101,18 @@ public class GeocodingServiceFacade {
     }
 
     public List<GeocodingResult> getPositionsFor(String address) throws IOException, ServiceUnavailableException {
-        return getGeocodingService().getPositionsFor(address);
+        GeocodingService service = getGeocodingService();
+        long start = currentTimeMillis();
+        try {
+            List<GeocodingResult> results = service.getPositionsFor(address);
+            log.info(format("Searched '%s' with %s: %d result(s) in %d ms", address, service.getName(),
+                    results != null ? results.size() : 0, currentTimeMillis() - start));
+            return results;
+        } catch (IOException | ServiceUnavailableException | RuntimeException e) {
+            log.warning(format("Searching '%s' with %s failed after %d ms: %s", address, service.getName(),
+                    currentTimeMillis() - start, e));
+            throw e;
+        }
     }
 
     public String getAddressFor(NavigationPosition position) throws IOException, ServiceUnavailableException {
