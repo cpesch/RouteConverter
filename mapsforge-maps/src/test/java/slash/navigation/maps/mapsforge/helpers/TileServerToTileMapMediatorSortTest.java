@@ -39,7 +39,7 @@ public class TileServerToTileMapMediatorSortTest {
     private TileMapTableModel destination;
 
     private static TileServer ts(String id, String name) {
-        return new TileServer(id, name, "pattern", of("host"), true, 0, 18, "copyright", "text");
+        return new TileServer(id, name, "pattern", null, of("host"), true, 0, 18, "copyright", "text");
     }
 
     private static List<String> descriptions(ItemTableModel<TileDownloadMap> model) {
