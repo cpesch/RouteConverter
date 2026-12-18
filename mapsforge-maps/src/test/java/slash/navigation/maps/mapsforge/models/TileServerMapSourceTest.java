@@ -77,7 +77,7 @@ public class TileServerMapSourceTest {
     }
 
     private static TileServer tileServer(String urlPattern) {
-        return new TileServer("test", "Test Tile Server", urlPattern, List.of("tiles.example.org"),
+        return new TileServer("test", "Test Tile Server", urlPattern, null, List.of("tiles.example.org"),
                 true, 0, 18, "copyright", "Copyright Text");
     }
 
@@ -190,7 +190,7 @@ public class TileServerMapSourceTest {
     }
 
     private static TileServer tileServerWithCopyright(String copyright) {
-        return new TileServer("test", "Test Tile Server", "https://#{host}/#{zoom}/#{tilex}/#{tiley}.png",
+        return new TileServer("test", "Test Tile Server", "https://#{host}/#{zoom}/#{tilex}/#{tiley}.png", null,
                 List.of("tile.example.org"), true, 0, 18, copyright, "Copyright");
     }
 
@@ -200,5 +200,46 @@ public class TileServerMapSourceTest {
         assertTrue(TileServerMapSource.isOpenStreetMapTileServer(tileServerWithCopyright("openstreetmap")));
         assertFalse(new TileServerMapSource(tileServerWithCopyright("Google")).isOpenStreetMapTileServer());
         assertFalse(new TileServerMapSource(tileServerWithCopyright("Thunderforest")).isOpenStreetMapTileServer());
+    }
+
+    private static TileServer hiDpiTileServer() {
+        return new TileServer("test", "Test Tile Server", "https://#{host}/#{zoom}/#{tilex}/#{tiley}.png",
+                "https://#{host}/#{zoom}/#{tilex}/#{tiley}@2x.png?lang=#{language}",
+                List.of("tiles.example.org"), true, 0, 18, "copyright", "Copyright Text");
+    }
+
+    @Test
+    public void testHiDpiUsesTheHiDpiUrlPattern() throws Exception {
+        TileServerMapSource tileSource = new TileServerMapSource(hiDpiTileServer());
+        assertTrue(tileSource.hasHiDpiPattern());
+        Tile tile = new Tile(5, 7, (byte) 4, 512);
+
+        assertFalse(tileSource.isHiDpi());
+        assertEquals("https://tiles.example.org/4/5/7.png", tileSource.getTileUrl(tile).toString());
+
+        tileSource.setHiDpi(true);
+        assertEquals("https://tiles.example.org/4/5/7@2x.png?lang=" + java.util.Locale.getDefault().getLanguage(),
+                tileSource.getTileUrl(tile).toString());
+    }
+
+    @Test
+    public void testHiDpiStillAppendsTheApiKey() throws Exception {
+        TileServerMapSource tileSource = new TileServerMapSource(hiDpiTileServer());
+        tileSource.setApiKey("f00dfeedcafe1234");
+        Tile tile = new Tile(5, 7, (byte) 4, 512);
+
+        assertTrue(tileSource.getTileUrl(tile).toString().endsWith("/4/5/7.png?apikey=f00dfeedcafe1234"));
+        tileSource.setHiDpi(true);
+        assertTrue(tileSource.getTileUrl(tile).toString().endsWith("&apikey=f00dfeedcafe1234"));
+        assertTrue(tileSource.getTileUrl(tile).toString().contains("/4/5/7@2x.png?lang="));
+    }
+
+    @Test
+    public void testHiDpiWithoutHiDpiPatternKeepsTheUrlPattern() throws Exception {
+        TileServerMapSource tileSource = new TileServerMapSource(tileServer("https://#{host}/#{zoom}/#{tilex}/#{tiley}.png"));
+        assertFalse(tileSource.hasHiDpiPattern());
+
+        tileSource.setHiDpi(true);
+        assertEquals("https://tiles.example.org/4/5/7.png", tileSource.getTileUrl(new Tile(5, 7, (byte) 4, 512)).toString());
     }
 }

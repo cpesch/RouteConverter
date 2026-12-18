@@ -67,6 +67,18 @@ public class MapServerUtilTest {
             </catalog>
             """;
 
+    private static final String XML_WITH_HIDPI_URL_PATTERN = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <catalog xmlns="http://api.routeconverter.com/v1/schemas/mapserver-catalog">
+                <mapServer id="osm" name="OpenStreetMap" minZoom="1" maxZoom="18" active="true">
+                    <host>a.tile.openstreetmap.org</host>
+                    <urlPattern>/tiles/{z}/{x}/{y}.png</urlPattern>
+                    <hidpiUrlPattern>/tiles/{z}/{x}/{y}@2x.png</hidpiUrlPattern>
+                    <copyright>osm</copyright>
+                </mapServer>
+            </catalog>
+            """;
+
     @Test
     public void testUnmarshalMapCatalog() throws Exception {
         CatalogType catalogType = MapServerUtil.unmarshal(new ByteArrayInputStream(XML.getBytes(StandardCharsets.UTF_8)));
@@ -83,6 +95,16 @@ public class MapServerUtilTest {
         assertEquals(18, mapServerType.getMaxZoom().intValue());
         assertEquals(Boolean.TRUE, mapServerType.isActive());
         assertNull(mapServerType.getAttribution());
+        assertNull(mapServerType.getHidpiUrlPattern());
+    }
+
+    @Test
+    public void testUnmarshalHidpiUrlPattern() throws Exception {
+        CatalogType catalogType = MapServerUtil.unmarshal(new ByteArrayInputStream(XML_WITH_HIDPI_URL_PATTERN.getBytes(StandardCharsets.UTF_8)));
+
+        MapServerType mapServerType = catalogType.getMapServer().get(0);
+        assertEquals("/tiles/{z}/{x}/{y}.png", mapServerType.getUrlPattern());
+        assertEquals("/tiles/{z}/{x}/{y}@2x.png", mapServerType.getHidpiUrlPattern());
     }
 
     @Test

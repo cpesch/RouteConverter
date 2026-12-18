@@ -505,7 +505,7 @@ public class MapsforgeMapView extends BaseMapView {
         handleUnitSystem();
 
         tileLayerFactory = new DefaultTileLayerFactory(getMapManager(), mapView.getModel().mapViewPosition,
-                hillsRenderConfig, menuCallback, GRAPHIC_FACTORY);
+                hillsRenderConfig, menuCallback, GRAPHIC_FACTORY, mapView.getModel().displayModel.getTileSize());
         overlayManager = new OverlayManager(tileLayerFactory,
                 mapViewCallback.getTileServerMapManager().getAppliedOverlaysModel(), new OverlayManager.Context() {
             public DisplayModel getDisplayModel() {

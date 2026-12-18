@@ -35,6 +35,7 @@ import static java.util.Locale.ROOT;
 import static slash.common.helpers.ThreadHelper.invokeInAwtEventQueue;
 import static slash.common.io.Transfer.formatBoolean;
 import static slash.common.io.Transfer.formatInt;
+import static slash.common.io.Transfer.trim;
 
 /**
  * Manages {@link TileServer}s
@@ -112,7 +113,7 @@ public class TileServerMapManager {
         invokeInAwtEventQueue(() -> {
             for (MapServerType type : tileServerService.getMaps())
                 availableMapsModel.addOrUpdateItem(new TileServer(type.getId(), type.getName(),
-                        type.getUrlPattern(), type.getHost(), formatBoolean(type.isActive()),
+                        type.getUrlPattern(), trim(type.getHidpiUrlPattern()), type.getHost(), formatBoolean(type.isActive()),
                         formatInt(type.getMinZoom()), formatInt(type.getMaxZoom()),
                         type.getCopyright(), resolveCopyrightText(type.getCopyright(), type.getAttribution())));
 
@@ -123,7 +124,7 @@ public class TileServerMapManager {
                     continue;
 
                 availableOverlaysModel.addOrUpdateItem(new TileServer(type.getId(), type.getName(),
-                        type.getUrlPattern(), type.getHost(), active,
+                        type.getUrlPattern(), trim(type.getHidpiUrlPattern()), type.getHost(), active,
                         formatInt(type.getMinZoom()), formatInt(type.getMaxZoom()),
                         type.getCopyright(), resolveCopyrightText(type.getCopyright(), type.getAttribution())));
             }
