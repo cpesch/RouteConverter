@@ -34,10 +34,15 @@ import javax.naming.ServiceUnavailableException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class GeocodingServiceFacadeTest {
     private Preferences preferences;
@@ -114,6 +119,91 @@ public class GeocodingServiceFacadeTest {
         assertEquals("one", position.getDescription());
     }
 
+    @Test
+    public void logsEverySearchWithServiceAndResultCount() throws IOException, ServiceUnavailableException {
+        GeocodingServiceFacade facade = new GeocodingServiceFacade(preferences);
+        AutomaticGeocodingService automatic = new AutomaticGeocodingService(facade);
+        facade.addGeocodingService(automatic);
+        facade.addGeocodingService(new TestGeocodingService("Nominatim", singletonPositions("nominatim")));
+        facade.addGeocodingService(new TestGeocodingService("Photon", null));
+        facade.setPreferredGeocodingService(automatic);
+        facade.setGeocodingService(automatic);
+
+        List<String> messages = recordLogs(() -> facade.getPositionsFor("Wien"));
+
+        assertTrue(messages.stream().anyMatch(m -> m.startsWith("Used Nominatim to retrieve 1 position(s) for Wien in ")), messages.toString());
+        assertTrue(messages.stream().anyMatch(m -> m.startsWith("Used Photon to retrieve 0 position(s) for Wien in ")), messages.toString());
+        assertTrue(messages.stream().anyMatch(m -> m.startsWith("Searched 'Wien' with Automatic: 1 result(s) in ")), messages.toString());
+    }
+
+    @Test
+    public void logsFailedSearches() {
+        GeocodingServiceFacade facade = new GeocodingServiceFacade(preferences);
+        GeocodingService failing = new TestGeocodingService("Nominatim", null) {
+            public List<GeocodingResult> getPositionsFor(String address) throws IOException {
+                throw new IOException("Read timed out");
+            }
+        };
+        facade.addGeocodingService(failing);
+        facade.setPreferredGeocodingService(failing);
+        facade.setGeocodingService(failing);
+
+        List<String> messages = recordLogs(() -> assertThrows(IOException.class, () -> facade.getPositionsFor("Wien")));
+
+        assertTrue(messages.stream().anyMatch(m -> m.startsWith("Searching 'Wien' with Nominatim failed after ") &&
+                m.endsWith("IOException: Read timed out")), messages.toString());
+    }
+
+    @Test
+    public void logsSkippedServicesOverQueryLimit() throws IOException, ServiceUnavailableException {
+        GeocodingServiceFacade facade = new GeocodingServiceFacade(preferences);
+        AutomaticGeocodingService automatic = new AutomaticGeocodingService(facade);
+        GeocodingService overLimit = new TestGeocodingService("GeoNames", singletonPositions("geonames")) {
+            public boolean isOverQueryLimit() {
+                return true;
+            }
+        };
+        facade.addGeocodingService(automatic);
+        facade.addGeocodingService(overLimit);
+        facade.setPreferredGeocodingService(automatic);
+        facade.setGeocodingService(automatic);
+
+        List<String> messages = recordLogs(() -> facade.getPositionsFor("Wien"));
+
+        assertTrue(messages.stream().anyMatch(m -> m.equals("Skipped GeoNames for Wien: over query limit")), messages.toString());
+    }
+
+    private interface LoggedCall {
+        void run() throws Exception;
+    }
+
+    private static List<String> recordLogs(LoggedCall call) {
+        List<String> messages = new ArrayList<>();
+        Handler handler = new Handler() {
+            public void publish(LogRecord record) {
+                messages.add(record.getMessage());
+            }
+
+            public void flush() {
+            }
+
+            public void close() {
+            }
+        };
+        Logger[] loggers = {Logger.getLogger(GeocodingServiceFacade.class.getName()), Logger.getLogger(AutomaticGeocodingService.class.getName())};
+        for (Logger logger : loggers)
+            logger.addHandler(handler);
+        try {
+            call.run();
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        } finally {
+            for (Logger logger : loggers)
+                logger.removeHandler(handler);
+        }
+        return messages;
+    }
+
     private List<CategorizedNavigationPosition> singletonPositions(String description) {
         List<CategorizedNavigationPosition> positions = new ArrayList<>();
         positions.add(new SimpleCategorizedNavigationPosition(1.0, 2.0, null, description, null));
@@ -141,7 +231,7 @@ public class GeocodingServiceFacadeTest {
             return false;
         }
 
-        public List<GeocodingResult> getPositionsFor(String address) {
+        public List<GeocodingResult> getPositionsFor(String address) throws IOException {
             return asGeocodingResults(positions);
         }
 
