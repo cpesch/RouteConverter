@@ -80,6 +80,8 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
     private final HillsRenderConfig hillsRenderConfig;
     private final XmlRenderThemeMenuCallback menuCallback;
     private final GraphicFactory graphicFactory;
+    // decodes downloaded tiles from memory, see BufferingTileGraphicFactory
+    private final GraphicFactory downloadGraphicFactory;
     // the DisplayModel's tile size: 256 pixels times the display scale, fixed for the session
     private final int tileSize;
 
@@ -91,6 +93,7 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
         this.hillsRenderConfig = hillsRenderConfig;
         this.menuCallback = menuCallback;
         this.graphicFactory = graphicFactory;
+        this.downloadGraphicFactory = new BufferingTileGraphicFactory(graphicFactory);
         this.tileSize = tileSize;
     }
 
@@ -180,7 +183,7 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
     private TileDownloadLayer createDownloadLayer(TileSource tileSource, String mapCacheId) {
         String cacheId = selectTileUrlPattern(tileSource, mapCacheId);
         TileCache tileCache = isPersistentlyCached(tileSource) ? createPersistentTileCache(cacheId) : createTileCache(cacheId);
-        return new TileDownloadLayer(tileCache, mapViewPosition, tileSource, graphicFactory);
+        return new TileDownloadLayer(tileCache, mapViewPosition, tileSource, downloadGraphicFactory);
     }
 
     public TileDownloadLayer createOverlayLayer(TileServer tileServer) {
