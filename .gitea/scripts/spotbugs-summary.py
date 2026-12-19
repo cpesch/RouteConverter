@@ -2,10 +2,8 @@
 """Summarize every module's target/spotbugsXml.xml into one report.
 
 Invoked from .gitea/workflows/verify.yml's spotbugs step after
-`mvn compile spotbugs:spotbugs` has run. Kept as a file rather than an
-inline heredoc: a heredoc body inside a YAML `run: |` block inherits the
-step's YAML indentation (bash passes heredoc lines through literally,
-`<<-` only strips leading tabs), which is not valid Python indentation.
+`mvn test-compile spotbugs:spotbugs` has run, from the repository root.
+A file rather than an inline heredoc so it can be run and tested on its own.
 
 Same threshold + exclude filter as the pom's spotbugs-check execution,
 just applied to spotbugs:spotbugs output (see the step's comment for why
@@ -59,6 +57,9 @@ with open("/tmp/verify-spotbugs-summary.txt", "w") as out:
 print(open("/tmp/verify-spotbugs-summary.txt").read(), end="")
 
 if bugs or errors:
-    open("/tmp/verify-spotbugs-failed", "w").write(str(len(bugs)))
+    # "<bugs> <modules with errors>": the report step words its headline
+    # by which of the two is non-zero
+    with open("/tmp/verify-spotbugs-failed", "w") as marker:
+        marker.write(f"{len(bugs)} {len(errors)}\n")
     print(f"::error::SpotBugs: {len(bugs)} bugs, {len(errors)} modules with analysis errors")
     sys.exit(1)

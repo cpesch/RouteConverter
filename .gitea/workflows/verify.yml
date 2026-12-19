@@ -196,9 +196,13 @@ jobs:
       # SpotBugs job after the mirror push and turned GitHub master red
       # (2026-10-23, PR #299, AT_STALE_THREAD_WRITE_OF_PRIMITIVE).
       # Runs even when tests failed, as long as the sources compile, so one
-      # round reports both. `compile` is a no-op on the classes the earlier
-      # steps built; no package phase (shade, launch4j, platform bundles),
-      # which is what GitHub's `verify` spends most of its time on.
+      # round reports both. `test-compile` is a no-op on the classes the
+      # earlier steps built; no package phase (shade, launch4j, platform
+      # bundles), which is what GitHub's `verify` spends most of its time on.
+      # Not `compile`: spotbugs:spotbugs resolves test-scope dependencies,
+      # and below test-compile the reactor cannot stand in for
+      # common:jar:tests (no test-classes yet), so Maven looks for the
+      # SNAPSHOT in the remote repos and fails (run 72606).
       # spotbugs:spotbugs instead of spotbugs:check: check stops the reactor
       # at the first module with a finding and skips every module downstream
       # of it. spotbugs:spotbugs applies the same threshold and exclude filter
@@ -213,7 +217,7 @@ jobs:
           set -uo pipefail
           if [[ -x ./mvnw ]]; then MVN=./mvnw; else MVN=mvn; fi
           RC=0
-          "$MVN" -B -ntp -T 1C -DskipTests -Djacoco.skip=true compile spotbugs:spotbugs 2>&1 \
+          "$MVN" -B -ntp -T 1C -DskipTests -Djacoco.skip=true test-compile spotbugs:spotbugs 2>&1 \
             | tee /tmp/verify-spotbugs.log || RC=$?
           if [[ "$RC" -ne 0 ]]; then
             # The analysis itself did not finish: no verdict on the diff.
@@ -256,7 +260,12 @@ jobs:
           # Tests passed, so the red comes from the SpotBugs gate.
           elif [[ "$MVN_OUTCOME" == "success" ]]; then
             if [[ -e /tmp/verify-spotbugs-failed ]]; then
-              HEADLINE="🤖 **verify failed** — SpotBugs found $(cat /tmp/verify-spotbugs-failed) bug(s) (the test suite passed). Fix the code; extend config/spotbugs-exclude.xml only for a false positive, with the reason."
+              read -r BUG_COUNT ERROR_COUNT < /tmp/verify-spotbugs-failed
+              if [[ "${BUG_COUNT:-0}" -gt 0 ]]; then
+                HEADLINE="🤖 **verify failed** — SpotBugs found ${BUG_COUNT} bug(s) (the test suite passed). Fix the code; extend config/spotbugs-exclude.xml only for a false positive, with the reason."
+              else
+                HEADLINE="🤖 **verify failed** — SpotBugs analysis errors in ${ERROR_COUNT:-?} module(s), no bugs reported (the test suite passed). Check the run log."
+              fi
             else
               HEADLINE='🤖 **verify inconclusive** — the SpotBugs analysis did not finish (the test suite passed). Check the run log; re-dispatch verify if it is a runner fault.'
             fi
