@@ -151,7 +151,26 @@ public class GeocodingServiceFacadeTest {
         List<String> messages = recordLogs(() -> assertThrows(IOException.class, () -> facade.getPositionsFor("Wien")));
 
         assertTrue(messages.stream().anyMatch(m -> m.startsWith("Searching 'Wien' with Nominatim failed after ") &&
-                m.endsWith("java.io.IOException: Read timed out")), messages.toString());
+                m.endsWith("IOException: Read timed out")), messages.toString());
+    }
+
+    @Test
+    public void logsSkippedServicesOverQueryLimit() throws IOException, ServiceUnavailableException {
+        GeocodingServiceFacade facade = new GeocodingServiceFacade(preferences);
+        AutomaticGeocodingService automatic = new AutomaticGeocodingService(facade);
+        GeocodingService overLimit = new TestGeocodingService("GeoNames", singletonPositions("geonames")) {
+            public boolean isOverQueryLimit() {
+                return true;
+            }
+        };
+        facade.addGeocodingService(automatic);
+        facade.addGeocodingService(overLimit);
+        facade.setPreferredGeocodingService(automatic);
+        facade.setGeocodingService(automatic);
+
+        List<String> messages = recordLogs(() -> facade.getPositionsFor("Wien"));
+
+        assertTrue(messages.stream().anyMatch(m -> m.equals("Skipped GeoNames for Wien: over query limit")), messages.toString());
     }
 
     private interface LoggedCall {

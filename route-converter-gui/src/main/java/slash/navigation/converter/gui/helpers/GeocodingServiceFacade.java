@@ -33,6 +33,7 @@ import java.util.prefs.Preferences;
 
 import static java.lang.String.format;
 import static java.lang.System.currentTimeMillis;
+import static slash.common.helpers.ExceptionHelper.getMessageWithCauses;
 
 /**
  * Helps to convert addresses into geographic coordinates.
@@ -110,7 +111,7 @@ public class GeocodingServiceFacade {
             return results;
         } catch (IOException | ServiceUnavailableException | RuntimeException e) {
             log.warning(format("Searching '%s' with %s failed after %d ms: %s", address, service.getName(),
-                    currentTimeMillis() - start, e));
+                    currentTimeMillis() - start, getMessageWithCauses(e)));
             throw e;
         }
     }
