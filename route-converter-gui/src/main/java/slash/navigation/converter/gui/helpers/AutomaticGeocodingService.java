@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.util.*;
 import java.util.logging.Logger;
 
+import static java.lang.System.currentTimeMillis;
 import static java.util.Arrays.sort;
 import static slash.common.helpers.ExceptionHelper.getMessageWithCauses;
 
@@ -66,19 +67,24 @@ public class AutomaticGeocodingService extends BaseGeocodingService {
         List<GeocodingResult> results = new ArrayList<>();
 
         for (GeocodingService service : sortByBestEffort(geocodingServiceFacade.getGeocodingServices())) {
+            long start = currentTimeMillis();
             try {
-                if(service.isOverQueryLimit())
+                if(service.isOverQueryLimit()) {
+                    log.info("Skipped " + service.getName() + " for " + address + ": over query limit");
                     continue;
+                }
 
                 List<GeocodingResult> geocodingResults = service.getPositionsFor(address);
                 queriedAnyService = true;
-                if (geocodingResults != null && !geocodingResults.isEmpty()) {
+                int count = geocodingResults != null ? geocodingResults.size() : 0;
+                log.info("Used " + service.getName() + " to retrieve " + count + " position(s) for " + address +
+                        " in " + (currentTimeMillis() - start) + " ms");
+                if (count > 0)
                     results.addAll(geocodingResults);
-                    log.fine("Used " + service.getName() + " to retrieve positions " + geocodingResults + " for " + address);
-                }
 
             } catch (IOException e) {
-                log.warning("Cannot retrieve positions from " + service.getName() + " for " + address + ": " + getMessageWithCauses(e));
+                log.warning("Cannot retrieve positions from " + service.getName() + " for " + address + " after " +
+                        (currentTimeMillis() - start) + " ms: " + getMessageWithCauses(e));
                 lastException = e;
             }
         }
