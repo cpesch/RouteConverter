@@ -228,9 +228,11 @@ public class DeletePositionsDialog extends SimpleDialog {
 
     private void updateUnitLabels(UnitSystem unitSystem) {
         ResourceBundle bundle = BaseRouteConverter.getBundle();
-        labelDistanceUnit.setText(MessageFormat.format(bundle.getString("delete-select-by-distance-unit"), unitSystem.getShortDistanceName()));
+        labelDistanceUnit.setText(
+                MessageFormat.format(bundle.getString("delete-select-by-distance-unit"), unitSystem.getShortDistanceName()));
         labelSpeedUnit.setText(MessageFormat.format(bundle.getString("delete-select-by-speed-unit"), unitSystem.getSpeedName()));
-        labelDouglasPeucker.setText(MessageFormat.format(bundle.getString("delete-select-by-significance-unit"), unitSystem.getShortDistanceName()));
+        labelDouglasPeucker.setText(
+                MessageFormat.format(bundle.getString("delete-select-by-significance-unit"), unitSystem.getShortDistanceName()));
     }
 
     private void selectByDistance() {
@@ -239,7 +241,8 @@ public class DeletePositionsDialog extends SimpleDialog {
             double distanceInMeters = displayedUnitSystem.shortDistanceToDefault(distance);
             int selectedRowCount = BaseRouteConverter.getInstance().selectPositionsWithinDistanceToPredecessor(distanceInMeters);
             labelSelection.setText(
-                    MessageFormat.format(BaseRouteConverter.getBundle().getString("delete-select-by-distance-unit-result"), selectedRowCount,
+                    MessageFormat.format(BaseRouteConverter.getBundle().getString("delete-select-by-distance-unit-result"),
+                            selectedRowCount,
                             distance, displayedUnitSystem.getShortDistanceName()));
             savePreferences();
         }
@@ -450,10 +453,10 @@ public class DeletePositionsDialog extends SimpleDialog {
         panel2.add(panel7, new GridConstraints(4, 0, 1, 4, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
-        final JLabel label5 = new JLabel();
-        this.$$$loadLabelText$$$(label5,
+        final JLabel label4 = new JLabel();
+        this.$$$loadLabelText$$$(label4,
                 this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "delete-select-by-speed"));
-        panel7.add(label5);
+        panel7.add(label4);
         textFieldSpeed = new JTextField();
         textFieldSpeed.setColumns(5);
         panel7.add(textFieldSpeed);
@@ -480,10 +483,10 @@ public class DeletePositionsDialog extends SimpleDialog {
         panel2.add(panel9, new GridConstraints(6, 0, 1, 4, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, new Dimension(-1, 60), null, null, 0, false));
-        final JLabel label6 = new JLabel();
-        this.$$$loadLabelText$$$(label6,
+        final JLabel label5 = new JLabel();
+        this.$$$loadLabelText$$$(label5,
                 this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "delete-select-by-significance"));
-        panel9.add(label6);
+        panel9.add(label5);
         textFieldSignificance = new JTextField();
         textFieldSignificance.setColumns(3);
         panel9.add(textFieldSignificance);
@@ -541,9 +544,9 @@ public class DeletePositionsDialog extends SimpleDialog {
         labelSelection.setText("-");
         panel11.add(labelSelection, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
                 GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label12 = new JLabel();
-        this.$$$loadLabelText$$$(label12, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "selection"));
-        panel11.add(label12,
+        final JLabel label6 = new JLabel();
+        this.$$$loadLabelText$$$(label6, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "selection"));
+        panel11.add(label6,
                 new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         final JPanel panel12 = new JPanel();
