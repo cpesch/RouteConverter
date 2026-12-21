@@ -100,16 +100,8 @@ public class ExternalPrograms {
         startBrowser(window, "https://developers.google.com/maps/documentation/javascript/get-api-key");
     }
 
-    public static void startBrowserForThunderforestApiKey(Window window) {
-        startBrowser(window, "https://www.thunderforest.com/docs/apikeys");
-    }
-
     public static void startBrowserForGeonamesUserName(Window window) {
-        startBrowser(window, "https://www.geonames.org/login");
-    }
-
-    public static void startBrowserForMapboxApiKey(Window window) {
-        startBrowser(window, "https://account.mapbox.com/access-tokens/");
+        startBrowser(window, "https://www.geonames.org/create-account");
     }
 
     public static void startBrowserForPayPal(Window window) {

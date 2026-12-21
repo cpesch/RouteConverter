@@ -46,6 +46,12 @@ import slash.navigation.gui.SimpleDialog;
 import slash.navigation.gui.actions.DialogAction;
 import slash.navigation.gui.actions.FrameAction;
 import slash.navigation.mapview.MapView;
+import slash.navigation.maps.tileserver.ApiKeyProvider;
+import slash.navigation.maps.tileserver.ApiKeyProviders;
+import slash.navigation.maps.tileserver.ApiKeyProviders.Usage;
+import slash.navigation.maps.tileserver.ApiKeyTester;
+import slash.navigation.maps.tileserver.TileServer;
+import slash.navigation.maps.tileserver.TileServerMapManager;
 import slash.navigation.routing.RoutingPreferencesModel;
 import slash.navigation.routing.RoutingService;
 import slash.navigation.routing.TravelMode;
@@ -62,6 +68,7 @@ import java.lang.reflect.Method;
 import java.text.MessageFormat;
 import java.util.List;
 import java.util.*;
+import java.util.concurrent.ExecutionException;
 import java.util.logging.Logger;
 
 import static java.awt.Color.RED;
@@ -138,14 +145,8 @@ public class OptionsDialog extends SimpleDialog {
     private JButton buttonClose;
     private JPanel colorsPanel;
     private JComboBox<GeocodingService> comboBoxGeocodingService;
-    private JTextField textFieldGoogleApiKey;
-    private JTextField textFieldThunderforestApiKey;
-    private JTextField textFieldMapboxApiKey;
-    private JTextField textFieldGeonamesUserName;
-    private JLabel labelGoogleApiKey;
-    private JLabel labelThunderforestApiKey;
-    private JLabel labelMapboxApiKey;
-    private JLabel labelGeonamesUserName;
+    private JPanel providersPanel;
+    private final Map<String, JTextField> providerKeyFields = new HashMap<>();
     private JCheckBox checkBoxSendCrashReports;
     private JComboBox<String> comboBoxLookAndFeel;
 
@@ -284,98 +285,7 @@ public class OptionsDialog extends SimpleDialog {
             r.getMapPreferencesModel().getFixMapModeModel().setFixMapMode(fixMapMode);
         });
 
-        Border validApiKeyBorder = textFieldGoogleApiKey.getBorder();
-        labelGoogleApiKey.addMouseListener(new MouseAdapter() {
-            public void mouseClicked(MouseEvent me) {
-                startBrowserForGoogleApiKey(OptionsDialog.this);
-            }
-        });
-        // first setText then adding the listener to avoid #restartMapView() on initialization
-        textFieldGoogleApiKey.setText(APIKeyRegistry.getInstance().getAPIKeyPreference("google"));
-        markNonPlainApiKey(textFieldGoogleApiKey, validApiKeyBorder);
-        textFieldGoogleApiKey.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) {
-                APIKeyRegistry.getInstance().setAPIKeyPreference("google", trimApiKey(textFieldGoogleApiKey.getText()));
-                markNonPlainApiKey(textFieldGoogleApiKey, validApiKeyBorder);
-                restartMapView();
-            }
-
-            public void removeUpdate(DocumentEvent e) {
-                insertUpdate(e);
-            }
-
-            public void changedUpdate(DocumentEvent e) {
-                insertUpdate(e);
-            }
-        });
-
-        labelThunderforestApiKey.addMouseListener(new MouseAdapter() {
-            public void mouseClicked(MouseEvent me) {
-                startBrowserForThunderforestApiKey(OptionsDialog.this);
-            }
-        });
-        // first setText then adding the listener to avoid #restartMapView() on initialization
-        textFieldThunderforestApiKey.setText(APIKeyRegistry.getInstance().getAPIKeyPreference("thunderforest"));
-        markNonPlainApiKey(textFieldThunderforestApiKey, validApiKeyBorder);
-        textFieldThunderforestApiKey.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) {
-                APIKeyRegistry.getInstance().setAPIKeyPreference("thunderforest", trimApiKey(textFieldThunderforestApiKey.getText()));
-                markNonPlainApiKey(textFieldThunderforestApiKey, validApiKeyBorder);
-                restartMapView();
-            }
-
-            public void removeUpdate(DocumentEvent e) {
-                insertUpdate(e);
-            }
-
-            public void changedUpdate(DocumentEvent e) {
-                insertUpdate(e);
-            }
-        });
-
-        labelMapboxApiKey.addMouseListener(new MouseAdapter() {
-            public void mouseClicked(MouseEvent me) {
-                startBrowserForMapboxApiKey(OptionsDialog.this);
-            }
-        });
-        // first setText then adding the listener to avoid #restartMapView() on initialization
-        textFieldMapboxApiKey.setText(APIKeyRegistry.getInstance().getAPIKeyPreference("mapbox"));
-        markNonPlainApiKey(textFieldMapboxApiKey, validApiKeyBorder);
-        textFieldMapboxApiKey.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) {
-                APIKeyRegistry.getInstance().setAPIKeyPreference("mapbox", trimApiKey(textFieldMapboxApiKey.getText()));
-                markNonPlainApiKey(textFieldMapboxApiKey, validApiKeyBorder);
-                restartMapView();
-            }
-
-            public void removeUpdate(DocumentEvent e) {
-                insertUpdate(e);
-            }
-
-            public void changedUpdate(DocumentEvent e) {
-                insertUpdate(e);
-            }
-        });
-
-        labelGeonamesUserName.addMouseListener(new MouseAdapter() {
-            public void mouseClicked(MouseEvent me) {
-                startBrowserForGeonamesUserName(OptionsDialog.this);
-            }
-        });
-        textFieldGeonamesUserName.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) {
-                APIKeyRegistry.getInstance().setAPIKeyPreference("geonames", trimApiKey(textFieldGeonamesUserName.getText()));
-            }
-
-            public void removeUpdate(DocumentEvent e) {
-                insertUpdate(e);
-            }
-
-            public void changedUpdate(DocumentEvent e) {
-                insertUpdate(e);
-            }
-        });
-        textFieldGeonamesUserName.setText(APIKeyRegistry.getInstance().getAPIKeyPreference("geonames"));
+        initializeApiKeyRows();
 
         checkBoxSendCrashReports.setSelected(isSendCrashReportsEnabled());
         checkBoxSendCrashReports.addItemListener(new ItemListener() {
@@ -628,6 +538,10 @@ public class OptionsDialog extends SimpleDialog {
             public void windowClosing(WindowEvent e) {
                 close();
             }
+
+            public void windowActivated(WindowEvent e) {
+                focusPendingProvider();
+            }
         });
 
         contentPane.registerKeyboardAction(new DialogAction(this) {
@@ -637,16 +551,173 @@ public class OptionsDialog extends SimpleDialog {
         }, getKeyStroke(VK_ESCAPE, 0), WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
     }
 
+    private void initializeApiKeyRows() {
+        TileServerMapManager manager = BaseRouteConverter.getInstance().getTileServerMapManager();
+        List<TileServer> tileServers = new ArrayList<>();
+        if (manager != null) {
+            tileServers.addAll(manager.getAvailableMapsModel().getItems());
+            tileServers.addAll(manager.getAvailableOverlaysModel().getItems());
+        }
+        List<Usage> usages = ApiKeyProviders.collect(tileServers);
+
+        providersPanel.setLayout(new GridLayoutManager(usages.size() + 2, 5, new Insets(0, 0, 0, 0), -1, -1));
+        Border validApiKeyBorder = new JTextField().getBorder();
+        addApiKeyRow(0, getBundle().getString("api-key-google"), "api-key-get-key",
+                () -> startBrowserForGoogleApiKey(this), "google", "api-key-google-hint", null, true, validApiKeyBorder);
+        addApiKeyRow(1, getBundle().getString("api-key-geonames"), "api-key-geonames-signup",
+                () -> startBrowserForGeonamesUserName(this), "geonames", "api-key-geonames-hint", null, false, validApiKeyBorder);
+        for (int i = 0; i < usages.size(); i++) {
+            Usage usage = usages.get(i);
+            ApiKeyProvider provider = usage.provider();
+            String name = provider.name() != null ? provider.name() : provider.id();
+            String nameText = MessageFormat.format(getBundle().getString("api-key-provider"), name, usage.count());
+            if ("linz".equals(provider.id()))
+                nameText = "<html>" + escapeHtml(nameText) + "<br>" + escapeHtml(getBundle().getString("api-key-linz-expiry")) + "</html>";
+            String signupUrl = trim(provider.signupUrl());
+            addApiKeyRow(i + 2, nameText, "api-key-get-key", signupUrl != null ? () -> startBrowser(this, signupUrl) : null,
+                    provider.id(), null, provider, true, validApiKeyBorder);
+        }
+    }
+
+    /**
+     * One row: name, link to get a key, key field, and for map providers a Test button and its status.
+     *
+     * @param openLink     opens the page to get a key, or null to hide the link
+     * @param hintKey      bundle key of the key field's tool tip, or null
+     * @param testProvider the map provider to test the key with, or null for no Test button
+     */
+    private void addApiKeyRow(int row, String nameText, String linkKey, Runnable openLink, String preferenceId, String hintKey,
+                              ApiKeyProvider testProvider, boolean restartMapViewOnChange, Border validApiKeyBorder) {
+        providersPanel.add(new JLabel(nameText), new GridConstraints(row, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
+                GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+
+        JLabel linkLabel = new JLabel("<html><a href=\"\">" + escapeHtml(getBundle().getString(linkKey)) + "</a> \u2197</html>");
+        linkLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        linkLabel.setVisible(openLink != null);
+        if (openLink != null) {
+            linkLabel.addMouseListener(new MouseAdapter() {
+                public void mouseClicked(MouseEvent me) {
+                    openLink.run();
+                }
+            });
+        }
+        providersPanel.add(linkLabel, new GridConstraints(row, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
+                GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+
+        JTextField keyField = new JTextField();
+        providersPanel.add(keyField, new GridConstraints(row, 2, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
+                GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, new Dimension(150, -1), null, 0, false));
+        providerKeyFields.put(preferenceId, keyField);
+        String hint = hintKey != null ? getBundle().getString(hintKey) : null;
+
+        JButton testButton;
+        JLabel statusLabel;
+        if (testProvider != null) {
+            testButton = new JButton(getBundle().getString("api-key-test"));
+            providersPanel.add(testButton, new GridConstraints(row, 3, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_NONE,
+                    GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+            statusLabel = new JLabel();
+            providersPanel.add(statusLabel, new GridConstraints(row, 4, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
+                    GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+            testButton.addActionListener(e -> testApiKey(testProvider, trimApiKey(keyField.getText()), testButton, statusLabel));
+        } else {
+            testButton = null;
+            statusLabel = null;
+        }
+        boolean testable = testProvider != null && trim(testProvider.testUrl()) != null;
+        Runnable updateTest = () -> {
+            if (testButton != null)
+                testButton.setEnabled(testable && trimApiKey(keyField.getText()) != null);
+            if (statusLabel != null)
+                statusLabel.setText("");
+        };
+
+        // first setText then adding the listener to avoid #restartMapView() on initialization
+        keyField.setText(APIKeyRegistry.getInstance().getAPIKeyPreference(preferenceId));
+        markNonPlainApiKey(keyField, validApiKeyBorder, hint);
+        updateTest.run();
+        keyField.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) {
+                APIKeyRegistry.getInstance().setAPIKeyPreference(preferenceId, trimApiKey(keyField.getText()));
+                markNonPlainApiKey(keyField, validApiKeyBorder, hint);
+                updateTest.run();
+                if (restartMapViewOnChange)
+                    restartMapView();
+            }
+
+            public void removeUpdate(DocumentEvent e) {
+                insertUpdate(e);
+            }
+
+            public void changedUpdate(DocumentEvent e) {
+                insertUpdate(e);
+            }
+        });
+    }
+
+    private void testApiKey(ApiKeyProvider provider, String key, JButton testButton, JLabel statusLabel) {
+        if (key == null)
+            return;
+        testButton.setEnabled(false);
+        statusLabel.setText("");
+        new SwingWorker<ApiKeyTester.Result, Void>() {
+            protected ApiKeyTester.Result doInBackground() {
+                return ApiKeyTester.test(provider, key);
+            }
+
+            protected void done() {
+                testButton.setEnabled(true);
+                try {
+                    statusLabel.setText(statusText(get()));
+                } catch (InterruptedException | ExecutionException e) {
+                    statusLabel.setText(statusText(new ApiKeyTester.Result(ApiKeyTester.Status.NETWORK_ERROR, -1)));
+                }
+            }
+        }.execute();
+    }
+
+    private String statusText(ApiKeyTester.Result result) {
+        return switch (result.status()) {
+            case OK -> getBundle().getString("api-key-status-ok");
+            case REJECTED -> getBundle().getString("api-key-status-rejected");
+            case NOT_ACCEPTED -> getBundle().getString("api-key-status-not-accepted");
+            case OVER_QUOTA -> getBundle().getString("api-key-status-over-quota");
+            case NETWORK_ERROR -> getBundle().getString("api-key-status-network-error");
+            case ERROR -> MessageFormat.format(getBundle().getString("api-key-status-error"), Integer.toString(result.statusCode()));
+        };
+    }
+
+    private static String escapeHtml(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    private void focusPendingProvider() {
+        String providerId = APIKeyRegistry.getInstance().takePendingProviderFocus();
+        if (providerId == null)
+            return;
+        JTextField keyField = providerKeyFields.get(providerId);
+        if (keyField == null)
+            return;
+        for (int i = 0; i < tabbedPane1.getTabCount(); i++) {
+            Component tab = tabbedPane1.getComponentAt(i);
+            if (tab instanceof Container container && container.isAncestorOf(keyField)) {
+                tabbedPane1.setSelectedIndex(i);
+                break;
+            }
+        }
+        keyField.requestFocusInWindow();
+    }
+
     private String trimApiKey(String string) {
         string = trim(string);
         return string != null ? string.replaceAll("\\s+", "") : null;
     }
 
     // keys are saved on every keystroke, so a key that is not a plain token is marked, not rejected
-    private void markNonPlainApiKey(JTextField textField, Border validBorder) {
+    private void markNonPlainApiKey(JTextField textField, Border validBorder, String hint) {
         boolean plain = isPlainAPIKey(trimApiKey(textField.getText()));
         textField.setBorder(plain ? validBorder : INVALID_API_KEY_BORDER);
-        textField.setToolTipText(plain ? null : getBundle().getString("api-key-not-plain"));
+        textField.setToolTipText(plain ? hint : getBundle().getString("api-key-not-plain"));
     }
 
     private void restartMapView() {
@@ -1316,48 +1387,15 @@ public class OptionsDialog extends SimpleDialog {
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         final JPanel panel34 = new JPanel();
-        panel34.setLayout(new GridLayoutManager(6, 2, new Insets(3, 3, 3, 3), -1, -1));
+        panel34.setLayout(new GridLayoutManager(3, 2, new Insets(3, 3, 3, 3), -1, -1));
         panel26.add(panel34, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
-        textFieldGoogleApiKey = new JTextField();
-        panel34.add(textFieldGoogleApiKey, new GridConstraints(2, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
-                GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, new Dimension(150, -1), null, 0, false));
-        textFieldThunderforestApiKey = new JTextField();
-        panel34.add(textFieldThunderforestApiKey,
-                new GridConstraints(3, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
-                        GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, new Dimension(150, -1), null, 0,
-                        false));
-        textFieldMapboxApiKey = new JTextField();
-        panel34.add(textFieldMapboxApiKey, new GridConstraints(4, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
-                GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, new Dimension(150, -1), null, 0, false));
-        labelGoogleApiKey = new JLabel();
-        this.$$$loadLabelText$$$(labelGoogleApiKey,
-                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "google-maps-api-key"));
-        panel34.add(labelGoogleApiKey,
-                new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
-                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        labelThunderforestApiKey = new JLabel();
-        this.$$$loadLabelText$$$(labelThunderforestApiKey,
-                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "thunderforest-api-key"));
-        panel34.add(labelThunderforestApiKey,
-                new GridConstraints(3, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
-                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        labelMapboxApiKey = new JLabel();
-        this.$$$loadLabelText$$$(labelMapboxApiKey,
-                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "mapbox-api-key"));
-        panel34.add(labelMapboxApiKey,
-                new GridConstraints(4, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
-                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        labelGeonamesUserName = new JLabel();
-        this.$$$loadLabelText$$$(labelGeonamesUserName,
-                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "geonames-user-name"));
-        panel34.add(labelGeonamesUserName,
-                new GridConstraints(5, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
-                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        textFieldGeonamesUserName = new JTextField();
-        panel34.add(textFieldGeonamesUserName, new GridConstraints(5, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
-                GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, new Dimension(150, -1), null, 0, false));
+        providersPanel = new JPanel();
+        providersPanel.setLayout(new GridLayoutManager(1, 1, new Insets(0, 0, 0, 0), -1, -1));
+        panel34.add(providersPanel, new GridConstraints(2, 0, 1, 2, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         final JSeparator separator12 = new JSeparator();
         panel34.add(separator12, new GridConstraints(1, 0, 1, 2, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_WANT_GROW, null, null, null, 0, false));
