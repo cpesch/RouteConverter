@@ -19,12 +19,18 @@
 */
 package slash.navigation.converter.gui.actions;
 
+import slash.common.helpers.APIKeyRegistry;
+import slash.navigation.gui.Application;
 import slash.navigation.gui.actions.FrameAction;
 import slash.navigation.gui.models.BooleanModel;
 import slash.navigation.maps.item.ItemTableModel;
 import slash.navigation.maps.tileserver.TileServer;
 
 import javax.swing.*;
+
+import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.MISSING;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.keyState;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.providerId;
 
 /**
  * {@link Action} that toggles a {@link BooleanModel}.
@@ -44,7 +50,13 @@ public class ToggleOverlayAction extends FrameAction {
     public void run() {
         if(appliedOverlaysModel.contains(tileServer))
             appliedOverlaysModel.removeItem(tileServer);
-        else
+        else if (keyState(tileServer, APIKeyRegistry.getInstance()::peekAPIKey) == MISSING) {
+            // the menu item checked itself on the click; the overlay isn't applied
+            if (getEvent() != null && getEvent().getSource() instanceof AbstractButton button)
+                button.setSelected(false);
+            APIKeyRegistry.getInstance().setPendingProviderFocus(providerId(tileServer));
+            Application.getInstance().getContext().getActionManager().run("show-options");
+        } else
             appliedOverlaysModel.addOrUpdateItem(tileServer);
     }
 }

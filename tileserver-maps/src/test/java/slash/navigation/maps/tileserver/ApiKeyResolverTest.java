@@ -29,7 +29,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.MISSING;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.NOT_KEYED;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.PRESENT;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.WATERMARK;
 import static slash.navigation.maps.tileserver.ApiKeyResolver.appendApiKey;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.keyState;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.providerId;
 import static slash.navigation.maps.tileserver.ApiKeyResolver.resolve;
 import static slash.navigation.maps.tileserver.ApiKeyResolver.userAgent;
 
@@ -123,5 +129,54 @@ public class ApiKeyResolverTest {
     @Test
     public void testUserAgentNamesRouteConverter() {
         assertTrue(userAgent().startsWith("RouteConverter/"));
+    }
+
+    private static final ApiKeyProvider TOP_O_MAP = new ApiKeyProvider("top-o-map", "Top-O-Map", "key", "query",
+            null, null, null, null, true);
+
+    @Test
+    public void testKeyStateOfProviderWithKeyIsPresent() {
+        assertEquals(PRESENT, keyState(server("Stadia", STADIA), keys("stadia", "k")));
+    }
+
+    @Test
+    public void testKeyStateOfProviderWithoutKeyIsMissing() {
+        assertEquals(MISSING, keyState(server("Stadia", STADIA), keys("other", "k")));
+        assertEquals(MISSING, keyState(server("Stadia", STADIA), keys("stadia", "  ")));
+    }
+
+    @Test
+    public void testKeyStateOfKeyOptionalProviderWithoutKeyIsWatermark() {
+        assertEquals(WATERMARK, keyState(server("Top-O-Map", TOP_O_MAP), keys("other", "k")));
+        assertEquals(PRESENT, keyState(server("Top-O-Map", TOP_O_MAP), keys("top-o-map", "k")));
+    }
+
+    @Test
+    public void testKeyStateOfThunderforestCopyrightFollowsTheBuiltInProvider() {
+        // Thunderforest serves watermarked tiles without a key
+        assertEquals(WATERMARK, keyState(server("Thunderforest", null), keys("other", "k")));
+        assertEquals(PRESENT, keyState(server("Thunderforest", null), keys("thunderforest", "k")));
+    }
+
+    @Test
+    public void testKeyStateOfMapboxCopyrightFollowsTheBuiltInProvider() {
+        // Mapbox answers 401 without a token
+        assertEquals(MISSING, keyState(server("Mapbox", null), keys("other", "k")));
+        assertEquals(PRESENT, keyState(server("Mapbox", null), keys("mapbox", "k")));
+    }
+
+    @Test
+    public void testKeyStateOfServerWithoutKeyIsNotKeyed() {
+        assertEquals(NOT_KEYED, keyState(server("OpenStreetMap", null), id -> "k"));
+        assertEquals(NOT_KEYED, keyState(server(null, null), id -> "k"));
+    }
+
+    @Test
+    public void testProviderId() {
+        assertEquals("stadia", providerId(server("Thunderforest", STADIA)));
+        assertEquals("thunderforest", providerId(server("Thunderforest", null)));
+        assertEquals("mapbox", providerId(server("Mapbox", null)));
+        assertNull(providerId(server("OpenStreetMap", null)));
+        assertNull(providerId(server(null, null)));
     }
 }

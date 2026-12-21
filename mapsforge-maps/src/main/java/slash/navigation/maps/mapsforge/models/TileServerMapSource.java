@@ -148,6 +148,17 @@ public class TileServerMapSource extends AbstractTileSource {
         return tileServer;
     }
 
+    /**
+     * Computed on every call, so a key entered in the options shows without a restart.
+     */
+    public ApiKeyResolver.KeyState getKeyState() {
+        return ApiKeyResolver.keyState(tileServer, keyLookup);
+    }
+
+    public String getProviderId() {
+        return ApiKeyResolver.providerId(tileServer);
+    }
+
     public boolean hasHiDpiPattern() {
         return tileServer.hidpiUrlPattern() != null && !tileServer.hidpiUrlPattern().isBlank();
     }

@@ -22,6 +22,7 @@ package slash.navigation.mapview.mapsforge;
 import com.intellij.uiDesigner.core.GridConstraints;
 import com.intellij.uiDesigner.core.GridLayoutManager;
 import org.mapsforge.map.model.MapViewPosition;
+import slash.common.helpers.APIKeyRegistry;
 import slash.navigation.gui.Application;
 import slash.navigation.maps.item.Item;
 import slash.navigation.maps.item.ItemComboBox;
@@ -30,6 +31,7 @@ import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.LocalTheme;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
 import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
+import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 import slash.navigation.maps.tileserver.TileServer;
 import slash.navigation.mapview.mapsforge.models.JoinedListComboBoxModel;
 import slash.navigation.mapview.mapsforge.models.TableModelToComboBoxModelAdapter;
@@ -40,6 +42,7 @@ import javax.swing.*;
 import javax.swing.plaf.FontUIResource;
 import javax.swing.text.StyleContext;
 import java.awt.*;
+import java.awt.event.InputEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.lang.reflect.Method;
@@ -59,6 +62,7 @@ import static slash.common.helpers.ThreadHelper.invokeInAwtEventQueue;
 import static slash.common.io.Transfer.toArray;
 import static slash.navigation.gui.events.Range.asRange;
 import static slash.navigation.gui.helpers.UIHelper.browse;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.MISSING;
 import static slash.navigation.maps.tileserver.TileServerMapManager.extractCopyrightHref;
 import static slash.navigation.mapview.mapsforge.renderer.LocalMapListCellRenderer.DOWNLOAD_MAP;
 import static slash.navigation.mapview.mapsforge.renderer.LocalMapListCellRenderer.SEPARATOR_TO_DOWNLOAD_MAP;
@@ -253,6 +257,12 @@ public class MapSelector {
                     Application.getInstance().getContext().getActionManager().run("show-maps");
                     return;
                 }
+                // only a user's pick redirects; restoring the last map at startup must not open the options
+                if (anObject instanceof TileDownloadMap map && map.getKeyState() == MISSING && isUserInput()) {
+                    APIKeyRegistry.getInstance().setPendingProviderFocus(map.getProviderId());
+                    Application.getInstance().getContext().getActionManager().run("show-options");
+                    return;
+                }
                 super.setSelectedItem(anObject);
             }
         };
@@ -268,6 +278,10 @@ public class MapSelector {
                 super.setSelectedItem(anObject);
             }
         };
+    }
+
+    private static boolean isUserInput() {
+        return EventQueue.getCurrentEvent() instanceof InputEvent;
     }
 
     static boolean isSeparator(Object item) {

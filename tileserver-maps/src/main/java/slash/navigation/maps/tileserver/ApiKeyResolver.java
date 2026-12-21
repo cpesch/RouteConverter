@@ -49,7 +49,56 @@ public final class ApiKeyResolver {
         }
     }
 
+    /**
+     * Whether a tile server needs a key and whether one is stored.
+     */
+    public enum KeyState {
+        /** the tile server needs no key */
+        NOT_KEYED,
+        /** the tile server needs a key and none is stored */
+        MISSING,
+        /** no key is stored, but the provider serves watermarked tiles without one */
+        WATERMARK,
+        /** a key is stored */
+        PRESENT
+    }
+
     private ApiKeyResolver() {
+    }
+
+    /**
+     * @return the provider whose key a tile server uses: its catalog provider, else the built-in Thunderforest or
+     * Mapbox provider matched by copyright, else null when it needs no key
+     */
+    static ApiKeyProvider provider(TileServer server) {
+        if (server.apiKeyProvider() != null)
+            return server.apiKeyProvider();
+        String copyright = server.copyright() != null ? server.copyright().toLowerCase(ROOT) : "";
+        if (copyright.contains(ApiKeyProviders.THUNDERFOREST_ID))
+            return ApiKeyProviders.THUNDERFOREST;
+        if (copyright.contains(ApiKeyProviders.MAPBOX_ID))
+            return ApiKeyProviders.MAPBOX;
+        return null;
+    }
+
+    /**
+     * @return the id of the provider whose key a tile server uses, or null when it needs no key
+     */
+    public static String providerId(TileServer server) {
+        ApiKeyProvider provider = provider(server);
+        return provider != null ? provider.id() : null;
+    }
+
+    /**
+     * @param keyLookup returns the key stored for a provider id, or null
+     */
+    public static KeyState keyState(TileServer server, Function<String, String> keyLookup) {
+        ApiKeyProvider provider = provider(server);
+        if (provider == null)
+            return KeyState.NOT_KEYED;
+        if (trim(keyLookup.apply(provider.id())) != null)
+            return KeyState.PRESENT;
+        return provider.keyOptional() ? KeyState.WATERMARK : KeyState.MISSING;
     }
 
     /**

@@ -22,9 +22,15 @@ package slash.navigation.mapview.mapsforge.renderer;
 import slash.navigation.gui.Application;
 import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
+import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
+import slash.navigation.maps.tileserver.ApiKeyResolver.KeyState;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.ResourceBundle;
+
+import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.MISSING;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.NOT_KEYED;
 
 /**
  * Renders the {@link LocalMap} labels of the map and theme selector combo box.
@@ -44,19 +50,39 @@ public class LocalMapListCellRenderer extends DefaultListCellRenderer {
         LocalMap map = (LocalMap) value;
         String text = "?";
         String tooltip = "";
+        KeyState keyState = NOT_KEYED;
         if (DOWNLOAD_MAP.equals(value)) {
             text = Application.getInstance().getContext().getBundle().getString("download-map-text");
             tooltip = Application.getInstance().getContext().getBundle().getString("download-map-tooltip");
         } else if (map != null) {
             text = map.description();
-            if(map.getType().isDownload())
-                text = text + " (" + Application.getInstance().getContext().getBundle().getString("online") + ")";
+            if (map.getType().isDownload()) {
+                keyState = map instanceof TileDownloadMap downloadMap ? downloadMap.getKeyState() : NOT_KEYED;
+                String suffix = keyStateSuffix(keyState, Application.getInstance().getContext().getBundle());
+                text = text + (suffix.isEmpty() ? " (" + Application.getInstance().getContext().getBundle().getString("online") + ")" : suffix);
+            }
             tooltip = map.getUrl();
         }
 
         JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
         label.setText(text);
         label.setToolTipText(tooltip);
+        if (keyState == MISSING && !isSelected) {
+            Color disabled = UIManager.getColor("Label.disabledForeground");
+            if (disabled != null)
+                label.setForeground(disabled);
+        }
         return label;
+    }
+
+    /**
+     * @return " (needs key)" or " (watermark)" for a tile server without a key, else an empty string
+     */
+    public static String keyStateSuffix(KeyState keyState, ResourceBundle bundle) {
+        return switch (keyState) {
+            case MISSING -> " (" + bundle.getString("needs-key") + ")";
+            case WATERMARK -> " (" + bundle.getString("watermark") + ")";
+            default -> "";
+        };
     }
 }
