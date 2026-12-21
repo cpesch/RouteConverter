@@ -72,6 +72,32 @@ public class APIKeyRegistryTest {
     }
 
     @Test
+    public void testPeekAPIKeyReturnsThePreferenceWithoutCountingAUsage() {
+        APIKeyRegistry registry = APIKeyRegistry.getInstance();
+        registry.setAPIKeyPreference("stadia", "  stored-api-key ");
+        assertEquals("stored-api-key", registry.peekAPIKey("stadia"));
+        assertEquals("stored-api-key", registry.peekAPIKey("stadia"));
+        assertEquals(0, preferences.getInt("stadia" + API_USAGES + "-map", 0));
+        for (String key : keys())
+            assertFalse(key.contains(API_USAGES), key);
+    }
+
+    @Test
+    public void testPeekAPIKeyHasNoBundledThunderforestOrMapboxKey() {
+        APIKeyRegistry registry = APIKeyRegistry.getInstance();
+        assertNull(registry.peekAPIKey("thunderforest"));
+        assertNull(registry.peekAPIKey("mapbox"));
+    }
+
+    private String[] keys() {
+        try {
+            return preferences.keys();
+        } catch (BackingStoreException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
     public void testGetAPIKeyCountsUsagesInPreferences() {
         APIKeyRegistry registry = APIKeyRegistry.getInstance();
         registry.getAPIKey("mapbox", "test");

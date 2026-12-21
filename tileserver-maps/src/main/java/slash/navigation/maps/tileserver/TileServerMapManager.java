@@ -107,6 +107,27 @@ public class TileServerMapManager {
         return retrieveCopyrightText(copyrightKey);
     }
 
+    // not trimmed: the prefix ends with the space before the key, as in "Stadia-Auth "
+    private static String headerPrefix(String headerPrefix) {
+        return headerPrefix != null && !headerPrefix.isBlank() ? headerPrefix : null;
+    }
+
+    public static ApiKeyProvider toApiKeyProvider(slash.navigation.maps.tileserver.bindingmap.ApiKeyType type) {
+        if (type == null)
+            return null;
+        return new ApiKeyProvider(trim(type.getProvider()), type.getName(), trim(type.getParameter()), type.getPlacement().value(),
+                headerPrefix(type.getHeaderPrefix()), trim(type.getSignupUrl()), trim(type.getTermsUrl()), trim(type.getTestUrl()),
+                type.isKeyOptional());
+    }
+
+    public static ApiKeyProvider toApiKeyProvider(slash.navigation.maps.tileserver.bindingoverlay.ApiKeyType type) {
+        if (type == null)
+            return null;
+        return new ApiKeyProvider(trim(type.getProvider()), type.getName(), trim(type.getParameter()), type.getPlacement().value(),
+                headerPrefix(type.getHeaderPrefix()), trim(type.getSignupUrl()), trim(type.getTermsUrl()), trim(type.getTestUrl()),
+                type.isKeyOptional());
+    }
+
     public void scanTileServers() {
         tileServerService.initialize();
 
@@ -115,7 +136,8 @@ public class TileServerMapManager {
                 availableMapsModel.addOrUpdateItem(new TileServer(type.getId(), type.getName(),
                         type.getUrlPattern(), trim(type.getHidpiUrlPattern()), type.getHost(), formatBoolean(type.isActive()),
                         formatInt(type.getMinZoom()), formatInt(type.getMaxZoom()),
-                        type.getCopyright(), resolveCopyrightText(type.getCopyright(), type.getAttribution())));
+                        type.getCopyright(), resolveCopyrightText(type.getCopyright(), type.getAttribution()),
+                        toApiKeyProvider(type.getApiKey())));
 
             for (OverlayServerType type : tileServerService.getOverlays()) {
                 // inactive overlays are dead tile servers: neither offer them nor restore them as applied
@@ -126,7 +148,8 @@ public class TileServerMapManager {
                 availableOverlaysModel.addOrUpdateItem(new TileServer(type.getId(), type.getName(),
                         type.getUrlPattern(), trim(type.getHidpiUrlPattern()), type.getHost(), active,
                         formatInt(type.getMinZoom()), formatInt(type.getMaxZoom()),
-                        type.getCopyright(), resolveCopyrightText(type.getCopyright(), type.getAttribution())));
+                        type.getCopyright(), resolveCopyrightText(type.getCopyright(), type.getAttribution()),
+                        toApiKeyProvider(type.getApiKey())));
             }
         });
     }
