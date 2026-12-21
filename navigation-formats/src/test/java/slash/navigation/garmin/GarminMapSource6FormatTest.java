@@ -1060,14 +1060,19 @@ public class GarminMapSource6FormatTest {
 
     // the fastest of a few runs, measured as this thread's own CPU time: a build that runs modules in parallel
     // (-T 1C) or compacts (a GC STW pause suspends every thread) steals wall-clock time without this thread ever
-    // running, which inflated the ratio below on a shared runner even at the fastest of several wall-clock runs
-    private static long fastest(Timed timed) throws IOException {
+    // running, which inflated the ratio below on a shared runner even at the fastest of several wall-clock runs.
+    // repeats batches that many calls into one measured window and divides the total by it: Windows quantizes
+    // GetThreadTimes (what the JVM reports as thread CPU time) to ~15.6 ms ticks, so a single call that finishes
+    // well under one tick is reported as 0 ns on every repetition; batching pushes the measured window safely
+    // past the tick so the per-call average is meaningful instead of a true-but-unmeasurable near-zero
+    private static long fastest(Timed timed, int repeats) throws IOException {
         ThreadMXBean threadMXBean = ManagementFactory.getThreadMXBean();
         long fastest = Long.MAX_VALUE;
         for (int i = 0; i < 5; i++) {
             long start = threadMXBean.getCurrentThreadCpuTime();
-            timed.run();
-            fastest = Math.min(fastest, threadMXBean.getCurrentThreadCpuTime() - start);
+            for (int j = 0; j < repeats; j++)
+                timed.run();
+            fastest = Math.min(fastest, (threadMXBean.getCurrentThreadCpuTime() - start) / repeats);
         }
         return fastest;
     }
@@ -1097,8 +1102,10 @@ public class GarminMapSource6FormatTest {
         read(smallBytes);
         read(bigBytes);
 
-        long smallWrite = fastest(() -> write(small)), bigWrite = fastest(() -> write(big));
-        long smallRead = fastest(() -> read(smallBytes)), bigRead = fastest(() -> read(bigBytes));
+        // the small size finishes fast enough that a single call can round down to 0 ns of measured CPU
+        // time (see fastest()); the big size is well above that already, so only the small size needs batching
+        long smallWrite = fastest(() -> write(small), 100), bigWrite = fastest(() -> write(big), 1);
+        long smallRead = fastest(() -> read(smallBytes), 100), bigRead = fastest(() -> read(bigBytes), 1);
 
         assertTrue(bigWrite < 12 * smallWrite, "write took " + bigWrite / 1000000 + " ms for 40000 positions, " + smallWrite / 1000000 + " ms for 10000");
         assertTrue(bigRead < 12 * smallRead, "read took " + bigRead / 1000000 + " ms for 40000 positions, " + smallRead / 1000000 + " ms for 10000");

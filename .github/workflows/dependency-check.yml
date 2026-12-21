@@ -42,8 +42,11 @@ jobs:
           distribution: 'zulu'
           java-version: 25
 
-      - name: Cache Maven packages
-        uses: actions/cache@v6
+      # Restore only: this job does not run the full build, so a cache it
+      # saved would lack the build plugins. It would win the shared key race
+      # and leave every build job downloading them from Maven Central (#589).
+      - name: Restore Maven packages
+        uses: actions/cache/restore@v6
         with:
           path: ~/.m2
           key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}

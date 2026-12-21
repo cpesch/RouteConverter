@@ -63,6 +63,10 @@ import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -122,7 +126,6 @@ public class ConvertPanel implements PanelInTab {
     private static final String WRITE_COUNT_PREFERENCE = "writeCount";
     private static final String WRITE_FORMAT_PREFERENCE = "writeFormat";
     private static final String WRITE_PATH_PREFERENCE = "writePath";
-    private static final String DUPLICATE_FIRST_POSITION_PREFERENCE = "duplicateFirstPosition";
 
     static {
         FormatClassNameAliases.migrateCounters(preferences, READ_COUNT_PREFERENCE, WRITE_COUNT_PREFERENCE);
@@ -275,13 +278,13 @@ public class ConvertPanel implements PanelInTab {
         r.getTimeZone().addChangeListener(e -> positionsModel.fireTableRowsUpdated(0, MAX_VALUE, ALL_COLUMNS));
 
         // working with the positions list makes its actions the ones Delete, New, etc. run
-        tablePositions.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mousePressed(java.awt.event.MouseEvent e) {
+        tablePositions.addMouseListener(new MouseAdapter() {
+            public void mousePressed(MouseEvent e) {
                 r.getContext().getActionManager().setLocalName(POSITIONS);
             }
         });
-        tablePositions.addFocusListener(new java.awt.event.FocusAdapter() {
-            public void focusGained(java.awt.event.FocusEvent e) {
+        tablePositions.addFocusListener(new FocusAdapter() {
+            public void focusGained(FocusEvent e) {
                 r.getContext().getActionManager().setLocalName(POSITIONS);
             }
         });
@@ -405,7 +408,8 @@ public class ConvertPanel implements PanelInTab {
         actionManager.register("new-positionlist", new AddPositionListAction(getFormatAndRoutesModel(), r.getCharacteristicsModel()));
         actionManager.register("rename-positionlist", new RenamePositionListAction(getFormatAndRoutesModel()));
         actionManager.register("delete-positionlist", new DeletePositionListAction(getFormatAndRoutesModel()));
-        actionManager.register("manage-positionlist", new ManagePositionListsAction((UndoFormatAndRoutesModel) formatAndRoutesModel, r.getCharacteristicsModel()));
+        actionManager.register("manage-positionlist",
+                new ManagePositionListsAction((UndoFormatAndRoutesModel) formatAndRoutesModel, r.getCharacteristicsModel()));
         actionManager.register("add-coordinates", new AddCoordinatesToPositionsAction());
         actionManager.register("add-elevation", new AddElevationToPositionsAction());
         actionManager.register("add-address", new AddAddressToPositionsAction());
@@ -485,7 +489,8 @@ public class ConvertPanel implements PanelInTab {
 
     private void updateShowNonSelectedPositionListsIcon(BooleanModel showNonSelectedPositionListsModel) {
         String name = showNonSelectedPositionListsModel.getBoolean() ? "show" : "hide";
-        buttonShowNonSelectedPositionLists.setIcon(IconHelper.loadIcon("/slash/navigation/converter/gui/16/" + name + "-non-selected-positionlists.png"));
+        buttonShowNonSelectedPositionLists.setIcon(
+                IconHelper.loadIcon("/slash/navigation/converter/gui/16/" + name + "-non-selected-positionlists.png"));
     }
 
     /**
@@ -667,20 +672,23 @@ public class ConvertPanel implements PanelInTab {
 
 
     static boolean checkWriteFormat(NavigationFormat<?> format) {
-        if (preferences.getInt(WRITE_COUNT_PREFERENCE + format.getClass().getName(), 0) <= FREE_USES)
+        if (preferences.getInt(WRITE_COUNT_PREFERENCE + format.getClass().getName(), 0) <= FREE_USES) {
             return true;
+        }
 
         for (SponsorFeature feature : SPONSOR_FEATURES) {
             // isInstance so a subclass of a sponsor format cannot slip past the lock
-            if (feature.formatClass().isInstance(format))
+            if (feature.formatClass().isInstance(format)) {
                 return checkForFeature(feature);
+            }
         }
         return true;
     }
 
     private static boolean checkForFeature(SponsorFeature feature) {
-        if (hasFeature(feature.name()))
+        if (hasFeature(feature.name())) {
             return true;
+        }
 
         count(preferences, LOCK_SHOWN_PREFERENCE + feature.name());
         logFormatUsage();
@@ -739,11 +747,13 @@ public class ConvertPanel implements PanelInTab {
             if (loginDialog.isSuccessful()) {
                 // the features arrive with the update-check that follows a login, so an account
                 // that already carries the licence closes this dialog and lets the write proceed
-                if (hasFeature(feature.name()))
+                if (hasFeature(feature.name())) {
                     dialog.dispose();
-                else
-                    // swap in place to the donate/mail state - the username, not hasFeature, gates the swap
+                } else
+                // swap in place to the donate/mail state - the username, not hasFeature, gates the swap
+                {
                     showFeatureLockedState(dialog, feature);
+                }
             }
         });
         panel.add(createLockButtonRow(dialog, loginButton));
@@ -1045,7 +1055,8 @@ public class ConvertPanel implements PanelInTab {
         if (format instanceof GoPal3RouteFormat) {
             fileName = createGoPalFileName(fileName);
         }
-        return new File(calculateConvertFileName(new File(path.getParentFile(), fileName), "", format.getMaximumFileNameLength(), knownExtensions));
+        return new File(
+                calculateConvertFileName(new File(path.getParentFile(), fileName), "", format.getMaximumFileNameLength(), knownExtensions));
     }
 
     private void setFormatFileFilters(JFileChooser chooser, List<? extends NavigationFormat<?>> formats, String selectedFormat) {
@@ -1253,23 +1264,22 @@ public class ConvertPanel implements PanelInTab {
         labelFormat.setHorizontalAlignment(2);
         labelFormat.setHorizontalTextPosition(2);
         labelFormat.setText("-");
-        panel1.add(labelFormat,
-                new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_WANT_GROW,
-                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        panel1.add(labelFormat, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
+                GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         buttonShowNonSelectedPositionLists = new JButton();
         buttonShowNonSelectedPositionLists.setHideActionText(true);
         buttonShowNonSelectedPositionLists.setIcon(
                 new ImageIcon(getClass().getResource("/slash/navigation/converter/gui/16/show-non-selected-positionlists.png")));
-        buttonShowNonSelectedPositionLists.setToolTipText(
-                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "show-non-selected-positionlists-action-tooltip"));
+        buttonShowNonSelectedPositionLists.setToolTipText(this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter",
+                "show-non-selected-positionlists-action-tooltip"));
         panel1.add(buttonShowNonSelectedPositionLists,
                 new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_EAST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label2 = new JLabel();
-        label2.setHorizontalAlignment(10);
-        label2.setHorizontalTextPosition(11);
-        this.$$$loadLabelText$$$(label2, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "format"));
-        convertPanel.add(label2,
+        final JLabel label1 = new JLabel();
+        label1.setHorizontalAlignment(10);
+        label1.setHorizontalTextPosition(11);
+        this.$$$loadLabelText$$$(label1, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "format"));
+        convertPanel.add(label1,
                 new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         final JPanel panel2 = new JPanel();
@@ -1290,19 +1300,19 @@ public class ConvertPanel implements PanelInTab {
         labelLength.setVisible(true);
         panel2.add(labelLength, new GridConstraints(0, 2, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
                 GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        final JLabel label2 = new JLabel();
+        label2.setHorizontalAlignment(4);
+        label2.setHorizontalTextPosition(4);
+        this.$$$loadLabelText$$$(label2, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "length"));
+        label2.setVisible(true);
+        panel2.add(label2,
+                new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
+                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         final JLabel label3 = new JLabel();
         label3.setHorizontalAlignment(4);
         label3.setHorizontalTextPosition(4);
-        this.$$$loadLabelText$$$(label3, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "length"));
-        label3.setVisible(true);
+        this.$$$loadLabelText$$$(label3, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "duration"));
         panel2.add(label3,
-                new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
-                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label4 = new JLabel();
-        label4.setHorizontalAlignment(4);
-        label4.setHorizontalTextPosition(4);
-        this.$$$loadLabelText$$$(label4, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "duration"));
-        panel2.add(label4,
                 new GridConstraints(0, 3, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         labelDuration = new JLabel();
@@ -1318,19 +1328,19 @@ public class ConvertPanel implements PanelInTab {
         labelOverallDescend.setVisible(true);
         panel2.add(labelOverallDescend, new GridConstraints(1, 4, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
                 GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label5 = new JLabel();
-        label5.setHorizontalAlignment(4);
-        label5.setHorizontalTextPosition(4);
-        this.$$$loadLabelText$$$(label5,
+        final JLabel label4 = new JLabel();
+        label4.setHorizontalAlignment(4);
+        label4.setHorizontalTextPosition(4);
+        this.$$$loadLabelText$$$(label4,
                 this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "overall-descend"));
-        label5.setVisible(true);
-        panel2.add(label5,
+        label4.setVisible(true);
+        panel2.add(label4,
                 new GridConstraints(1, 3, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label6 = new JLabel();
-        this.$$$loadLabelText$$$(label6,
+        final JLabel label5 = new JLabel();
+        this.$$$loadLabelText$$$(label5,
                 this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "overall-ascend"));
-        panel2.add(label6,
+        panel2.add(label5,
                 new GridConstraints(1, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         labelOverallAscend = new JLabel();
@@ -1360,26 +1370,25 @@ public class ConvertPanel implements PanelInTab {
         convertPanel.add(labelPositionListCaption,
                 new GridConstraints(1, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JPanel panel6 = new JPanel();
-        panel6.setLayout(new GridLayoutManager(1, 3, new Insets(0, 0, 0, 0), -1, 0));
-        convertPanel.add(panel6,
-                new GridConstraints(1, 1, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
-                        GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
-                        null, 0, false));
-        panel6.add(comboBoxPositionLists,
-                new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
-                        GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        final JPanel panel3 = new JPanel();
+        panel3.setLayout(new GridLayoutManager(1, 3, new Insets(0, 0, 0, 0), -1, 0));
+        convertPanel.add(panel3, new GridConstraints(1, 1, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
+                null, 0, false));
+        panel3.add(comboBoxPositionLists, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
+                GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         comboBoxRouteCharacteristics.setToolTipText(
                 this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "characteristics-tooltip"));
-        panel6.add(comboBoxRouteCharacteristics,
+        panel3.add(comboBoxRouteCharacteristics,
                 new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         buttonManagePositionLists = new JButton();
         buttonManagePositionLists.setHideActionText(true);
-        buttonManagePositionLists.setIcon(new ImageIcon(getClass().getResource("/slash/navigation/converter/gui/16/manage-positionlist.png")));
+        buttonManagePositionLists.setIcon(
+                new ImageIcon(getClass().getResource("/slash/navigation/converter/gui/16/manage-positionlist.png")));
         buttonManagePositionLists.setToolTipText(
                 this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "manage-positionlist-action-tooltip"));
-        panel6.add(buttonManagePositionLists,
+        panel3.add(buttonManagePositionLists,
                 new GridConstraints(0, 2, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         final JPanel panel4 = new JPanel();
@@ -1446,9 +1455,9 @@ public class ConvertPanel implements PanelInTab {
         panel5.setLayout(new GridLayoutManager(3, 1, new Insets(0, 0, 0, 0), -1, -1));
         convertPanel.add(panel5, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_NORTHWEST, GridConstraints.FILL_NONE,
                 GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        final JLabel label9 = new JLabel();
-        this.$$$loadLabelText$$$(label9, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "positions"));
-        panel5.add(label9,
+        final JLabel label6 = new JLabel();
+        this.$$$loadLabelText$$$(label6, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "positions"));
+        panel5.add(label6,
                 new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         labelParkingCountCaption = new JLabel();
@@ -1549,13 +1558,15 @@ public class ConvertPanel implements PanelInTab {
             int[] sortedRows = rows.clone();
             Arrays.sort(sortedRows);
             int delta = RowMoves.delta(sortedRows, index, rowCount);
-            if (delta == 0)
+            if (delta == 0) {
                 return;
+            }
 
-            if (delta < 0)
+            if (delta < 0) {
                 positionsModel.up(sortedRows.clone(), -delta);
-            else
+            } else {
                 positionsModel.down(sortedRows.clone(), delta);
+            }
             selectPositions(increment(sortedRows, delta));
         }
 

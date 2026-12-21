@@ -91,15 +91,17 @@ public class ShowPoisDialog extends SimpleDialog {
             public void mouseClicked(MouseEvent e) {
                 // a click on the expand handle has no path, so it only expands
                 TreePath path = treeCategories.getPathForLocation(e.getX(), e.getY());
-                if (path != null)
+                if (path != null) {
                     toggle(path);
+                }
             }
         });
         treeCategories.registerKeyboardAction(new DialogAction(this) {
             public void run() {
                 TreePath path = treeCategories.getSelectionPath();
-                if (path != null)
+                if (path != null) {
                     toggle(path);
+                }
             }
         }, getKeyStroke(VK_SPACE, 0), WHEN_FOCUSED);
 
@@ -135,8 +137,9 @@ public class ShowPoisDialog extends SimpleDialog {
         noCatalog = catalog == null || catalog.categories().isEmpty();
         DefaultMutableTreeNode root = new DefaultMutableTreeNode();
         if (catalog != null) {
-            for (PoiCategory category : catalog.categories())
+            for (PoiCategory category : catalog.categories()) {
                 root.add(createNode(category));
+            }
         }
         treeCategories.setModel(new DefaultTreeModel(root));
         updateState();
@@ -144,24 +147,27 @@ public class ShowPoisDialog extends SimpleDialog {
 
     private DefaultMutableTreeNode createNode(PoiCategory category) {
         DefaultMutableTreeNode node = new DefaultMutableTreeNode(category);
-        for (PoiCategory child : category.children())
+        for (PoiCategory child : category.children()) {
             node.add(createNode(child));
+        }
         return node;
     }
 
     private static List<PoiCategory> toCategoryPath(TreePath path) {
         List<PoiCategory> result = new ArrayList<>();
         for (Object component : path.getPath()) {
-            if (component instanceof DefaultMutableTreeNode node && node.getUserObject() instanceof PoiCategory category)
+            if (component instanceof DefaultMutableTreeNode node && node.getUserObject() instanceof PoiCategory category) {
                 result.add(category);
+            }
         }
         return result;
     }
 
     private void toggle(TreePath path) {
         List<PoiCategory> categories = toCategoryPath(path);
-        if (categories.isEmpty())
+        if (categories.isEmpty()) {
             return;
+        }
         selection.toggle(categories);
 
         PoiOverlayController controller = getPoiOverlayController();
@@ -177,11 +183,11 @@ public class ShowPoisDialog extends SimpleDialog {
     private void updateState() {
         PoiOverlayController controller = getPoiOverlayController();
         String text;
-        if (loading)
+        if (loading) {
             text = BaseRouteConverter.getBundle().getString("show-pois-loading");
-        else if (noCatalog)
+        } else if (noCatalog) {
             text = BaseRouteConverter.getBundle().getString("show-pois-no-data");
-        else {
+        } else {
             text = switch (controller.getState()) {
                 case OFF -> " ";
                 case ZOOM_IN -> BaseRouteConverter.getBundle().getString("show-pois-zoom-in");
@@ -210,7 +216,7 @@ public class ShowPoisDialog extends SimpleDialog {
         }
 
         public Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected, boolean expanded,
-                                                      boolean leaf, int row, boolean hasFocus) {
+                boolean leaf, int row, boolean hasFocus) {
             DefaultMutableTreeNode node = (DefaultMutableTreeNode) value;
             if (!(node.getUserObject() instanceof PoiCategory category)) {
                 label.setText("");
@@ -357,4 +363,5 @@ public class ShowPoisDialog extends SimpleDialog {
     public JComponent $$$getRootComponent$$$() {
         return contentPane;
     }
+
 }
