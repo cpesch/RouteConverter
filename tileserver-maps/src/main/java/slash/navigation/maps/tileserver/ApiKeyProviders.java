@@ -27,7 +27,6 @@ import java.util.Map;
 
 import static java.lang.String.CASE_INSENSITIVE_ORDER;
 import static java.util.Comparator.comparing;
-import static java.util.Locale.ROOT;
 
 /**
  * Collects the distinct {@link ApiKeyProvider}s of the tile servers of a catalog, with the number of tile servers
@@ -55,27 +54,13 @@ public final class ApiKeyProviders {
     }
 
     /**
-     * @return the provider id whose key a tile server uses, or null when it needs no key
-     */
-    static String providerId(TileServer server) {
-        if (server.apiKeyProvider() != null)
-            return server.apiKeyProvider().id();
-        String copyright = server.copyright() != null ? server.copyright().toLowerCase(ROOT) : "";
-        if (copyright.contains(THUNDERFOREST_ID))
-            return THUNDERFOREST_ID;
-        if (copyright.contains(MAPBOX_ID))
-            return MAPBOX_ID;
-        return null;
-    }
-
-    /**
      * @return one entry per provider id, sorted by name, ignoring case
      */
     public static List<Usage> collect(Collection<TileServer> servers) {
         Map<String, ApiKeyProvider> providers = new LinkedHashMap<>();
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (TileServer server : servers) {
-            String id = providerId(server);
+            String id = ApiKeyResolver.providerId(server);
             if (id == null)
                 continue;
             if (server.apiKeyProvider() != null)
