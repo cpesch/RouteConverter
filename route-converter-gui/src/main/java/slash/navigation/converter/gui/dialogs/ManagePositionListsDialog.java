@@ -98,13 +98,15 @@ public class ManagePositionListsDialog extends SimpleDialog {
         // text buttons as push buttons, 8 px inside; as bevel buttons, too, all buttons are equally wide,
         // and the caption starts at their left edge
         if ("Aqua".equals(UIManager.getLookAndFeel().getID())) {
-            for (JButton button : new JButton[]{buttonNew, buttonRename, buttonDelete})
+            for (JButton button : new JButton[]{buttonNew, buttonRename, buttonDelete}) {
                 button.putClientProperty("JButton.buttonType", "bevel");
+            }
             labelCharacteristics.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 0));
         }
         listPositionLists.addListSelectionListener(e -> {
-            if (e.getValueIsAdjusting() || updating || modelChanging)
+            if (e.getValueIsAdjusting() || updating || modelChanging) {
                 return;
+            }
             selectLeadAsCurrent();
             updateButtons();
         });
@@ -194,8 +196,9 @@ public class ManagePositionListsDialog extends SimpleDialog {
     }
 
     private void modelChanged() {
-        if (updating)
+        if (updating) {
             return;
+        }
         // the JList adjusts its marking to the change after this listener: reset it afterwards
         modelChanging = true;
         invokeLater(() -> {
@@ -212,8 +215,9 @@ public class ManagePositionListsDialog extends SimpleDialog {
             if (index != -1) {
                 listPositionLists.setSelectedIndex(index);
                 listPositionLists.ensureIndexIsVisible(index);
-            } else
+            } else {
                 listPositionLists.clearSelection();
+            }
         } finally {
             updating = false;
         }
@@ -222,10 +226,12 @@ public class ManagePositionListsDialog extends SimpleDialog {
 
     private void selectLeadAsCurrent() {
         int lead = listPositionLists.getLeadSelectionIndex();
-        if (lead == -1 || !listPositionLists.isSelectedIndex(lead))
+        if (lead == -1 || !listPositionLists.isSelectedIndex(lead)) {
             lead = listPositionLists.getMinSelectionIndex();
-        if (lead == -1 || lead >= formatAndRoutesModel.getSize())
+        }
+        if (lead == -1 || lead >= formatAndRoutesModel.getSize()) {
             return;
+        }
 
         updating = true;
         try {
@@ -250,8 +256,9 @@ public class ManagePositionListsDialog extends SimpleDialog {
 
     private void move(int[] movedRows) {
         int[] marked = getMarked();
-        if (marked.length == 0)
+        if (marked.length == 0) {
             return;
+        }
 
         updating = true;
         try {
@@ -265,21 +272,24 @@ public class ManagePositionListsDialog extends SimpleDialog {
     }
 
     private void rename() {
-        if (getMarked().length != 1)
+        if (getMarked().length != 1) {
             return;
+        }
         // the marked position list is the current one, which the rename action renames
         BaseRouteConverter.getInstance().getContext().getActionManager().run("rename-positionlist");
     }
 
     private void delete() {
         int[] marked = getMarked();
-        if (marked.length == 0)
+        if (marked.length == 0) {
             return;
+        }
 
         updating = true;
         try {
-            for (int i = marked.length - 1; i >= 0; i--)
+            for (int i = marked.length - 1; i >= 0; i--) {
                 formatAndRoutesModel.removePositionList(formatAndRoutesModel.getRoute(marked[i]));
+            }
         } finally {
             updating = false;
         }
@@ -325,7 +335,8 @@ public class ManagePositionListsDialog extends SimpleDialog {
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         buttonTop = new JButton();
-        this.$$$loadButtonText$$$(buttonTop, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "top-action"));
+        this.$$$loadButtonText$$$(buttonTop,
+                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "top-action"));
         panel1.add(buttonTop, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
@@ -335,7 +346,8 @@ public class ManagePositionListsDialog extends SimpleDialog {
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
         buttonDown = new JButton();
-        this.$$$loadButtonText$$$(buttonDown, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "down-action"));
+        this.$$$loadButtonText$$$(buttonDown,
+                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "down-action"));
         panel1.add(buttonDown, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
@@ -366,31 +378,32 @@ public class ManagePositionListsDialog extends SimpleDialog {
         panel1.add(buttonDelete, new GridConstraints(7, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
-        final JPanel panel3 = new JPanel();
-        panel3.setLayout(new GridLayoutManager(1, 2, new Insets(6, 0, 0, 0), -1, -1));
-        panel1.add(panel3, new GridConstraints(8, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
+        final JPanel panel2 = new JPanel();
+        panel2.setLayout(new GridLayoutManager(1, 2, new Insets(6, 0, 0, 0), -1, -1));
+        panel1.add(panel2, new GridConstraints(8, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
         labelCharacteristics = new JLabel();
         this.$$$loadLabelText$$$(labelCharacteristics,
                 this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "characteristics"));
-        panel3.add(labelCharacteristics, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
-                GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        panel2.add(labelCharacteristics,
+                new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
+                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         comboBoxCharacteristics = new JComboBox<>();
-        panel3.add(comboBoxCharacteristics, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
+        panel2.add(comboBoxCharacteristics, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
-        final JPanel panel2 = new JPanel();
-        panel2.setLayout(new GridLayoutManager(1, 2, new Insets(2, 0, 1, 0), -1, -1));
-        contentPane.add(panel2, new GridConstraints(1, 0, 1, 2, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
+        final JPanel panel3 = new JPanel();
+        panel3.setLayout(new GridLayoutManager(1, 2, new Insets(2, 0, 1, 0), -1, -1));
+        contentPane.add(panel3, new GridConstraints(1, 0, 1, 2, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         final Spacer spacer2 = new Spacer();
-        panel2.add(spacer2, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
+        panel3.add(spacer2, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
                 GridConstraints.SIZEPOLICY_WANT_GROW, 1, null, null, null, 0, false));
         buttonClose = new JButton();
         this.$$$loadButtonText$$$(buttonClose, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "close"));
-        panel2.add(buttonClose, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_NONE,
+        panel3.add(buttonClose, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_NONE,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
     }
