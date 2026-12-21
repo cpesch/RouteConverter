@@ -21,7 +21,6 @@
 package slash.navigation.converter.gui.undo;
 
 import slash.common.type.CompactCalendar;
-import slash.navigation.base.BaseNavigationFormat;
 import slash.navigation.base.BaseNavigationPosition;
 import slash.navigation.base.BaseRoute;
 import slash.navigation.common.BoundingBox;

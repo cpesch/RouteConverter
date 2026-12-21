@@ -42,7 +42,6 @@ import java.util.prefs.Preferences;
 import static java.lang.System.currentTimeMillis;
 import static java.text.MessageFormat.format;
 import static javax.swing.BorderFactory.createEmptyBorder;
-import static javax.swing.JOptionPane.*;
 import static slash.navigation.converter.gui.helpers.UpdatePolicy.Nudge.HIGHLIGHTS_NO_SKIP;
 import static slash.navigation.gui.helpers.UIHelper.createLinkLabel;
 import static slash.navigation.gui.helpers.WindowHelper.showInformation;

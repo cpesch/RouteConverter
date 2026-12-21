@@ -41,7 +41,6 @@ import java.io.IOException;
 import java.util.Arrays;
 
 import static slash.navigation.download.Action.Copy;
-import static slash.navigation.download.State.Queued;
 
 /**
  * Unit tests for {@link Validator}.

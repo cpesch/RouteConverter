@@ -39,7 +39,6 @@ import java.util.List;
 import static java.awt.event.InputEvent.CTRL_DOWN_MASK;
 import static java.lang.Thread.sleep;
 import static javax.swing.SwingUtilities.isLeftMouseButton;
-import static slash.navigation.gui.helpers.UIHelper.*;
 
 /**
  * Move and zoom map upon mouse events of the {@link AwtGraphicMapView}.

@@ -35,7 +35,6 @@ import static java.lang.Integer.MAX_VALUE;
 import static javax.swing.event.TableModelEvent.*;
 import static org.mockito.Mockito.*;
 import static slash.navigation.base.RouteCharacteristics.Route;
-import static slash.navigation.base.RouteCharacteristics.Waypoints;
 
 public class UpdateDecouplerTest {
     private final EventMapUpdater waypointUpdater = mock(EventMapUpdater.class);

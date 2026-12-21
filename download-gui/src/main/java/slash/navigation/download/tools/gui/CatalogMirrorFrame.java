@@ -54,7 +54,6 @@ import java.util.stream.Stream;
 import static java.lang.System.getProperty;
 import static slash.common.io.Transfer.formatSize;
 import static slash.common.io.Transfer.formatTime;
-import static java.nio.file.Files.isDirectory;
 import static javax.swing.ListSelectionModel.MULTIPLE_INTERVAL_SELECTION;
 import static javax.swing.SortOrder.ASCENDING;
 import static javax.swing.SwingUtilities.invokeLater;

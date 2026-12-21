@@ -21,7 +21,6 @@ package slash.navigation.maps.item;
 
 import javax.swing.event.ChangeListener;
 import javax.swing.event.EventListenerList;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 

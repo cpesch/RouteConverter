@@ -23,7 +23,6 @@ import org.mapsforge.core.model.Dimension;
 import org.mapsforge.map.model.MapViewDimension;
 import slash.navigation.mapview.mapsforge.AwtGraphicMapView;
 
-import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.util.function.Consumer;

@@ -20,7 +20,6 @@
 package slash.navigation.converter.gui.actions;
 
 import slash.navigation.base.BaseNavigationPosition;
-import slash.navigation.common.BoundingBox;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.converter.gui.helpers.PositionAugmenter;

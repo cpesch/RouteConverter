@@ -36,7 +36,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static slash.navigation.converter.gui.dnd.ClipboardInteractor.isSupportedFlavor;
 import static slash.navigation.converter.gui.dnd.PositionSelection.POSITION_FLAVOR;
-import static slash.navigation.converter.gui.dnd.PositionSelection.STRING_FLAVOR;
 
 /**
  * Tests for {@link ClipboardInteractor}.

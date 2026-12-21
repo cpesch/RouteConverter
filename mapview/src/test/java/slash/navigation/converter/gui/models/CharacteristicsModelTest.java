@@ -20,8 +20,6 @@
 package slash.navigation.converter.gui.models;
 
 import org.junit.jupiter.api.Test;
-import slash.navigation.base.BaseNavigationFormat;
-import slash.navigation.base.BaseNavigationPosition;
 import slash.navigation.base.BaseRoute;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

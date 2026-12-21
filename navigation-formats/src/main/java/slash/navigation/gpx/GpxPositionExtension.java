@@ -35,7 +35,6 @@ import java.util.function.Predicate;
 
 import static java.util.Arrays.asList;
 import static java.util.Locale.ROOT;
-import static slash.common.io.Transfer.formatDouble;
 import static slash.common.io.Transfer.*;
 import static slash.navigation.common.NavigationConversion.*;
 import static slash.navigation.common.UnitConversion.kmhToMs;

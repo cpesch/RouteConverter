@@ -21,7 +21,6 @@
 package slash.navigation.geocoding;
 
 import org.junit.jupiter.api.Test;
-import slash.navigation.common.SimpleNavigationPosition;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;

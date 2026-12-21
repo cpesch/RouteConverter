@@ -19,8 +19,6 @@
 */
 package slash.navigation.converter.gui.helpers;
 
-import slash.navigation.base.BaseNavigationFormat;
-import slash.navigation.base.BaseNavigationPosition;
 import slash.navigation.base.BaseRoute;
 import slash.navigation.base.NavigationFormatParser;
 import slash.navigation.base.NavigationFormatRegistry;
@@ -30,7 +28,6 @@ import slash.navigation.converter.gui.models.RouteDistanceAndTimeCache;
 
 import javax.swing.Timer;
 import java.io.File;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;

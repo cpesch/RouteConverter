@@ -24,16 +24,13 @@ import org.junit.jupiter.api.Test;
 import org.mapsforge.core.graphics.Canvas;
 import org.mapsforge.core.model.Point;
 import org.mapsforge.core.model.Rotation;
-import org.mapsforge.map.layer.Layer;
 import slash.navigation.common.BoundingBox;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.common.SimpleNavigationPosition;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
-import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 import static org.mapsforge.map.awt.graphics.AwtGraphicFactory.INSTANCE;

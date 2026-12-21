@@ -21,7 +21,6 @@ package slash.navigation.rest;
 
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 
-import java.io.IOException;
 import java.net.URL;
 
 import static org.apache.hc.core5.http.HttpHeaders.RANGE;

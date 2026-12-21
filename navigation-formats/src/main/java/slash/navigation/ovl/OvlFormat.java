@@ -21,7 +21,6 @@
 package slash.navigation.ovl;
 
 import slash.navigation.base.*;
-import slash.navigation.common.BoundingBox;
 import slash.navigation.common.NavigationPosition;
 
 import java.io.*;

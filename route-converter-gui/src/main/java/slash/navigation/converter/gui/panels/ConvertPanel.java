@@ -42,7 +42,6 @@ import slash.navigation.fpl.GarminFlightPlanFormat;
 import slash.navigation.fpl.GarminFlightPlanRoute;
 import slash.navigation.gopal.GoPal3RouteFormat;
 import slash.navigation.gpx.Gpx11Format;
-import slash.navigation.gpx.GpxRoute;
 import slash.navigation.gui.Application;
 import slash.navigation.gui.actions.ActionManager;
 import slash.navigation.gui.actions.FrameAction;
@@ -82,9 +81,7 @@ import static java.awt.event.ItemEvent.SELECTED;
 import static java.awt.event.KeyEvent.*;
 import static java.lang.Integer.MAX_VALUE;
 import static java.lang.String.format;
-import static java.util.Arrays.asList;
 import static java.util.Collections.emptySet;
-import static java.util.Collections.singletonList;
 import static javax.swing.DropMode.ON;
 import static javax.swing.JFileChooser.APPROVE_OPTION;
 import static javax.swing.JFileChooser.FILES_ONLY;
@@ -94,8 +91,6 @@ import static slash.navigation.gui.helpers.WindowHelper.showConfirm;
 import static javax.swing.KeyStroke.getKeyStroke;
 import static javax.swing.SwingUtilities.invokeLater;
 import static javax.swing.event.TableModelEvent.ALL_COLUMNS;
-import static slash.common.helpers.ExceptionHelper.getLocalizedMessage;
-import static slash.common.helpers.ExceptionHelper.printStackTrace;
 import static slash.common.helpers.PreferencesHelper.count;
 import static slash.common.io.Files.*;
 import static slash.feature.client.Feature.hasFeature;
@@ -110,7 +105,6 @@ import static slash.navigation.gui.events.Range.increment;
 import static slash.navigation.gui.helpers.JMenuHelper.*;
 import static slash.navigation.gui.helpers.JTableHelper.*;
 import static slash.navigation.gui.helpers.UIHelper.*;
-import static slash.navigation.gui.helpers.WindowHelper.handleOutOfMemoryError;
 
 /**
  * The convert panel of the route converter user interface.

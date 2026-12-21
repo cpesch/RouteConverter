@@ -28,10 +28,6 @@ import slash.navigation.download.performer.GetPerformer;
 import slash.navigation.download.performer.GetRangePerformer;
 import slash.navigation.download.performer.HeadPerformer;
 
-import javax.net.ssl.SSLException;
-import java.net.ConnectException;
-import java.net.SocketTimeoutException;
-import java.net.UnknownHostException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 

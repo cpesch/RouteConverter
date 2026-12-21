@@ -20,7 +20,6 @@
 
 package slash.navigation.converter.cmdline;
 
-import slash.navigation.base.BaseNavigationFormat;
 import slash.navigation.base.BaseRoute;
 import slash.navigation.base.CmdLineNavigationFormatRegistry;
 import slash.navigation.base.MultipleRoutesFormat;
