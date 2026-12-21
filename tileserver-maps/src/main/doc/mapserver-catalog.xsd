@@ -33,7 +33,7 @@
             <xsd:documentation>
                 a map server contains an id, a name, a minimum and maximum zoom level, a set of host names, a tile url pattern, an optional url
                 pattern for tiles at twice the pixel size (HiDPI), a copyright and an optional attribution: an HTML snippet
-                shown instead of the copyright's text.
+                shown instead of the copyright's text, and an optional API key provider.
             </xsd:documentation>
         </xsd:annotation>
         <xsd:sequence>
@@ -42,6 +42,7 @@
             <xsd:element name="hidpiUrlPattern" type="xsd:string" minOccurs="0"/>
             <xsd:element name="copyright" type="xsd:string"/>
             <xsd:element name="attribution" type="xsd:string" minOccurs="0"/>
+            <xsd:element name="apiKey" type="apiKeyType" minOccurs="0"/>
         </xsd:sequence>
         <xsd:attribute name="id" type="xsd:string" use="required"/>
         <xsd:attribute name="name" type="xsd:string" use="required"/>
@@ -49,4 +50,32 @@
         <xsd:attribute name="maxZoom" type="xsd:integer" use="required"/>
         <xsd:attribute name="active" type="xsd:boolean"/>
     </xsd:complexType>
+
+    <xsd:complexType name="apiKeyType">
+        <xsd:annotation>
+            <xsd:documentation>
+                apiKey names the provider whose key the tile server needs: the key is looked up by the provider id,
+                sent as parameter in the given placement (query parameter, HTTP header, basic auth or a #{apikey}
+                placeholder in the url pattern), and keyOptional tells whether tiles are served without a key, too.
+            </xsd:documentation>
+        </xsd:annotation>
+        <xsd:attribute name="provider" type="xsd:string" use="required"/>
+        <xsd:attribute name="name" type="xsd:string" use="required"/>
+        <xsd:attribute name="parameter" type="xsd:string" use="required"/>
+        <xsd:attribute name="placement" type="placementType" default="query"/>
+        <xsd:attribute name="headerPrefix" type="xsd:string"/>
+        <xsd:attribute name="signupUrl" type="xsd:string"/>
+        <xsd:attribute name="termsUrl" type="xsd:string"/>
+        <xsd:attribute name="testUrl" type="xsd:string"/>
+        <xsd:attribute name="keyOptional" type="xsd:boolean" default="false"/>
+    </xsd:complexType>
+
+    <xsd:simpleType name="placementType">
+        <xsd:restriction base="xsd:string">
+            <xsd:enumeration value="query"/>
+            <xsd:enumeration value="header"/>
+            <xsd:enumeration value="basic"/>
+            <xsd:enumeration value="template"/>
+        </xsd:restriction>
+    </xsd:simpleType>
 </xsd:schema>

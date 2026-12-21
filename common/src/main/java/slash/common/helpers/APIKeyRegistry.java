@@ -134,6 +134,15 @@ public class APIKeyRegistry {
         return apiKey != null ? apiKey : getDefaultAPIKey(serviceName);
     }
 
+    /**
+     * The key for a tile request: the user's key, else the bundled one. Unlike {@link #getAPIKey} it neither counts
+     * a usage nor warns, since it runs for every tile.
+     */
+    public String peekAPIKey(String serviceName) {
+        String apiKey = trim(getAPIKeyPreference(serviceName));
+        return apiKey != null ? apiKey : getDefaultAPIKey(serviceName);
+    }
+
     private String getDefaultAPIKey(String serviceName) {
         try (InputStream inputStream = APIKeyRegistry.class.getResourceAsStream("apikey.properties")) {
             Properties properties = new Properties();

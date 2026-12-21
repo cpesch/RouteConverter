@@ -19,7 +19,6 @@
 */
 package slash.navigation.maps.mapsforge.helpers;
 
-import slash.common.helpers.APIKeyRegistry;
 import slash.navigation.maps.item.ItemTableModel;
 import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
@@ -30,7 +29,6 @@ import javax.swing.event.TableModelListener;
 import java.util.ArrayList;
 import java.util.List;
 
-import static java.util.Locale.ROOT;
 import static javax.swing.event.TableModelEvent.*;
 
 /**
@@ -40,8 +38,6 @@ import static javax.swing.event.TableModelEvent.*;
  */
 
 public class TileServerToTileMapMediator {
-    private static final String THUNDER_FOREST_API_KEY = APIKeyRegistry.getInstance().getAPIKey("thunderforest", "map");
-    private static final String MAPBOX_API_KEY = APIKeyRegistry.getInstance().getAPIKey("mapbox", "map");
     private final ItemTableModel<TileServer> sourceModel;
     private final ItemTableModel<TileDownloadMap> destinationModel;
     // index-aligned with the source model, which is append-only and unsorted; the destination model may be
@@ -72,10 +68,7 @@ public class TileServerToTileMapMediator {
 
     static TileDownloadMap convert(TileServer tileServer) {
         TileServerMapSource tileSource = new TileServerMapSource(tileServer);
-        if (THUNDER_FOREST_API_KEY != null && tileServer.copyright().toLowerCase(ROOT).contains("thunderforest"))
-            tileSource.setApiKey(THUNDER_FOREST_API_KEY);
-        if (MAPBOX_API_KEY != null && tileServer.copyright().toLowerCase(ROOT).contains("mapbox"))
-            tileSource.setApiKey(MAPBOX_API_KEY);
+        // the API key is resolved per tile, see TileServerMapSource#getTileUrl
         if (tileSource.isOpenStreetMapTileServer())
             tileSource.setReferer("https://www.routeconverter.com");
 

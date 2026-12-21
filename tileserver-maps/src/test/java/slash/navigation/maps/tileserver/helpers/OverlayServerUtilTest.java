@@ -20,6 +20,8 @@
 package slash.navigation.maps.tileserver.helpers;
 
 import org.junit.jupiter.api.Test;
+import slash.navigation.maps.tileserver.ApiKeyProvider;
+import slash.navigation.maps.tileserver.TileServerMapManager;
 import slash.navigation.maps.tileserver.bindingoverlay.CatalogType;
 import slash.navigation.maps.tileserver.bindingoverlay.OverlayServerType;
 
@@ -27,6 +29,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -66,6 +69,19 @@ public class OverlayServerUtilTest {
             </catalog>
             """;
 
+    private static final String XML_WITH_API_KEY = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <catalog xmlns="http://api.routeconverter.com/v1/schemas/overlayserver-catalog">
+                <overlayServer id="stadia" name="Stadia Overlay" minZoom="1" maxZoom="18" active="true">
+                    <host>tiles.stadiamaps.com</host>
+                    <urlPattern>/overlay/{z}/{x}/{y}.png</urlPattern>
+                    <copyright>stadia</copyright>
+                    <attribution>Stadia</attribution>
+                    <apiKey provider="stadia" name="Stadia Maps" parameter="Authorization" placement="header" headerPrefix="Stadia-Auth " signupUrl="https://example.org/signup" testUrl="https://example.org/test" keyOptional="true"/>
+                </overlayServer>
+            </catalog>
+            """;
+
     private static final String XML_WITH_HIDPI_URL_PATTERN = """
             <?xml version="1.0" encoding="UTF-8"?>
             <catalog xmlns="http://api.routeconverter.com/v1/schemas/overlayserver-catalog">
@@ -95,6 +111,26 @@ public class OverlayServerUtilTest {
         assertEquals(Boolean.FALSE, overlayServerType.isActive());
         assertNull(overlayServerType.getAttribution());
         assertNull(overlayServerType.getHidpiUrlPattern());
+    }
+
+    @Test
+    public void testUnmarshalApiKey() throws Exception {
+        CatalogType catalogType = OverlayServerUtil.unmarshal(new ByteArrayInputStream(XML_WITH_API_KEY.getBytes(StandardCharsets.UTF_8)));
+
+        ApiKeyProvider provider = TileServerMapManager.toApiKeyProvider(catalogType.getOverlayServer().get(0).getApiKey());
+        assertEquals(new ApiKeyProvider("stadia", "Stadia Maps", "Authorization", "header", "Stadia-Auth ",
+                "https://example.org/signup", null, "https://example.org/test", true), provider);
+    }
+
+    @Test
+    public void testUnmarshalApiKeyDefaults() throws Exception {
+        String xml = XML_WITH_API_KEY.replace(" placement=\"header\" headerPrefix=\"Stadia-Auth \"", "").replace(" keyOptional=\"true\"", "");
+        CatalogType catalogType = OverlayServerUtil.unmarshal(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+
+        ApiKeyProvider provider = TileServerMapManager.toApiKeyProvider(catalogType.getOverlayServer().get(0).getApiKey());
+        assertEquals("query", provider.placement());
+        assertFalse(provider.keyOptional());
+        assertNull(TileServerMapManager.toApiKeyProvider((slash.navigation.maps.tileserver.bindingoverlay.ApiKeyType) null));
     }
 
     @Test

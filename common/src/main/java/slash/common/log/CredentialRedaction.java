@@ -40,10 +40,11 @@ public class CredentialRedaction {
     // an unrelated identifier that merely ends or starts with the same letters (monkey=banana,
     // ?keyboard=1) is left alone; the value runs up to the next separator, whitespace, quote
     // or markup character. Names and spellings (api-key, access-token, client-secret) follow
-    // rc-site's feedback/redaction.py, so client and server redact the same parameters
+    // rc-site's feedback/redaction.py, so client and server redact the same parameters;
+    // api is LINZ's key parameter
     private static final Pattern CREDENTIAL_PARAMETER = Pattern.compile(
             "([?&;](?:api[_-]?key|access[_-]?token|client[_-]?secret|signature|jsessionid|session"
-                    + "|password|passwd|token|secret|pwd|sig|auth|key)=)[^&;\\s\"'<>|#]+",
+                    + "|password|passwd|token|secret|pwd|sig|auth|key|api)=)[^&;\\s\"'<>|#]+",
             Pattern.CASE_INSENSITIVE);
     // Bearer/Basic auth material in an Authorization header value embedded in a message: a
     // token of at least 8 base64/JWT characters, as on rc-site, so the next word of a plain
