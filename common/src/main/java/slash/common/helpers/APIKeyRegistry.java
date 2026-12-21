@@ -53,6 +53,7 @@ public class APIKeyRegistry {
     private static final Pattern NOT_A_PLAIN_API_KEY = Pattern.compile("[\\s/:?{}]");
 
     private final Set<String> warnedNonPlainAPIKeys = ConcurrentHashMap.newKeySet();
+    private String pendingProviderFocus;
 
     private APIKeyRegistry() {
     }
@@ -141,6 +142,22 @@ public class APIKeyRegistry {
     public String peekAPIKey(String serviceName) {
         String apiKey = trim(getAPIKeyPreference(serviceName));
         return apiKey != null ? apiKey : getDefaultAPIKey(serviceName);
+    }
+
+    /**
+     * Asks the next options dialog to open the API keys tab focused on this provider's key.
+     */
+    public synchronized void setPendingProviderFocus(String providerId) {
+        this.pendingProviderFocus = providerId;
+    }
+
+    /**
+     * @return the provider id set by {@link #setPendingProviderFocus}, or null; clears it
+     */
+    public synchronized String takePendingProviderFocus() {
+        String providerId = pendingProviderFocus;
+        pendingProviderFocus = null;
+        return providerId;
     }
 
     private String getDefaultAPIKey(String serviceName) {

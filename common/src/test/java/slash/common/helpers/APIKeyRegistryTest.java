@@ -243,4 +243,13 @@ public class APIKeyRegistryTest {
         }
         return messages;
     }
+
+    @Test
+    public void testTakePendingProviderFocusReturnsAndClearsIt() {
+        APIKeyRegistry registry = APIKeyRegistry.getInstance();
+        assertNull(registry.takePendingProviderFocus());
+        registry.setPendingProviderFocus("thunderforest");
+        assertEquals("thunderforest", registry.takePendingProviderFocus());
+        assertNull(registry.takePendingProviderFocus());
+    }
 }
