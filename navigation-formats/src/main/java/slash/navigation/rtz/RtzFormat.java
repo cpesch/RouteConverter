@@ -44,7 +44,6 @@ import java.util.Map;
 import static slash.common.io.Transfer.formatXMLTime;
 import static slash.common.io.Transfer.parseXMLTime;
 import static slash.common.io.Transfer.trim;
-import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.common.NavigationConversion.formatBigDecimal;
 import static slash.navigation.rtz.RtzUtil.marshal;
 import static slash.navigation.rtz.RtzUtil.unmarshal;

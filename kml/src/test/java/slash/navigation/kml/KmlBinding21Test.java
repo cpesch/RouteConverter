@@ -19,7 +19,6 @@
 */
 package slash.navigation.kml;
 
-import jakarta.xml.bind.JAXBElement;
 import jakarta.xml.bind.JAXBException;
 
 import org.junit.jupiter.api.Test;

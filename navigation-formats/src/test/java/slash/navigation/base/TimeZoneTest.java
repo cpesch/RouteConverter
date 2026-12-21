@@ -20,7 +20,6 @@
 
 package slash.navigation.base;
 
-import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.Test;
 import slash.common.io.Transfer;
 import slash.common.type.CompactCalendar;

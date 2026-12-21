@@ -78,7 +78,6 @@ import static java.awt.event.KeyEvent.VK_HELP;
 import static java.lang.Integer.MAX_VALUE;
 import static java.lang.Math.abs;
 import static java.lang.String.format;
-import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.Locale.*;
 import static javax.swing.JOptionPane.*;
@@ -90,7 +89,6 @@ import static javax.swing.KeyStroke.getKeyStroke;
 import static javax.swing.SwingUtilities.invokeLater;
 import static slash.common.helpers.ExceptionHelper.getLocalizedMessage;
 import static slash.common.helpers.ExceptionHelper.printStackTrace;
-import static slash.common.helpers.LocaleHelper.*;
 import static slash.common.io.Directories.getApplicationDirectory;
 import static slash.common.io.Directories.getTemporaryDirectory;
 import static slash.common.io.Files.*;
@@ -155,6 +153,8 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
 
     public abstract String getEditionId();
 
+    // asks the catalog for the rows whose key the user enters (spec 00088); older clients don't get them
+    private static final String FEATURES_APIKEY = "&features=apikey";
     private static final String MAP_DIVIDER_LOCATION_PREFERENCE = "mapDividerLocation";
     private static final String MAP_DIVIDER_RATIO_PREFERENCE = "mapDividerRatio";
     private static final String PROFILE_DIVIDER_LOCATION_PREFERENCE = "profileDividerLocation";
@@ -344,12 +344,12 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
         BackgroundExecutor.submit("DownloadTileServerList", () -> {
             try {
                 File mapServers = new File(getApplicationDirectory("tileservers"), "mapservers.xml");
-                getDownloadManager().executeDownload("RouteConverter Map Servers", getApiUrl() + V1 + "mapservers/" + FORMAT_XML, Copy,
+                getDownloadManager().executeDownload("RouteConverter Map Servers", getApiUrl() + V1 + "mapservers/" + FORMAT_XML + FEATURES_APIKEY, Copy,
                         mapServers, () -> {
 
                             File overlayServers = new File(getApplicationDirectory("tileservers"), "overlayservers.xml");
                             getDownloadManager().executeDownload("RouteConverter Overlay Servers",
-                                    getApiUrl() + V1 + "overlayservers/" + FORMAT_XML, Copy, overlayServers,
+                                    getApiUrl() + V1 + "overlayservers/" + FORMAT_XML + FEATURES_APIKEY, Copy, overlayServers,
                                     () -> getTileServerMapManager().scanTileServers());
                         });
             } catch (Exception e) {

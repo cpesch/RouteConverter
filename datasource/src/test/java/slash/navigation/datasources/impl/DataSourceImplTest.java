@@ -34,7 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static slash.common.type.CompactCalendar.fromMillis;
 import static slash.navigation.datasources.helpers.DataSourcesUtil.createChecksumType;
-import static slash.navigation.datasources.helpers.DataSourcesUtil.createFragmentType;
 
 /**
  * Unit tests for {@link DataSourceImpl}, {@link DownloadableImpl}, and {@link FragmentImpl}.

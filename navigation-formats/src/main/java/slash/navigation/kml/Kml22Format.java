@@ -40,7 +40,6 @@ import java.util.List;
 import static java.lang.Boolean.FALSE;
 import static java.lang.Boolean.TRUE;
 import static java.lang.Math.*;
-import static java.lang.String.valueOf;
 import static java.util.Collections.singletonList;
 import static slash.common.io.Transfer.*;
 import static slash.common.type.HexadecimalNumber.decodeBytes;

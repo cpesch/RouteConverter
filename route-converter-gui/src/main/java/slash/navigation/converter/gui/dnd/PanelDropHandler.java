@@ -20,7 +20,6 @@
 
 package slash.navigation.converter.gui.dnd;
 
-import slash.common.io.Files;
 import slash.navigation.converter.gui.BaseRouteConverter;
 
 import javax.swing.*;

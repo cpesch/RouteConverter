@@ -25,13 +25,9 @@ import org.junit.jupiter.api.Test;
 import slash.navigation.base.BaseRoute;
 import slash.navigation.base.Wgs84Position;
 import slash.navigation.converter.gui.models.PositionsModelImpl;
-import slash.navigation.converter.gui.models.TimeZoneModel;
-import slash.navigation.converter.gui.panels.PositionsModelCallbackImpl;
 import slash.navigation.gpx.Gpx11Format;
 import slash.navigation.gpx.GpxPosition;
 import slash.navigation.gpx.GpxRoute;
-
-import java.util.TimeZone;
 
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;

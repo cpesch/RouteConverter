@@ -35,7 +35,6 @@ import org.apache.commons.imaging.formats.tiff.write.TiffOutputDirectory;
 import org.apache.commons.imaging.formats.tiff.write.TiffOutputSet;
 import slash.common.type.CompactCalendar;
 import slash.navigation.base.*;
-import slash.navigation.bcr.BcrFormat;
 import slash.navigation.common.NavigationPosition;
 
 import java.awt.*;

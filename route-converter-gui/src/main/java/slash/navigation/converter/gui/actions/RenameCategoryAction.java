@@ -28,7 +28,6 @@ import slash.navigation.routes.impl.CategoryTreeNode;
 import javax.swing.*;
 
 import static java.text.MessageFormat.format;
-import static javax.swing.JOptionPane.*;
 import static slash.common.io.Transfer.trim;
 import static slash.navigation.gui.helpers.WindowHelper.showError;
 import static slash.navigation.gui.helpers.WindowHelper.showInput;

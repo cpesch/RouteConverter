@@ -30,7 +30,6 @@ import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static slash.navigation.base.NavigationTestCase.TEST_PATH;
 
 public class UrlFormatIT {
     private final NavigationFormatParser parser = new NavigationFormatParser(new AllNavigationFormatRegistry());

@@ -45,7 +45,6 @@ import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.math.RoundingMode.HALF_EVEN;
 import static slash.common.io.InputOutput.readBytes;
 import static slash.common.io.Transfer.isEmpty;
-import static slash.common.io.Transfer.trim;
 import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;

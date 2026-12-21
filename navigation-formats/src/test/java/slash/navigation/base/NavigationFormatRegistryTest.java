@@ -34,8 +34,6 @@ import slash.navigation.googletakeout.GoogleSavedListFormat;
 import slash.navigation.googletimeline.GoogleTimelineFormat;
 import slash.navigation.itn.TomTom8RouteFormat;
 import slash.navigation.itn.TomTomRouteFormat;
-import slash.navigation.garmin.GarminPoiDbFormat;
-import slash.navigation.nmn.NavigatingPoiWarnerFormat;
 import slash.navigation.nmn.NavigonCruiserFormat;
 import slash.navigation.nmn.NmnUrlFormat;
 import slash.navigation.photo.PhotoFormat;

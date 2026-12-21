@@ -20,8 +20,6 @@
 
 package slash.navigation.converter.gui.actions;
 
-import slash.navigation.base.BaseNavigationFormat;
-import slash.navigation.base.BaseNavigationPosition;
 import slash.navigation.base.BaseRoute;
 import slash.navigation.base.NavigationFormat;
 import slash.navigation.common.NavigationPosition;

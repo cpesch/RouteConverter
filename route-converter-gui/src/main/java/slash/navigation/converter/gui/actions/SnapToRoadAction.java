@@ -26,16 +26,12 @@ import slash.navigation.converter.gui.models.PositionColumnValues;
 import slash.navigation.converter.gui.models.PositionsModel;
 import slash.navigation.converter.gui.panels.ConvertPanel;
 import slash.navigation.gui.actions.FrameAction;
-import slash.navigation.routing.RoutingService;
 
 import javax.swing.*;
-import java.util.ArrayList;
-import java.util.List;
 
 import static java.util.Arrays.asList;
 import static slash.navigation.converter.gui.models.PositionColumns.LATITUDE_COLUMN_INDEX;
 import static slash.navigation.converter.gui.models.PositionColumns.LONGITUDE_COLUMN_INDEX;
-import static slash.navigation.gui.events.Range.revert;
 
 /**
  * {@link Action} that snaps a {@link BaseNavigationPosition} to the next road.

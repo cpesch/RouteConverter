@@ -34,8 +34,6 @@ import java.io.*;
 import java.util.*;
 
 import static java.lang.String.format;
-import static java.util.Arrays.asList;
-import static java.util.Arrays.sort;
 import static slash.common.io.InputOutput.readAsReaderPreferringUtf8;
 import static slash.common.io.Transfer.*;
 import static slash.navigation.csv.ColumnType.*;

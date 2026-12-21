@@ -22,7 +22,6 @@ package slash.navigation.base;
 
 import org.junit.jupiter.api.Test;
 import slash.common.type.CompactCalendar;
-import slash.navigation.common.NavigationPosition;
 
 import java.util.ArrayList;
 import java.util.Arrays;

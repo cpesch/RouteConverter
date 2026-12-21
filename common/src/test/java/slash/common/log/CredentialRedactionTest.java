@@ -44,6 +44,13 @@ public class CredentialRedactionTest {
     }
 
     @Test
+    public void testRedactsLinzApiParameter() {
+        String redacted = redact("Cannot load tile https://basemaps.linz.govt.nz/v1/tiles/aerial/1/2/3.webp?api=c01secret999");
+        assertTrue(redacted.contains("api=<redacted>"));
+        assertFalse(redacted.contains("c01secret999"));
+    }
+
+    @Test
     public void testRedactsApiKeyWithNestedUrlValue() {
         String redacted = redact("failed for ?apikey=https%3A%2F%2Fevil.example%2Fcallback%3Fx%3D1");
         assertTrue(redacted.contains("apikey=<redacted>"));

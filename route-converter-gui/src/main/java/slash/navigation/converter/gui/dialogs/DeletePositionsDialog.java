@@ -57,7 +57,6 @@ import java.util.concurrent.ExecutionException;
 import static java.awt.event.KeyEvent.VK_ESCAPE;
 import static javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT;
 import static javax.swing.KeyStroke.getKeyStroke;
-import static javax.swing.SwingUtilities.invokeLater;
 import static slash.common.io.Transfer.roundFraction;
 import static slash.navigation.converter.gui.helpers.ExternalPrograms.startBrowserForDouglasPeucker;
 import static slash.navigation.gui.helpers.JMenuHelper.setMnemonic;

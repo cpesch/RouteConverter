@@ -24,7 +24,6 @@
 package slash.navigation.loc;
 
 import slash.navigation.base.GpxBackedNavigationFormat;
-import slash.navigation.base.ParserContext;
 import slash.navigation.gpx.GpxPosition;
 import slash.navigation.gpx.GpxRoute;
 import slash.navigation.gpx.Gpx10Format;

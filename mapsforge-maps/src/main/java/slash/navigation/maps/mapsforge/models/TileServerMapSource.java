@@ -23,21 +23,31 @@ import net.andreinc.aleph.AlephFormatter;
 import org.mapsforge.core.model.Tile;
 import org.mapsforge.map.layer.download.tilesource.AbstractTileSource;
 import org.mapsforge.map.layer.download.tilesource.OnlineTileSource;
+import slash.common.helpers.APIKeyRegistry;
+import slash.navigation.maps.tileserver.ApiKeyResolver;
+import slash.navigation.maps.tileserver.ApiKeyResolver.ResolvedKey;
 import slash.navigation.maps.tileserver.TileServer;
 
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 
 import static java.lang.String.format;
+import static java.net.URLEncoder.encode;
 import static slash.common.helpers.APIKeyRegistry.isPlainAPIKey;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.PLACEMENT_BASIC;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.PLACEMENT_HEADER;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.PLACEMENT_QUERY;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.PLACEMENT_TEMPLATE;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.appendApiKey;
 
 /**
  * A {@link OnlineTileSource} that is configured from a {@link TileServer}.
@@ -50,6 +60,9 @@ public class TileServerMapSource extends AbstractTileSource {
     private static final Preferences preferences = Preferences.userNodeForPackage(TileServerMapSource.class);
     private static final String PARALLEL_REQUEST_LIMIT_PREFERENCE = "parallelRequestLimit";
     private final TileServer tileServer;
+    // the key stored for a provider id, read on every tile so a key entered in the options works after the map
+    // view restarts, without restarting RouteConverter
+    private final Function<String, String> keyLookup;
     // set when the tile layer is created, read by the TileDownloadThreads
     private volatile boolean alpha = false;
     // set when the tile layer is created: download the tiles at twice the pixel size
@@ -67,12 +80,18 @@ public class TileServerMapSource extends AbstractTileSource {
     }
 
     public TileServerMapSource(TileServer tileServer) {
-        this(tileServer, getHostNames(tileServer));
+        this(tileServer, APIKeyRegistry.getInstance()::peekAPIKey);
     }
 
-    private TileServerMapSource(TileServer tileServer, String[] hostNames) {
+    // visible for testing
+    TileServerMapSource(TileServer tileServer, Function<String, String> keyLookup) {
+        this(tileServer, getHostNames(tileServer), keyLookup);
+    }
+
+    private TileServerMapSource(TileServer tileServer, String[] hostNames, Function<String, String> keyLookup) {
         super(hostNames, 80);
         this.tileServer = tileServer;
+        this.keyLookup = keyLookup;
         setTimeoutConnect(30 * 1000);
         setTimeoutRead(120 * 1000);
     }
@@ -81,7 +100,7 @@ public class TileServerMapSource extends AbstractTileSource {
      * Identify compliantly to tile providers (esp. OpenStreetMap's usage policy); never masquerade as a browser.
      */
     public static String userAgent() {
-        return "RouteConverter/" + System.getProperty("rest", "3.0") + " (+https://www.routeconverter.com/)";
+        return ApiKeyResolver.userAgent();
     }
 
     /**
@@ -141,12 +160,22 @@ public class TileServerMapSource extends AbstractTileSource {
         this.hiDpi = hiDpi;
     }
 
-    static String appendApiKey(String url, String apiKey, boolean mapbox) {
-        if (apiKey == null)
-            return url;
-        String param = mapbox ? "access_token" : "apikey";
-        String encodedApiKey = URLEncoder.encode(apiKey, StandardCharsets.UTF_8);
-        return url + (url.contains("?") ? "&" : "?") + param + "=" + encodedApiKey;
+    private ResolvedKey resolveKey() {
+        return ApiKeyResolver.resolve(tileServer, keyLookup);
+    }
+
+    /**
+     * The value of the Authorization header for keys sent in a header or as basic auth, else null.
+     */
+    public String getAuthorization() {
+        ResolvedKey key = resolveKey();
+        if (key == null)
+            return null;
+        return switch (key.placement()) {
+            case PLACEMENT_HEADER -> (key.headerPrefix() != null ? key.headerPrefix() : "") + key.key();
+            case PLACEMENT_BASIC -> "Basic " + Base64.getEncoder().encodeToString((key.key() + ":").getBytes(StandardCharsets.UTF_8));
+            default -> null;
+        };
     }
 
     private static void warnOnce(AtomicBoolean logged, String message) {
@@ -157,7 +186,10 @@ public class TileServerMapSource extends AbstractTileSource {
     public URL getTileUrl(Tile tile) throws MalformedURLException {
         // Integer.toString() avoids points that group digits
         String urlPattern = hiDpi && hasHiDpiPattern() ? tileServer.hidpiUrlPattern() : tileServer.urlPattern();
+        ResolvedKey key = resolveKey();
+        String placement = key != null ? key.placement() : null;
         String bareUrl = AlephFormatter.str(urlPattern)
+                .arg("apikey", PLACEMENT_TEMPLATE.equals(placement) ? encode(key.key(), StandardCharsets.UTF_8) : "")
                 .arg("host", getHostName())
                 .arg("language", Locale.getDefault().getLanguage())
                 .arg("tilex", Integer.toString(tile.tileX))
@@ -165,12 +197,12 @@ public class TileServerMapSource extends AbstractTileSource {
                 .arg("zoom", Integer.toString(tile.zoomLevel))
                 .fmt();
 
-        String apiKey = getApiKey();
+        String apiKey = key != null ? key.key() : null;
         if (!isPlainAPIKey(apiKey))
             warnOnce(loggedNonPlainApiKeyWarning, format("Tile server '%s' has an API key that is not a plain token; URL-encoding it for the tile URL",
                     tileServer.description()));
 
-        String url = appendApiKey(bareUrl, apiKey, tileServer.copyright().toLowerCase(Locale.ROOT).contains("mapbox"));
+        String url = PLACEMENT_QUERY.equals(placement) ? appendApiKey(bareUrl, apiKey, key.parameter()) : bareUrl;
         try {
             return URI.create(url).toURL();
         } catch (IllegalArgumentException e) {

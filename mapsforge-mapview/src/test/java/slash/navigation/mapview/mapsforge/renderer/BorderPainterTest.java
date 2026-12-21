@@ -27,8 +27,6 @@ import slash.navigation.common.BoundingBox;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.common.SimpleNavigationPosition;
 
-import java.util.List;
-
 import static java.util.Arrays.asList;
 import static org.mockito.Mockito.*;
 import static org.mapsforge.map.awt.graphics.AwtGraphicFactory.INSTANCE;

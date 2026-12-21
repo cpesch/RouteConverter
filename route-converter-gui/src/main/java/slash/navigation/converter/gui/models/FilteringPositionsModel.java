@@ -23,7 +23,6 @@ import slash.navigation.common.DistanceAndTimeAggregator;
 import slash.navigation.gui.models.FilterPredicate;
 import slash.navigation.gui.models.FilteringTableModel;
 import slash.common.type.CompactCalendar;
-import slash.navigation.base.BaseNavigationFormat;
 import slash.navigation.base.BaseNavigationPosition;
 import slash.navigation.base.BaseRoute;
 import slash.navigation.common.BoundingBox;

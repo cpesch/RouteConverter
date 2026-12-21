@@ -31,7 +31,6 @@ import slash.navigation.routing.RoutingResult;
 import slash.navigation.routing.TravelMode;
 import slash.navigation.common.DistanceAndTime;
 
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;

@@ -23,14 +23,11 @@ package slash.navigation.converter.gui.actions;
 import slash.navigation.download.Download;
 import slash.navigation.download.DownloadManager;
 import slash.navigation.gui.actions.DialogAction;
-import slash.navigation.gui.actions.FrameAction;
 
 import javax.swing.*;
 import java.util.List;
 
-import static javax.swing.SwingUtilities.invokeLater;
 import static slash.navigation.converter.gui.helpers.DownloadHelper.getSelectedDownloads;
-import static slash.navigation.gui.helpers.JTableHelper.selectAndScrollToPosition;
 
 /**
  * {@link Action} that removes {@link Download}s from the {@link DownloadManager}.

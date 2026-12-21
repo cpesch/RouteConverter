@@ -1,11 +1,7 @@
 package slash.navigation.maps.mapsforge.mbtiles;
 
-import org.mapsforge.core.graphics.Canvas;
 import org.mapsforge.core.graphics.GraphicFactory;
 import org.mapsforge.core.graphics.TileBitmap;
-import org.mapsforge.core.model.BoundingBox;
-import org.mapsforge.core.model.Point;
-import org.mapsforge.core.model.Rotation;
 import org.mapsforge.core.model.Tile;
 import org.mapsforge.map.layer.TileLayer;
 import org.mapsforge.map.layer.cache.TileCache;

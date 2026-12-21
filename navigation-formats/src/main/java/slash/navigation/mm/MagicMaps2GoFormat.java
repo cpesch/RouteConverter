@@ -26,7 +26,6 @@ import slash.navigation.common.NavigationPosition;
 
 import java.io.PrintWriter;
 import java.util.List;
-import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 

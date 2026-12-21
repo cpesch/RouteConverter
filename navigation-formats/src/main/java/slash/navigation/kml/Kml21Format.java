@@ -22,7 +22,6 @@ package slash.navigation.kml;
 
 import slash.common.type.CompactCalendar;
 import slash.navigation.base.ParserContext;
-import slash.navigation.base.RouteCharacteristics;
 import slash.navigation.kml.binding21.*;
 
 import jakarta.xml.bind.JAXBElement;

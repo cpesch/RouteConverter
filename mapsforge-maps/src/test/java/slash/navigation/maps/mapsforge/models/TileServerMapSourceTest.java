@@ -21,11 +21,11 @@ package slash.navigation.maps.mapsforge.models;
 
 import org.junit.jupiter.api.Test;
 import org.mapsforge.core.model.Tile;
+import slash.navigation.maps.tileserver.ApiKeyProvider;
 import slash.navigation.maps.tileserver.TileServer;
 
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,46 +39,25 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static slash.navigation.maps.mapsforge.models.TileServerMapSource.appendApiKey;
 import static slash.navigation.maps.mapsforge.models.TileServerMapSource.userAgent;
 
 public class TileServerMapSourceTest {
 
-    @Test
-    public void testNullApiKeyLeavesUrlUnchanged() {
-        assertEquals("https://example.com/tile", appendApiKey("https://example.com/tile", null, false));
-    }
-
-    @Test
-    public void testNonMapboxWithoutQueryAppendsApiKey() {
-        assertEquals("https://example.com/tile?apikey=key", appendApiKey("https://example.com/tile", "key", false));
-    }
-
-    @Test
-    public void testNonMapboxWithExistingQueryAppendsApiKey() {
-        assertEquals("https://example.com/tile?a=b&apikey=key", appendApiKey("https://example.com/tile?a=b", "key", false));
-    }
-
-    @Test
-    public void testMapboxWithoutQueryAppendsAccessToken() {
-        assertEquals("https://example.com/tile?access_token=key", appendApiKey("https://example.com/tile", "key", true));
-    }
-
-    @Test
-    public void testMapboxWithExistingQueryAppendsAccessToken() {
-        assertEquals("https://example.com/tile?a=b&access_token=key", appendApiKey("https://example.com/tile?a=b", "key", true));
-    }
-
-    @Test
-    public void testAppendApiKeyEncodesCharactersThatWouldBreakTheQueryString() {
-        String malformedApiKey = "https://attacker.example/?redirect=1 2";
-        String expected = "https://example.com/tile?apikey=" + URLEncoder.encode(malformedApiKey, StandardCharsets.UTF_8);
-        assertEquals(expected, appendApiKey("https://example.com/tile", malformedApiKey, false));
-    }
-
     private static TileServer tileServer(String urlPattern) {
         return new TileServer("test", "Test Tile Server", urlPattern, null, List.of("tiles.example.org"),
                 true, 0, 18, "copyright", "Copyright Text");
+    }
+
+    // a key provider that sends the key as query parameter apikey, as Thunderforest does
+    private static TileServer keyed(TileServer server) {
+        return keyed(server, "query", null);
+    }
+
+    private static TileServer keyed(TileServer server, String placement, String headerPrefix) {
+        return new TileServer(server.id(), server.description(), server.urlPattern(), server.hidpiUrlPattern(), server.hosts(),
+                server.active(), server.minZoom(), server.maxZoom(), server.copyright(), server.copyrightText(),
+                new ApiKeyProvider("test", "Test", "apikey", placement, headerPrefix,
+                        null, null, null, false));
     }
 
     private static Tile tile() {
@@ -118,8 +97,7 @@ public class TileServerMapSourceTest {
 
     @Test
     public void testGetTileUrlWithMalformedApiKeyLogsOneWarningAndDoesNotThrow() throws Exception {
-        TileServerMapSource tileSource = new TileServerMapSource(tileServer("https://tiles.example.org/tile.png"));
-        tileSource.setApiKey("https://attacker.example/?redirect=1 2");
+        TileServerMapSource tileSource = new TileServerMapSource(keyed(tileServer("https://tiles.example.org/tile.png")), id -> "https://attacker.example/?redirect=1 2");
 
         List<LogRecord> records = recordLogs(() -> {
             URL first = tileSource.getTileUrl(tile());
@@ -134,9 +112,8 @@ public class TileServerMapSourceTest {
 
     @Test
     public void testGetTileUrlWithBrokenUrlPatternThrowsCheckedExceptionWithoutTheApiKey() throws Exception {
-        TileServerMapSource tileSource = new TileServerMapSource(tileServer("https://tiles.example.org/broken pattern/tile.png"));
         String apiKey = "f00dfeedcafe1234";
-        tileSource.setApiKey(apiKey);
+        TileServerMapSource tileSource = new TileServerMapSource(keyed(tileServer("https://tiles.example.org/broken pattern/tile.png")), id -> apiKey);
 
         List<MalformedURLException> exceptions = new ArrayList<>();
         List<LogRecord> records = recordLogs(() -> {
@@ -156,8 +133,7 @@ public class TileServerMapSourceTest {
 
     @Test
     public void testGetTileUrlWithKeyNeedingEncodingProducesAValidUri() throws Exception {
-        TileServerMapSource tileSource = new TileServerMapSource(tileServer("https://tiles.example.org/tile.png"));
-        tileSource.setApiKey("key with space & special=chars");
+        TileServerMapSource tileSource = new TileServerMapSource(keyed(tileServer("https://tiles.example.org/tile.png")), id -> "key with space & special=chars");
 
         URL url = tileSource.getTileUrl(tile());
 
@@ -224,8 +200,7 @@ public class TileServerMapSourceTest {
 
     @Test
     public void testHiDpiStillAppendsTheApiKey() throws Exception {
-        TileServerMapSource tileSource = new TileServerMapSource(hiDpiTileServer());
-        tileSource.setApiKey("f00dfeedcafe1234");
+        TileServerMapSource tileSource = new TileServerMapSource(keyed(hiDpiTileServer()), id -> "f00dfeedcafe1234");
         Tile tile = new Tile(5, 7, (byte) 4, 512);
 
         assertTrue(tileSource.getTileUrl(tile).toString().endsWith("/4/5/7.png?apikey=f00dfeedcafe1234"));
@@ -241,5 +216,68 @@ public class TileServerMapSourceTest {
 
         tileSource.setHiDpi(true);
         assertEquals("https://tiles.example.org/4/5/7.png", tileSource.getTileUrl(new Tile(5, 7, (byte) 4, 512)).toString());
+    }
+
+    private static final String PATTERN = "https://#{host}/#{zoom}/#{tilex}/#{tiley}.png";
+
+    @Test
+    public void testQueryPlacementAppendsTheKey() throws Exception {
+        assertEquals("https://tiles.example.org/0/0/0.png?apikey=k",
+                new TileServerMapSource(keyed(tileServer(PATTERN)), id -> "k").getTileUrl(tile()).toString());
+        assertEquals("https://tiles.example.org/0/0/0.png?a=b&apikey=k",
+                new TileServerMapSource(keyed(tileServer(PATTERN + "?a=b")), id -> "k").getTileUrl(tile()).toString());
+    }
+
+    @Test
+    public void testQueryPlacementEncodesTheKey() throws Exception {
+        assertEquals("https://tiles.example.org/0/0/0.png?apikey=a%26b",
+                new TileServerMapSource(keyed(tileServer(PATTERN)), id -> "a&b").getTileUrl(tile()).toString());
+    }
+
+    @Test
+    public void testTemplatePlacementFillsThePlaceholderOnly() throws Exception {
+        TileServerMapSource tileSource = new TileServerMapSource(
+                keyed(tileServer("https://#{host}/#{zoom}/#{tilex}/#{tiley}.png?api=#{apikey}"), "template", null), id -> "a&b");
+        assertEquals("https://tiles.example.org/0/0/0.png?api=a%26b", tileSource.getTileUrl(tile()).toString());
+        assertNull(tileSource.getAuthorization());
+    }
+
+    @Test
+    public void testHeaderPlacementSetsTheAuthorizationAndLeavesTheUrl() throws Exception {
+        TileServerMapSource tileSource = new TileServerMapSource(keyed(tileServer(PATTERN), "header", "Stadia-Auth "), id -> "k");
+        assertEquals("https://tiles.example.org/0/0/0.png", tileSource.getTileUrl(tile()).toString());
+        assertEquals("Stadia-Auth k", tileSource.getAuthorization());
+    }
+
+    @Test
+    public void testBasicPlacementSetsBasicAuthorization() throws Exception {
+        TileServerMapSource tileSource = new TileServerMapSource(keyed(tileServer(PATTERN), "basic", null), id -> "k");
+        assertEquals("https://tiles.example.org/0/0/0.png", tileSource.getTileUrl(tile()).toString());
+        assertEquals("Basic " + java.util.Base64.getEncoder().encodeToString("k:".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                tileSource.getAuthorization());
+    }
+
+    @Test
+    public void testNoKeyRequestsWithoutKey() throws Exception {
+        TileServerMapSource tileSource = new TileServerMapSource(keyed(tileServer(PATTERN), "header", "Stadia-Auth "), id -> null);
+        assertEquals("https://tiles.example.org/0/0/0.png", tileSource.getTileUrl(tile()).toString());
+        assertNull(tileSource.getAuthorization());
+    }
+
+    @Test
+    public void testKeyIsLookedUpPerTile() throws Exception {
+        String[] stored = {null};
+        TileServerMapSource tileSource = new TileServerMapSource(keyed(tileServer(PATTERN)), id -> stored[0]);
+        assertEquals("https://tiles.example.org/0/0/0.png", tileSource.getTileUrl(tile()).toString());
+        stored[0] = "k";
+        assertEquals("https://tiles.example.org/0/0/0.png?apikey=k", tileSource.getTileUrl(tile()).toString());
+    }
+
+    @Test
+    public void testThunderforestCopyrightWithoutProviderFallsBackToApikey() throws Exception {
+        TileServer server = new TileServer("test", "Test", PATTERN, null, List.of("tiles.example.org"), true, 0, 18,
+                "Thunderforest", "Copyright");
+        assertEquals("https://tiles.example.org/0/0/0.png?apikey=k",
+                new TileServerMapSource(server, id -> "thunderforest".equals(id) ? "k" : null).getTileUrl(tile()).toString());
     }
 }

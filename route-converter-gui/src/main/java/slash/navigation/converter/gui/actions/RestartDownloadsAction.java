@@ -23,7 +23,6 @@ package slash.navigation.converter.gui.actions;
 import slash.navigation.download.Download;
 import slash.navigation.download.DownloadManager;
 import slash.navigation.gui.actions.DialogAction;
-import slash.navigation.gui.actions.FrameAction;
 
 import javax.swing.*;
 import java.util.List;

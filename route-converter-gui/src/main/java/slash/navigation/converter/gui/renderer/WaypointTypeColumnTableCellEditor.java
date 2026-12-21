@@ -27,7 +27,6 @@ import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.gui.helpers.IconHelper;
 
 import javax.swing.*;
-import java.awt.*;
 import java.util.MissingResourceException;
 
 import static java.util.Locale.ROOT;

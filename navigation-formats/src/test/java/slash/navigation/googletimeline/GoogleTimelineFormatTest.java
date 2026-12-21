@@ -30,7 +30,6 @@ import slash.navigation.base.Wgs84Route;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.io.StringReader;
 import java.util.Calendar;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertFalse;

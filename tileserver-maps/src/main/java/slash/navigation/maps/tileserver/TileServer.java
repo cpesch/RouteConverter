@@ -26,13 +26,19 @@ import java.util.List;
 import static slash.common.io.Files.asLogString;
 
 /**
- * Description of a tile server that serves an online map.
+ * Description of a tile server that serves an online map; {@code apiKeyProvider} is null when it needs no key.
  *
  * @author Christian Pesch
  */
 
 public record TileServer(String id, String description, String urlPattern, String hidpiUrlPattern, List<String> hosts, boolean active,
-                         int minZoom, int maxZoom, String copyright, String copyrightText) implements Item {
+                         int minZoom, int maxZoom, String copyright, String copyrightText,
+                         ApiKeyProvider apiKeyProvider) implements Item {
+
+    public TileServer(String id, String description, String urlPattern, String hidpiUrlPattern, List<String> hosts, boolean active,
+                      int minZoom, int maxZoom, String copyright, String copyrightText) {
+        this(id, description, urlPattern, hidpiUrlPattern, hosts, active, minZoom, maxZoom, copyright, copyrightText, null);
+    }
 
     public String getUrl() {
         return asLogString(hosts());
