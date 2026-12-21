@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
@@ -53,6 +54,7 @@ public class APIKeyRegistry {
     private static final Pattern NOT_A_PLAIN_API_KEY = Pattern.compile("[\\s/:?{}]");
 
     private final Set<String> warnedNonPlainAPIKeys = ConcurrentHashMap.newKeySet();
+    private final AtomicReference<String> pendingProviderFocus = new AtomicReference<>();
 
     private APIKeyRegistry() {
     }
@@ -141,6 +143,20 @@ public class APIKeyRegistry {
     public String peekAPIKey(String serviceName) {
         String apiKey = trim(getAPIKeyPreference(serviceName));
         return apiKey != null ? apiKey : getDefaultAPIKey(serviceName);
+    }
+
+    /**
+     * Asks the next options dialog to open the API keys tab focused on this provider's key.
+     */
+    public void setPendingProviderFocus(String providerId) {
+        pendingProviderFocus.set(providerId);
+    }
+
+    /**
+     * @return the provider id set by {@link #setPendingProviderFocus}, or null; clears it
+     */
+    public String takePendingProviderFocus() {
+        return pendingProviderFocus.getAndSet(null);
     }
 
     private String getDefaultAPIKey(String serviceName) {

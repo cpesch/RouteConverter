@@ -23,6 +23,8 @@ import org.mapsforge.map.layer.download.tilesource.AbstractTileSource;
 import slash.navigation.common.BoundingBox;
 import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.MapType;
+import slash.navigation.maps.mapsforge.models.TileServerMapSource;
+import slash.navigation.maps.tileserver.ApiKeyResolver.KeyState;
 
 import java.io.IOException;
 import java.util.prefs.Preferences;
@@ -85,6 +87,14 @@ public class TileDownloadMap extends LocaleResourceImpl implements LocalMap {
 
     public AbstractTileSource getTileSource() {
         return tileSource;
+    }
+
+    public KeyState getKeyState() {
+        return tileSource instanceof TileServerMapSource source ? source.getKeyState() : KeyState.NOT_KEYED;
+    }
+
+    public String getProviderId() {
+        return tileSource instanceof TileServerMapSource source ? source.getProviderId() : null;
     }
 
     public void close() {

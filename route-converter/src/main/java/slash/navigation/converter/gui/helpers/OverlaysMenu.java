@@ -19,13 +19,20 @@
 */
 package slash.navigation.converter.gui.helpers;
 
+import slash.common.helpers.APIKeyRegistry;
 import slash.navigation.converter.gui.actions.ToggleOverlayAction;
+import slash.navigation.gui.Application;
 import slash.navigation.maps.item.ItemTableModel;
 import slash.navigation.maps.tileserver.TileServer;
 
 import javax.swing.*;
+import javax.swing.event.MenuEvent;
+import javax.swing.event.MenuListener;
 import javax.swing.event.TableModelEvent;
 import java.util.List;
+
+import static slash.navigation.maps.tileserver.ApiKeyResolver.keyState;
+import static slash.navigation.mapview.mapsforge.renderer.LocalMapListCellRenderer.keyStateSuffix;
 
 /**
  * Creates a {@link JMenu} for {@link TileServer overlays}.
@@ -50,6 +57,30 @@ public class OverlaysMenu {
         });
 
         appliedOverlaysModel.addTableModelListener(e -> enableMenuEntries());
+
+        // a key entered in the options since the last time shows when the menu opens
+        menu.addMenuListener(new MenuListener() {
+            public void menuSelected(MenuEvent e) {
+                updateMenuTexts();
+            }
+
+            public void menuDeselected(MenuEvent e) {
+            }
+
+            public void menuCanceled(MenuEvent e) {
+            }
+        });
+    }
+
+    static String getMenuText(TileServer tileServer) {
+        return tileServer.id() + keyStateSuffix(keyState(tileServer, APIKeyRegistry.getInstance()::peekAPIKey),
+                Application.getInstance().getContext().getBundle());
+    }
+
+    private void updateMenuTexts() {
+        List<TileServer> tileServers = availableOverlaysModel.getItems();
+        for (int i = 0; i < tileServers.size() && i < menu.getItemCount(); i++)
+            menu.getItem(i).setText(getMenuText(tileServers.get(i)));
     }
 
     private void addMenuEntry(int row) {
@@ -58,7 +89,7 @@ public class OverlaysMenu {
 
         JCheckBoxMenuItem item = new JCheckBoxMenuItem();
         item.setAction(new ToggleOverlayAction(appliedOverlaysModel, tileServer));
-        item.setText(tileServer.id());
+        item.setText(getMenuText(tileServer));
         item.setToolTipText(tileServer.description());
         menu.add(item);
 

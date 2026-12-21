@@ -1,0 +1,190 @@
+/*
+    This file is part of RouteConverter.
+
+    RouteConverter is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 2 of the License, or
+    (at your option) any later version.
+
+    RouteConverter is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with RouteConverter; if not, write to the Free Software
+    Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+
+    Copyright (C) 2007 Christian Pesch. All Rights Reserved.
+*/
+package slash.navigation.maps.tileserver;
+
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.logging.Logger;
+
+import static slash.common.io.Transfer.trim;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.PLACEMENT_BASIC;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.PLACEMENT_HEADER;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.PLACEMENT_QUERY;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.PLACEMENT_TEMPLATE;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.appendApiKey;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.userAgent;
+
+/**
+ * Checks an API key against the test URL of its {@link ApiKeyProvider}: fetches one tile with the key, and for
+ * providers that serve a watermarked tile without a key, one without, and compares them. Never goes through the
+ * tile cache. Never logs the key, and no exception message carries it.
+ *
+ * @author Christian Pesch
+ */
+
+public final class ApiKeyTester {
+    private static final Logger log = Logger.getLogger(ApiKeyTester.class.getName());
+    private static final Duration TIMEOUT = Duration.ofSeconds(15);
+    private static final String APIKEY_PLACEHOLDER = "#{apikey}";
+    private static final String AUTHORIZATION_HEADER = "Authorization";
+
+    public enum Status {OK, REJECTED, NOT_ACCEPTED, OVER_QUOTA, NETWORK_ERROR, ERROR}
+
+    /**
+     * @param statusCode the HTTP status, or -1 for a network error
+     */
+    public record Result(Status status, int statusCode) {
+    }
+
+    /**
+     * The HTTP status and body of a fetch.
+     */
+    record Response(int statusCode, byte[] body) {
+    }
+
+    /**
+     * Fetches a URL, with an optional Authorization header value.
+     */
+    interface Fetcher {
+        Response fetch(String url, String authorization) throws IOException, InterruptedException;
+    }
+
+    private ApiKeyTester() {
+    }
+
+    /**
+     * Tests the key over the network; blocks for up to twice the timeout, so never call it on the EDT.
+     */
+    public static Result test(ApiKeyProvider provider, String key) {
+        return test(provider, key, new HttpFetcher());
+    }
+
+    static Result test(ApiKeyProvider provider, String key, Fetcher fetcher) {
+        Result result;
+        try {
+            Response keyed = fetcher.fetch(keyedUrl(provider, key), authorization(provider, key));
+            byte[] keyless = null;
+            if (keyed.statusCode() == 200 && provider.keyOptional()) {
+                Response response = fetcher.fetch(keylessUrl(provider), null);
+                if (response.statusCode() == 200)
+                    keyless = response.body();
+            }
+            result = classify(keyed.statusCode(), isDecodable(keyed.body()), keyed.body(), keyless);
+        } catch (IOException e) {
+            result = new Result(Status.NETWORK_ERROR, -1);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            result = new Result(Status.NETWORK_ERROR, -1);
+        }
+        // name the provider and the outcome only: the key, the URL and the exception message may carry the key
+        log.info("Tested API key of provider '" + provider.id() + "': " + result.status() +
+                (result.status() == Status.ERROR ? " " + result.statusCode() : ""));
+        return result;
+    }
+
+    /**
+     * Classifies the fetch of the keyed test tile.
+     *
+     * @param decodable whether the keyed body is an image
+     * @param keyless   the body of the keyless test tile, or null when it was not fetched
+     */
+    public static Result classify(int status, boolean decodable, byte[] keyed, byte[] keyless) {
+        if (status == 200) {
+            if (!decodable)
+                return new Result(Status.ERROR, status);
+            if (keyless != null && Arrays.equals(keyed, keyless))
+                return new Result(Status.NOT_ACCEPTED, status);
+            return new Result(Status.OK, status);
+        }
+        return switch (status) {
+            case 400, 401, 403 -> new Result(Status.REJECTED, status);
+            case 429 -> new Result(Status.OVER_QUOTA, status);
+            default -> new Result(Status.ERROR, status);
+        };
+    }
+
+    static boolean isDecodable(byte[] body) {
+        if (body == null || body.length == 0)
+            return false;
+        try {
+            return ImageIO.read(new ByteArrayInputStream(body)) != null;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static String placement(ApiKeyProvider provider) {
+        String placement = trim(provider.placement());
+        return placement != null ? placement : PLACEMENT_QUERY;
+    }
+
+    static String keyedUrl(ApiKeyProvider provider, String key) {
+        String testUrl = provider.testUrl();
+        return switch (placement(provider)) {
+            case PLACEMENT_QUERY -> appendApiKey(testUrl, key, provider.parameter());
+            case PLACEMENT_TEMPLATE -> testUrl.replace(APIKEY_PLACEHOLDER, URLEncoder.encode(key, StandardCharsets.UTF_8));
+            default -> testUrl;
+        };
+    }
+
+    static String keylessUrl(ApiKeyProvider provider) {
+        return provider.testUrl().replace(APIKEY_PLACEHOLDER, "");
+    }
+
+    static String authorization(ApiKeyProvider provider, String key) {
+        return switch (placement(provider)) {
+            case PLACEMENT_HEADER -> (provider.headerPrefix() != null ? provider.headerPrefix() : "") + key;
+            case PLACEMENT_BASIC -> "Basic " + Base64.getEncoder().encodeToString((key + ":").getBytes(StandardCharsets.UTF_8));
+            default -> null;
+        };
+    }
+
+    private static class HttpFetcher implements Fetcher {
+        private final HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(TIMEOUT)
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+
+        public Response fetch(String url, String authorization) throws IOException, InterruptedException {
+            HttpRequest.Builder builder;
+            try {
+                builder = HttpRequest.newBuilder(URI.create(url));
+            } catch (IllegalArgumentException e) {
+                // its message quotes the URL, which may carry the key
+                throw new IOException("Invalid test URL");
+            }
+            builder.timeout(TIMEOUT).header("User-Agent", userAgent()).GET();
+            if (authorization != null)
+                builder.header(AUTHORIZATION_HEADER, authorization);
+            HttpResponse<byte[]> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
+            return new Response(response.statusCode(), response.body());
+        }
+    }
+}
