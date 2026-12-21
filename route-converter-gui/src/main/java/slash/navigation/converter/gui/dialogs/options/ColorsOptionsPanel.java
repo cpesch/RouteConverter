@@ -24,6 +24,7 @@ import com.intellij.uiDesigner.core.GridConstraints;
 import com.intellij.uiDesigner.core.GridLayoutManager;
 import com.intellij.uiDesigner.core.Spacer;
 import slash.navigation.converter.gui.BaseRouteConverter;
+import slash.navigation.converter.gui.dialogs.OptionsDialog;
 import slash.navigation.converter.gui.models.ColorModel;
 
 import javax.swing.*;
@@ -37,7 +38,7 @@ import java.util.Set;
 import static java.util.Arrays.asList;
 
 /**
- * The Colors tab of the {@link slash.navigation.converter.gui.dialogs.OptionsDialog}.
+ * The Colors tab of the {@link OptionsDialog}.
  *
  * @author Christian Pesch
  */
@@ -58,10 +59,14 @@ public class ColorsOptionsPanel {
         setupColorChooser(colorChooserRoute, r.getMapPreferencesModel().getRouteColorModel());
         setupColorChooser(colorChooserTrack, r.getMapPreferencesModel().getTrackColorModel());
         setupColorChooser(colorChooserWaypoint, r.getMapPreferencesModel().getWaypointColorModel());
-        lineWidthSpinnerRoute.setModel(new SpinnerNumberModel(r.getMapPreferencesModel().getRouteLineWidthModel().getInteger().intValue(), 1, 20, 1));
-        lineWidthSpinnerRoute.addChangeListener(e -> r.getMapPreferencesModel().getRouteLineWidthModel().setInteger((Integer) lineWidthSpinnerRoute.getValue()));
-        lineWidthSpinnerTrack.setModel(new SpinnerNumberModel(r.getMapPreferencesModel().getTrackLineWidthModel().getInteger().intValue(), 1, 20, 1));
-        lineWidthSpinnerTrack.addChangeListener(e -> r.getMapPreferencesModel().getTrackLineWidthModel().setInteger((Integer) lineWidthSpinnerTrack.getValue()));
+        lineWidthSpinnerRoute.setModel(
+                new SpinnerNumberModel(r.getMapPreferencesModel().getRouteLineWidthModel().getInteger().intValue(), 1, 20, 1));
+        lineWidthSpinnerRoute.addChangeListener(
+                e -> r.getMapPreferencesModel().getRouteLineWidthModel().setInteger((Integer) lineWidthSpinnerRoute.getValue()));
+        lineWidthSpinnerTrack.setModel(
+                new SpinnerNumberModel(r.getMapPreferencesModel().getTrackLineWidthModel().getInteger().intValue(), 1, 20, 1));
+        lineWidthSpinnerTrack.addChangeListener(
+                e -> r.getMapPreferencesModel().getTrackLineWidthModel().setInteger((Integer) lineWidthSpinnerTrack.getValue()));
     }
 
     public JPanel getRootPanel() {
