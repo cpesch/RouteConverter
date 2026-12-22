@@ -33,7 +33,8 @@ class GraphDescriptor {
 
     private boolean matchesIdentifier(String identifier) {
         return remoteFile != null && removeExtension(remoteFile.getUri()).equals(identifier) ||
-                localFile != null && lookupGraphDirectory(localFile).getAbsolutePath().endsWith(identifier);
+                // south-sudan is not sudan
+                localFile != null && lookupGraphDirectory(localFile).getAbsolutePath().replace('\\', '/').endsWith("/" + identifier);
     }
 
     private boolean matchesIdentifier(MapDescriptor mapDescriptor) {
@@ -57,8 +58,13 @@ class GraphDescriptor {
      * happens to contain the map.
      */
     boolean isForRegionOf(MapDescriptor mapDescriptor) {
+        BoundingBox fileBounds = getBoundingBox();
+        BoundingBox mapBounds = mapDescriptor.getBoundingBox();
+        // there is a Georgia in Asia and one in the USA
+        if (fileBounds != null && mapBounds != null && mapBounds.intersect(fileBounds) == null)
+            return false;
         String path = remoteFile != null ? remoteFile.getUri() : localFile.getPath();
-        return matchesIdentifier(mapDescriptor) || isSameRegion(mapDescriptor, path, getBoundingBox());
+        return matchesIdentifier(mapDescriptor) || isSameRegion(mapDescriptor, path, fileBounds);
     }
 
     public GraphManager.GraphType getGraphType() {

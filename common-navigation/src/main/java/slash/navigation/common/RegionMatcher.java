@@ -19,6 +19,10 @@
 */
 package slash.navigation.common;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
+
 import static java.lang.Math.round;
 import static java.util.Locale.ROOT;
 
@@ -39,6 +43,13 @@ public class RegionMatcher {
      * them, with more, the map of South Korea gets Japan and many maps get a whole continent.
      */
     private static final double MINIMUM_COVERAGE = 0.7;
+
+    // Geofabrik appends latest or the date of the extract
+    private static final Pattern EXTRACT_SUFFIX = Pattern.compile("-(latest|\\d{6})$");
+    private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}/]");
+    // the coverage overlay compares every map with every file on each move of the map; the paths
+    // are those of the catalog and of the local files, thus their number is limited
+    private static final Map<String, String> NORMALIZED_PATHS = new ConcurrentHashMap<>();
 
     private RegionMatcher() {}
 
@@ -106,14 +117,17 @@ public class RegionMatcher {
     }
 
     private static String normalize(String path) {
+        return NORMALIZED_PATHS.computeIfAbsent(path, RegionMatcher::computeNormalized);
+    }
+
+    private static String computeNormalized(String path) {
         String unified = path.replace('\\', '/').toLowerCase(ROOT);
         int nameIndex = unified.lastIndexOf('/') + 1;
         String name = unified.substring(nameIndex);
         int extensionIndex = name.indexOf('.');
         if (extensionIndex > 0)
             name = name.substring(0, extensionIndex);
-        // Geofabrik appends latest or the date of the extract
-        name = name.replaceFirst("-(latest|\\d{6})$", "");
-        return (unified.substring(0, nameIndex) + name).replaceAll("[^\\p{L}\\p{N}/]", "");
+        name = EXTRACT_SUFFIX.matcher(name).replaceFirst("");
+        return SEPARATORS.matcher(unified.substring(0, nameIndex) + name).replaceAll("");
     }
 }
