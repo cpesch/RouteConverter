@@ -536,4 +536,20 @@ public class CompeGPSDataRouteFormatTest {
         assertEquals(1, routes.size());
         assertEquals(2, routes.get(0).getPositionCount());
     }
+
+    @Test
+    public void readsUtf8WithoutByteOrderMarkAndDeclaration() throws IOException {
+        String text = HEADER + "W  Caf\u00E9_1 A 48.1234567890" + DEG + "N 11.5000000000" + DEG + "E 27-MAR-62 00:00:00 520.000000 Z\u00FCrich \u20AC\n";
+        for (CompeGPSDataFormat format : asList(new CompeGPSDataWaypointFormat(), new CompeGPSDataRouteFormat())) {
+            for (Charset charset : asList(UTF_8, WINDOWS_1252)) {
+                List<GpxRoute> routes = read(format, text.getBytes(charset));
+                assertEquals(1, routes.size(), charset.toString());
+                GpxPosition position = routes.get(0).getPosition(0);
+                assertEquals(48.123456789, position.getLatitude(), DELTA);
+                assertEquals(11.5, position.getLongitude(), DELTA);
+                // only TwoNav, which declares UTF-8, writes blanks as underscores
+                assertEquals("Caf\u00E9_1; Z\u00FCrich \u20AC", position.getDescription());
+            }
+        }
+    }
 }
