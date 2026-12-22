@@ -50,6 +50,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -105,6 +107,8 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
     private static final int GPX_ELEVATION_DIGITS = 6;
     private static final double EARTH_RADIUS = 6378137.0;
     private static final double MAXIMUM_ROUTE_POINT_DISTANCE = 100.0;
+    // the suffix mkshort() makes a name unique with
+    private static final Pattern UNIQUE_SUFFIX = Pattern.compile("(.+)\\.\\d+", Pattern.DOTALL);
 
     public String getExtension() {
         return ".gdb";
@@ -206,6 +210,9 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
         // the copies in wayptq_in/wayptq_in_hidden; GPSBabel searches them first match first
         private final Map<String, Wpt> queueByName = new HashMap<>();
         private final Map<NameAndPosition, Wpt> queueByNameAndPosition = new HashMap<>();
+        // the waypoints named Name.1, Name.2, ... under the plain name: GPSBabel 1.5.4 makes repeated names unique in
+        // the waypoint records, but writes the plain name into the route records
+        private final Map<NameAndPosition, Wpt> queueByPlainNameAndPosition = new HashMap<>();
         private final List<Rte> routes = new ArrayList<>();
         private final List<Rte> tracks = new ArrayList<>();
         private int routePointCount;
@@ -385,6 +392,12 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
             Wpt copy = wpt.copy();
             queueByName.putIfAbsent(foldCase(copy.shortName), copy);
             queueByNameAndPosition.putIfAbsent(NameAndPosition.of(copy), copy);
+            Matcher matcher = UNIQUE_SUFFIX.matcher(copy.shortName);
+            if (matcher.matches()) {
+                Wpt plain = copy.copy();
+                plain.shortName = matcher.group(1);
+                queueByPlainNameAndPosition.putIfAbsent(NameAndPosition.of(plain), plain);
+            }
         }
 
         private Wpt readWaypoint(LittleEndianInput input) {
@@ -463,8 +476,28 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
             }
         }
 
-        private Wpt findWaypoint(Wpt wpt, boolean exact) {
-            return exact ? queueByNameAndPosition.get(NameAndPosition.of(wpt)) : queueByName.get(foldCase(wpt.shortName));
+        private Wpt findWaypointByNameAndPosition(Wpt wpt) {
+            NameAndPosition key = NameAndPosition.of(wpt);
+            Wpt found = queueByNameAndPosition.get(key);
+            return found != null ? found : queueByPlainNameAndPosition.get(key);
+        }
+
+        /**
+         * The waypoint of a route point without links: the one at the end of the previous link, else the one of the
+         * same name, preferring the same case, since the names of the written files are unique by ASCII case only.
+         * Without a waypoint only the end of the previous link is known. Returns null if there is none either.
+         */
+        private Wpt findWaypointWithoutLinks(Wpt wpt, Wpt previousLinkEnd) {
+            Wpt found = null;
+            if (previousLinkEnd != null) {
+                previousLinkEnd.shortName = wpt.shortName;
+                found = findWaypointByNameAndPosition(previousLinkEnd);
+            }
+            if (found == null)
+                found = findWaypointByName(wpt.shortName);
+            if (found == null)
+                found = queueByName.get(foldCase(wpt.shortName));
+            return found != null ? found : previousLinkEnd;
         }
 
         // find_waypt_by_name(): case-sensitive over the waypoint list
@@ -482,16 +515,13 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
 
         // gdb_add_route_waypt()
         private void addRouteWaypoint(Rte rte, Wpt ref) {
-            Wpt found = findWaypoint(ref, true);
+            Wpt found = findWaypointByNameAndPosition(ref);
             if (found == null) {
                 found = findWaypointByName(ref.shortName);
-                if (found == null) {
+                // a waypoint of the same name somewhere else is another one: the link holds the position of the
+                // route point. GPSBabel stops with "Route point mismatch"
+                if (found == null || Math.abs(distance(ref, found)) > MAXIMUM_ROUTE_POINT_DISTANCE) {
                     addRoutePoint(rte, ref);
-                    return;
-                }
-                if (Math.abs(distance(ref, found)) > MAXIMUM_ROUTE_POINT_DISTANCE) {
-                    // GPSBabel stops with "Route point mismatch"
-                    damaged("dropped the route point " + ref.shortName + " far from its waypoint");
                     return;
                 }
             }
@@ -504,6 +534,7 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
             skipBounds(input);
             int points = input.readInt32();
             rte.declaredPoints = points;
+            linkEnd = null;
             for (int i = 0; i < points; i++) {
                 Wpt wpt = readRoutePoint(input);
                 if (wpt != null)
@@ -524,7 +555,12 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
             }
         }
 
+        // the end of the links of the route point read last, where the next one lies, or null if it has none
+        private Wpt linkEnd;
+
         private Wpt readRoutePoint(LittleEndianInput input) throws EOFException {
+            Wpt previousLinkEnd = linkEnd;
+            linkEnd = null;
             Wpt wpt = new Wpt();
             wpt.shortName = readString(input);
             wpt.waypointClass = input.readInt32();
@@ -535,14 +571,12 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
 
             int links = input.readInt32();
             for (int j = 0; j < links; j++) {
-                double latitude = readLatLon(input);
-                double longitude = readLatLon(input);
-                double altitude = input.readUInt8() == 1 ? input.readDouble() : UNKNOWN_ALTITUDE;
-                if (j == 0) {
-                    wpt.latitude = latitude;
-                    wpt.longitude = longitude;
-                    wpt.altitude = altitude;
-                }
+                Wpt step = j == 0 ? wpt : new Wpt();
+                step.latitude = readLatLon(input);
+                step.longitude = readLatLon(input);
+                step.altitude = input.readUInt8() == 1 ? input.readDouble() : UNKNOWN_ALTITUDE;
+                if (j > 0)
+                    linkEnd = step;
             }
             skipBounds(input);                      // interlink bounds
 
@@ -554,8 +588,7 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
             }
 
             if (links == 0) {
-                // without links all information comes from the waypoint
-                Wpt found = findWaypoint(wpt, false);
+                Wpt found = findWaypointWithoutLinks(wpt, previousLinkEnd);
                 if (found == null) {
                     // GPSBabel stops with "Sleeping route point without coordinates"
                     damaged("dropped the route point " + wpt.shortName + " without coordinates");
