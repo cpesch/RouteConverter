@@ -23,9 +23,13 @@ import org.mapsforge.map.layer.GroupLayer;
 import org.mapsforge.map.layer.Layer;
 import org.mapsforge.map.layer.download.TileDownloadLayer;
 import org.mapsforge.map.model.DisplayModel;
+import org.mapsforge.map.model.common.Observer;
 import slash.navigation.maps.item.ItemTableModel;
 import slash.navigation.maps.tileserver.TileServer;
 import slash.navigation.mapview.mapsforge.tiles.TileLayerFactory;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 import static slash.navigation.mapview.mapsforge.helpers.GroupLayerHelper.addToGroupLayer;
 
@@ -57,6 +61,10 @@ public class OverlayManager {
     private final TileLayerFactory tileLayerFactory;
     private final ItemTableModel<TileServer> appliedOverlaysModel;
     private final Context context;
+    // a method reference is a fresh object on every evaluation, so the exact instance addObserver()
+    // registered has to be kept around to hand back to removeObserver() in delete() -- re-evaluating
+    // context::redrawLayers there would create an unrelated Observer and remove nothing
+    private final Map<TileDownloadLayer, Observer> redrawObservers = new IdentityHashMap<>();
 
     public OverlayManager(TileLayerFactory tileLayerFactory, ItemTableModel<TileServer> appliedOverlaysModel, Context context) {
         this.tileLayerFactory = tileLayerFactory;
@@ -72,6 +80,10 @@ public class OverlayManager {
         for (int i = firstRow; i < lastRow + 1; i++) {
             TileServer tileServer = appliedOverlaysModel.getItem(i);
             TileDownloadLayer overlay = tileLayerFactory.createOverlayLayer(tileServer);
+            // only layers added directly to the layers of the map are redrawn when a tile has been downloaded
+            Observer redrawObserver = context::redrawLayers;
+            overlay.getTileCache().addObserver(redrawObserver);
+            redrawObservers.put(overlay, redrawObserver);
             addToGroupLayer(overlaysLayer, context.getDisplayModel(), overlay);
             overlay.start();
             context.redrawLayers();
@@ -93,6 +105,12 @@ public class OverlayManager {
             }
             overlaysLayer.requestRedraw();
             overlay.onDestroy();
+
+            Observer redrawObserver = redrawObservers.remove(overlay);
+            if (redrawObserver != null)
+                overlay.getTileCache().removeObserver(redrawObserver);
+            // mirrors MapsforgeMapView#destroyLayer() for the displayed map/background/theme layers
+            overlay.getTileCache().destroy();
         }
     }
 }

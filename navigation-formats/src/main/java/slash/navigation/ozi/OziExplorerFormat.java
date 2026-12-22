@@ -66,6 +66,7 @@ public abstract class OziExplorerFormat extends GpxBackedNavigationFormat implem
     private static final String CRLF = "\r\n";
     private static final double DAYS_SINCE_1990 = 25569; // sic: days between 1899-12-30 and 1970-01-01
     private static final int SECONDS_PER_DAY = 86400;
+    private static final int TIME_PRECISION_MILLIS = 4;
     private static final double FEET_TO_METERS = .3048;
     private static final double UNKNOWN_ALTITUDE = -777;
     // altitudes beyond are no altitudes, in the unit of the file
@@ -210,7 +211,9 @@ public abstract class OziExplorerFormat extends GpxBackedNavigationFormat implem
         if (oziTime > 0.0 && oziTime != DAYS_SINCE_1990 && oziTime < MAXIMUM_DAYS) {
             double seconds = (oziTime - DAYS_SINCE_1990) * SECONDS_PER_DAY;
             long millis = Math.round(seconds * 1000.0);
-            return CompactCalendar.fromMillis(millis);
+            // a full second comes back up to 4 ms off: the files carry seven decimals of a day, steps of 8.64 ms
+            long fullSecond = Math.round(seconds) * 1000;
+            return CompactCalendar.fromMillis(Math.abs(millis - fullSecond) <= TIME_PRECISION_MILLIS ? fullSecond : millis);
         }
         return null;
     }

@@ -50,6 +50,8 @@ import java.io.File;
 import java.util.prefs.Preferences;
 
 import static java.io.File.separator;
+import static java.lang.Math.max;
+import static java.lang.Math.min;
 import static java.util.concurrent.TimeUnit.DAYS;
 import static org.mapsforge.map.rendertheme.internal.MapsforgeThemes.OSMARENDER;
 import static slash.common.io.Directories.getApplicationDirectory;
@@ -118,8 +120,17 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
     private TileCache createPersistentTileCache(String cacheId) {
         TileCache firstLevelTileCache = createFirstLevelTileCache();
         File cacheDirectory = getPersistentTileCacheDirectory(cacheId);
-        TileCache secondLevelTileCache = new FileSystemTileCache(preferences.getInt(PERSISTENT_TILE_CACHE_SIZE_PREFERENCE, 4096), cacheDirectory, graphicFactory, true);
+        TileCache secondLevelTileCache = new FileSystemTileCache(preferences.getInt(PERSISTENT_TILE_CACHE_SIZE_PREFERENCE, getPersistentTileCount(tileSize)), cacheDirectory, graphicFactory, true);
         return new RefreshingTileCache(new TwoLevelTileCache(firstLevelTileCache, secondLevelTileCache), PERSISTENT_TILE_MAXIMUM_AGE);
+    }
+
+    /**
+     * The tiles are stored at the display's tile size, so on a HiDPI display they take several times the
+     * space: keep fewer of them, down to a quarter, to need about as much disk space for each map.
+     */
+    static int getPersistentTileCount(int tileSize) {
+        long tileCount = 4096L * 256 * 256 / ((long) tileSize * tileSize);
+        return (int) max(1024, min(4096, tileCount));
     }
 
     // visible for testing

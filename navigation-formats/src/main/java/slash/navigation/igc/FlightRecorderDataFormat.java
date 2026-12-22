@@ -64,6 +64,7 @@ import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.common.NavigationConversion.formatElevation;
 import static slash.navigation.common.NavigationConversion.formatPosition;
+import static slash.navigation.gpsbabel.GpsBabelText.decodeUtf8OrCp1252;
 
 /**
  * Reads and writes FAI/IGC Flight Recorder Data (.igc) files.
@@ -91,21 +92,21 @@ public class FlightRecorderDataFormat extends GpxBackedNavigationFormat {
     private static final int MAXIMUM_DESCRIPTION_LENGTH = 1024;
     private static final int MAXIMUM_RECORD_TEXT_LENGTH = 78;
     private static final int MAXIMUM_MESSAGE_LENGTH = 120;
-    private static final String UTF8_BYTE_ORDER_MARK = "\u00ef\u00bb\u00bf";
     private static final char CTRL_Z = '\u001a';
     // a step back in time of more than 12 hours is the passing of midnight, everything smaller is jitter
     private static final int MIDNIGHT_ROLLOVER_SECONDS = 12 * 60 * 60;
     private static final int MINIMUM_ALTITUDE = -9999, MAXIMUM_ALTITUDE = 99999;
 
-    private static final Pattern HEADER_PATTERN = Pattern.compile("^H[FOPS]\\s*(\\S{1,3}).*");
+    // DOTALL: free text may contain characters that Java takes for line ends, such as U+0085 and U+2028
+    private static final Pattern HEADER_PATTERN = Pattern.compile("^H[FOPS]\\s*(\\S{1,3}).*", Pattern.DOTALL);
     private static final Pattern DATE_PATTERN = Pattern.compile("^\\s*(\\d{2})\\s*(\\d{2})\\s*(\\d{2}).*", Pattern.DOTALL);
     private static final Pattern FIX_PATTERN = Pattern.compile(
-            "^B(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{3})([NS])(\\d{3})(\\d{2})(\\d{3})([WE])(.)(-\\d{4}|\\+\\d{4}|\\d{5})(-\\d{4}|\\+\\d{4}|\\d{5}).*");
+            "^B(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{3})([NS])(\\d{3})(\\d{2})(\\d{3})([WE])(.)(-\\d{4}|\\+\\d{4}|\\d{5})(-\\d{4}|\\+\\d{4}|\\d{5}).*", Pattern.DOTALL);
     private static final Pattern TASK_ID_PATTERN = Pattern.compile(
-            "^C(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{6})(.{4})(\\d{2})(.*)");
+            "^C(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{6})(.{4})(\\d{2})(.*)", Pattern.DOTALL);
     private static final Pattern TASK_POINT_PATTERN = Pattern.compile(
-            "^C(\\d{2})(\\d{2})(\\d{3})([NS])(\\d{3})(\\d{2})(\\d{3})([WE])(.*)");
-    private static final Pattern LOG_BOOK_PATTERN = Pattern.compile("^L\\s*(\\S{1,3}).*");
+            "^C(\\d{2})(\\d{2})(\\d{3})([NS])(\\d{3})(\\d{2})(\\d{3})([WE])(.*)", Pattern.DOTALL);
+    private static final Pattern LOG_BOOK_PATTERN = Pattern.compile("^L\\s*(\\S{1,3}).*", Pattern.DOTALL);
 
     private final Gpx10Format gpxFormat = new Gpx10Format();
 
@@ -130,11 +131,7 @@ public class FlightRecorderDataFormat extends GpxBackedNavigationFormat {
     }
 
     protected List<GpxRoute> readRoutes(InputStream source) throws IOException {
-        String content = new String(source.readAllBytes(), ISO_8859_1);
-        // a UTF-8 byte order mark written by editors shows up as three Latin-1 characters
-        if (content.startsWith(UTF8_BYTE_ORDER_MARK))
-            content = content.substring(UTF8_BYTE_ORDER_MARK.length());
-        return parse(content.split("\r\n|\n|\r"));
+        return parse(decodeUtf8OrCp1252(source.readAllBytes()).split("\r\n|\n|\r"));
     }
 
     private static double toDegrees(String hemisphere, int degrees, int minutes, int fraction, char positiveHemisphere) {

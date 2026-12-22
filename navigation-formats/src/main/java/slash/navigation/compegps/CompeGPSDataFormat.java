@@ -34,7 +34,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigDecimal;
-import java.nio.charset.Charset;
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -59,6 +58,7 @@ import static slash.navigation.common.NavigationConversion.formatElevation;
 import static slash.navigation.common.NavigationConversion.formatPosition;
 import static slash.navigation.gpsbabel.GpsBabelText.cleanField;
 import static slash.navigation.gpsbabel.GpsBabelText.csvLineParse;
+import static slash.navigation.gpsbabel.GpsBabelText.decodeUtf8OrCp1252;
 import static slash.navigation.gpsbabel.GpsBabelText.humanToDec;
 
 /**
@@ -69,7 +69,6 @@ import static slash.navigation.gpsbabel.GpsBabelText.humanToDec;
 
 public abstract class CompeGPSDataFormat extends GpxBackedNavigationFormat {
     private static final Logger log = Logger.getLogger(CompeGPSDataFormat.class.getName());
-    private static final Charset WINDOWS_1252 = Charset.forName("windows-1252");
     // the date CompeGPS gives a waypoint without time, written with the four digit year TwoNav uses
     private static final String DUMMY_WAYPOINT_DATE_TIME = "27-MAR-1962 00:00:00.000";
     private static final String MISSING_TRACK_POINT_DATE_TIME = "01-JAN-1970 00:00:00.000";
@@ -147,11 +146,11 @@ public abstract class CompeGPSDataFormat extends GpxBackedNavigationFormat {
     }
 
     /**
-     * Charset precedence: UTF-8 BOM, a "B  UTF-8" line before the first data line, Windows-1252.
+     * Whether a UTF-8 BOM or a "B  UTF-8" line before the first data line declares the file as UTF-8, as TwoNav does.
      */
-    private static Charset detectCharset(byte[] bytes) {
+    private static boolean isDeclaredUtf8(byte[] bytes) {
         if (hasUtf8Bom(bytes))
-            return UTF_8;
+            return true;
         for (String line : splitLines(new String(bytes, ISO_8859_1))) {
             String trimmed = line.trim();
             if (trimmed.isEmpty())
@@ -161,10 +160,10 @@ public abstract class CompeGPSDataFormat extends GpxBackedNavigationFormat {
             if (trimmed.charAt(0) == 'B') {
                 int space = trimmed.indexOf(' ');
                 if (space != -1 && "UTF-8".equalsIgnoreCase(trimmed.substring(space).trim()))
-                    return UTF_8;
+                    return true;
             }
         }
-        return WINDOWS_1252;
+        return false;
     }
 
     private static class RouteData {
@@ -356,12 +355,12 @@ public abstract class CompeGPSDataFormat extends GpxBackedNavigationFormat {
 
     protected List<GpxRoute> readRoutes(InputStream source) throws IOException {
         byte[] bytes = source.readAllBytes();
-        Charset charset = detectCharset(bytes);
-        String text = new String(bytes, charset);
+        boolean twoNavDialect = isDeclaredUtf8(bytes);
+        // other programs write UTF-8 without declaring it, which shows in the degree sign at the latest
+        String text = twoNavDialect ? new String(bytes, UTF_8) : decodeUtf8OrCp1252(bytes);
         if (text.startsWith("﻿"))
             text = text.substring(1);
 
-        boolean twoNavDialect = UTF_8.equals(charset);
         int datum = Datums.lookupIndex("WGS 84");
         boolean hasDatum = false, hasCoordinateSystem = false, hasData = false;
         boolean hasPoint = false;
