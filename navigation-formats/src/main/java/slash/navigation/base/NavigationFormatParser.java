@@ -445,6 +445,9 @@ public class NavigationFormatParser {
                         firstSuccessfulFormat = null;
                     break;
                 }
+                // nor is one whose entries could not be read, the reason is reported below
+                if (outcome == ProbeOutcome.UNREADABLE && ((NavigationFormat<?>) format) instanceof ZipFormat)
+                    break;
                 // if no route has been read, take the first that didn't throw an exception - but
                 // never ZipFormat: it is a container, not a route format, and createRoute() always
                 // throws, so falling back to an empty-result ZIP would crash createResult() instead
