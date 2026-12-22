@@ -521,6 +521,28 @@ public class GraphHopperTest {
     }
 
     @Test
+    public void offersTheGraphOfTheMapWhenOneWithALongerNameIsPresent() throws IOException {
+        DataSource kurviger = dataSource("kurviger");
+        createLocalFile(kurviger, "africa/south-sudan/properties");
+        GraphHopper hopper = hopperWith(kurviger, dataSource("mapsforge"), dataSource("routing",
+                downloadable("africa/sudan-latest.osm.pbf", new BoundingBox(39.0, 22.3, 21.7, 8.6), 130L)));
+
+        assertEquals(130L, hopper.calculateRemainingDownloadSize(singletonList(
+                mapDescriptor("africa/sudan.map", new BoundingBox(38.9, 22.2, 21.8, 8.7)))));
+    }
+
+    @Test
+    public void offersTheGraphOfTheMapWhenOneWithTheSameNameElsewhereIsPresent() throws IOException {
+        DataSource geofabrik = dataSource("routing",
+                downloadable("europe/georgia-latest.osm.pbf", new BoundingBox(46.8, 43.6, 39.9, 41.0), 90L));
+        writePbfHeader(createLocalFile(geofabrik, "north-america/us/georgia-latest.osm.pbf"), -85.61, -80.75, 35.0, 30.35);
+        GraphHopper hopper = hopperWith(dataSource("kurviger"), dataSource("mapsforge"), geofabrik);
+
+        assertEquals(90L, hopper.calculateRemainingDownloadSize(singletonList(
+                mapDescriptor("asia/Georgia.zip", new BoundingBox(46.7, 43.5, 40.0, 41.1)))));
+    }
+
+    @Test
     public void downloadsOneGraphForEveryMap() throws IOException {
         DownloadManager downloadManager = mock(DownloadManager.class);
         DataSource dataSource = dataSource("routing",
