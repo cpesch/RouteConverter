@@ -107,7 +107,7 @@ public class DataSourceService {
 
         for (DataSource dataSource :  getDataSources()) {
             File directory = getApplicationDirectory(dataSource.getDirectory());
-            String directoryPath = directory.getCanonicalPath();
+            String directoryPath = asMetaDataComparablePath(directory);
 
             if (filePath.startsWith(directoryPath)) {
                 String fileName = filePath.substring(directoryPath.length() + 1);
