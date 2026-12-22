@@ -468,6 +468,23 @@ public class MapsforgeMapViewTest {
         assertEquals(0, filtered.size());
     }
 
+    // --- overlay group layer stays attached across handleOverlays() calls (thread-leak fix) --
+    // shouldAttachOverlayLayer() is the pure guard extracted from handleOverlays(): removing and
+    // re-adding the already-attached overlay group layer would give every TileDownloadLayer in it
+    // a new job queue and new download threads that are never started, while the old ones never
+    // finish -- so a second handleOverlays() call must not touch an already-attached layer.
+
+    @Test
+    public void testShouldAttachOverlayLayerWhenNotYetAttached() {
+        assertEquals(true, MapsforgeMapView.shouldAttachOverlayLayer(-1));
+    }
+
+    @Test
+    public void testShouldNotAttachOverlayLayerWhenAlreadyAttached() {
+        assertEquals(false, MapsforgeMapView.shouldAttachOverlayLayer(0));
+        assertEquals(false, MapsforgeMapView.shouldAttachOverlayLayer(2));
+    }
+
     @Test
     public void testDeviceScaleFactor() {
         // Windows: the screen resolution already contains the display scale
