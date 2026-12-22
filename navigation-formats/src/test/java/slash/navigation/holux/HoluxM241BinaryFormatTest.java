@@ -37,6 +37,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 import static java.nio.ByteOrder.LITTLE_ENDIAN;
@@ -864,5 +865,17 @@ public class HoluxM241BinaryFormatTest {
                 count++;
         assertEquals(1, count);
         assertSame(HoluxM241BinaryFormat.class, new HoluxM241BinaryFormat().getClass());
+    }
+
+    @Test
+    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws IOException {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+        try {
+            holuxWaypointStringCreatesWaypoint();
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 }

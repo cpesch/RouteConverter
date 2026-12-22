@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -434,5 +435,17 @@ public class TourExchangeFormatTest {
         assertTrue(description.contains("Na,me"), description);
         assertTrue(description.contains("x\ty z"), description);
         assertFalse(description.indexOf('\0') != -1 || description.indexOf('\uFFFE') != -1 || description.indexOf('\uD800') != -1);
+    }
+
+    @Test
+    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws IOException {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+        try {
+            unnamedItemsGetSynthesizedShortnames();
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 }

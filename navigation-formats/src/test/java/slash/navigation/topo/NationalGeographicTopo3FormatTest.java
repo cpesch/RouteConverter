@@ -35,6 +35,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
@@ -714,5 +715,17 @@ public class NationalGeographicTopo3FormatTest {
         // GPSBabel warns about a jump of more than one degree; the points are kept (F8)
         GpxRoute track = readSingle(trackFile(defaultStyles(), track(1, "T", new Bytes().point(10.5, 47.25).u8(0x88).point(12.5, 47.25))));
         assertEquals(2, track.getPositionCount());
+    }
+
+    @Test
+    public void testSynthesizedNamesHaveLatinDigitsInEveryLocale() throws IOException {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+        try {
+            testStringsEndAtTheFirstNul();
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 }

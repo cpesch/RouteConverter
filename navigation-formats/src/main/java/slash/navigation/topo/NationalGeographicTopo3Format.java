@@ -46,6 +46,7 @@ import java.util.logging.Logger;
 import static java.math.RoundingMode.HALF_EVEN;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.util.Collections.emptyList;
+import static java.util.Locale.ROOT;
 import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
@@ -379,7 +380,7 @@ public class NationalGeographicTopo3Format extends GpxBackedNavigationFormat {
 
                 int nameLength = readLength(1);
                 String name = nameLength > 0 ? readString(nameLength) : "TRK " + (i + 1);
-                String description = style != null ? String.format("Style=%s, Width=%d, Dashed=%d, Color=#%02x%02x%02x",
+                String description = style != null ? String.format(ROOT, "Style=%s, Width=%d, Dashed=%d, Color=#%02x%02x%02x",
                         style.name, style.wide, style.dash, style.color[0], style.color[1], style.color[2]) : null;
 
                 int byteCount = readLength(1);
@@ -486,7 +487,7 @@ public class NationalGeographicTopo3Format extends GpxBackedNavigationFormat {
                     // route_add_wpt() numbers a point without name across all routes
                     routePointCount++;
                     if (point.shortName == null || point.shortName.isEmpty())
-                        point.shortName = String.format("RPT%03d", routePointCount);
+                        point.shortName = String.format(ROOT, "RPT%03d", routePointCount);
                     positions.add(createPosition(point));
                 }
                 // GPSBabel delivers a route without points as an empty <rte>, which the GPX reader keeps

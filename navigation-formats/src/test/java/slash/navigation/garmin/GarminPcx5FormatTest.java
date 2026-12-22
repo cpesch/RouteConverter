@@ -34,6 +34,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.TimeZone;
 import slash.navigation.base.NavigationFormat;
 import slash.navigation.base.NavigationFormatRegistry;
@@ -673,5 +674,17 @@ public class GarminPcx5FormatTest {
         String abbreviated = GarminPcx5Format.abbreviateForLog(longLine);
         assertEquals(83, abbreviated.length());
         assertTrue(abbreviated.endsWith("..."));
+    }
+
+    @Test
+    public void writesTheTimeInLatinDigitsInEveryLocale() throws IOException {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+        try {
+            writesTheHeaderAndWaypoints();
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 }

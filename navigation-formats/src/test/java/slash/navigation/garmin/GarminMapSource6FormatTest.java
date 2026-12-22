@@ -43,6 +43,7 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
@@ -1135,5 +1136,18 @@ public class GarminMapSource6FormatTest {
         assertTrue(GarminMapSource6Format.isGdb("MsRcf\0".getBytes(ISO_8859_1)));
         assertTrue(!GarminMapSource6Format.isGdb("MsRcf".getBytes(ISO_8859_1)));
         assertTrue(!GarminMapSource6Format.isGdb("MsRcfX".getBytes(ISO_8859_1)));
+    }
+
+    @Test
+    public void testSynthesizedNamesHaveLatinDigitsInEveryLocale() throws IOException {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+        try {
+            testReadsLatin1InVersion2();
+            testWritesUnnamedPositionsAsHiddenRouteWaypoints();
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 }

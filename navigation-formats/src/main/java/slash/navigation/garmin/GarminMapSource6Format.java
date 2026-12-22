@@ -371,7 +371,7 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
                 else if (wpt.notes != null)
                     wpt.shortName = wpt.notes;
                 else
-                    wpt.shortName = String.format("WPT%03d", waypoints.size());
+                    wpt.shortName = String.format(Locale.ROOT, "WPT%03d", waypoints.size());
             }
             if (wpt.description == null || wpt.description.isEmpty()) {
                 if (wpt.notes != null)
@@ -477,7 +477,7 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
             rte.points.add(wpt);
             routePointCount++;
             if (wpt.shortName == null || wpt.shortName.isEmpty())
-                wpt.shortName = String.format("RPT%03d", routePointCount);
+                wpt.shortName = String.format(Locale.ROOT, "RPT%03d", routePointCount);
         }
 
         // gdb_add_route_waypt()
@@ -830,7 +830,7 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
                 Wpt wpt = createWpt(position);
                 waypoints.add(wpt);
                 if (wpt.shortName == null)
-                    wpt.shortName = wpt.notes != null ? wpt.notes : String.format("WPT%03d", waypoints.size());
+                    wpt.shortName = wpt.notes != null ? wpt.notes : String.format(Locale.ROOT, "WPT%03d", waypoints.size());
                 if (wpt.description == null || wpt.description.isEmpty())
                     wpt.description = wpt.notes != null ? wpt.notes : wpt.shortName;
                 normalize(wpt);
@@ -849,7 +849,7 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
                 if (!track) {
                     routePointCount++;
                     if (wpt.shortName == null || wpt.shortName.isEmpty())
-                        wpt.shortName = String.format("RPT%03d", routePointCount);
+                        wpt.shortName = String.format(Locale.ROOT, "RPT%03d", routePointCount);
                 }
                 rte.points.add(wpt);
             }

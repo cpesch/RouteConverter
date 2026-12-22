@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static java.util.Arrays.asList;
 import static java.util.Arrays.copyOf;
@@ -620,5 +621,18 @@ public class MagellanMapSendFormatTest {
         String description = routes.get(0).getPosition(0).getDescription();
         assertFalse(description.indexOf('\0') != -1 || description.indexOf('\uFFFE') != -1, description);
         assertEquals("de sc", description);
+    }
+
+    @Test
+    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws IOException {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+        try {
+            numbersRoutePointsWithoutNameAcrossAllRoutes();
+            writesWaypointFileBytes();
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 }
