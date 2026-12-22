@@ -4,7 +4,7 @@
 
 ### New features
 
-- Online maps and overlays that need a key are marked 'needs key'; choosing one opens Options → API Keys with that provider's field. Maps that work without a key but show a watermark, such as Thunderforest's, are marked 'watermark' and still switch (#500)
+- Online maps and overlays that need a key are marked 'needs key'; choosing one opens Options → API Keys with that provider's field. Maps that work without a key but show a watermark, such as Thunderforest's, are marked 'watermark' and still switch. The Maps dialog shows the same marks (#500)
 - Garmin POI (.gpi) files: the position list now takes the name of the POI collection stored in the file, for example BMW_Motorrad_v18, and saving a position list as .gpi stores its name there
 - Google Maps saved lists (Favorites, Want to go, own lists) exported by Google Takeout as CSV can now be opened, also from German Takeout exports, as can the nearby places you follow (with their address, which helps when adding coordinates); they carry no coordinates, so add them with Position > Complete… > Coordinates (places whose link has coordinates get them right away)
 - The offline map themes Biker, Dark, Indigo and Motorider that come with the map renderer can now be chosen next to Default and Osmarender
@@ -60,6 +60,7 @@
 
 ### Fixes
 
+- The map and theme lists next to the map open wide enough for the longest name; on macOS long names were cut off
 - Switching the map or removing an overlay while online map tiles were still loading over a slow connection could freeze RouteConverter for good
 - The zoom level box above the map showed three dots instead of the zoom level with the System look and feel on Windows
 - Selecting a map in the Maps dialog right after the start, before the routing data catalog has loaded, no longer crashes RouteConverter
