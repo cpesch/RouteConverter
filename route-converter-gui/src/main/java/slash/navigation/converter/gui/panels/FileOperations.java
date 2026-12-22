@@ -268,6 +268,11 @@ class FileOperations {
         }
     }
 
+    // tries all formats as opening a file does, parser.read(url) only tries some of them for .gpx, .kml and others
+    static ParserResult readPreferredByExtension(NavigationFormatParser parser, URL url) throws IOException {
+        return parser.read(url, parser.getNavigationFormatRegistry().getReadFormatsPreferredByExtension(getExtension(url)));
+    }
+
     void appendPositionList(final int row, final List<URL> urls) {
         final BaseRouteConverter r = BaseRouteConverter.getInstance();
         openExecutor.execute(() -> {
@@ -276,7 +281,7 @@ class FileOperations {
                     String path = createReadablePath(url);
 
                     NavigationFormatParser parser = new NavigationFormatParser(panel.getNavigationFormatRegistry());
-                    final ParserResult result = parser.read(url);
+                    final ParserResult result = readPreferredByExtension(parser, url);
                     if (result.isSuccessful()) {
                         log.info("Appended: " + path);
                         panel.countRead(result.getFormat());

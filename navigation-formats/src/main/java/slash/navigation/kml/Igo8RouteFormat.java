@@ -26,10 +26,13 @@ import slash.navigation.kml.binding22.*;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.prefs.Preferences;
 
 import static java.lang.Boolean.TRUE;
+import static java.util.Collections.newSetFromMap;
 import static slash.common.io.Transfer.trim;
 
 /**
@@ -64,12 +67,22 @@ public class Igo8RouteFormat extends Kml22Format {
         // the context may already hold the routes of earlier entries of the same ZIP archive:
         // only judge and drop the routes read here, keep the others
         List<KmlRoute> before = context.getRoutes();
-        extractTracks(kmlType, context);
+        try {
+            extractTracks(kmlType, context);
+        } catch (IOException | RuntimeException e) {
+            // tracks left behind would make this file an iGO8 route
+            context.removeRoutes();
+            context.appendRoutes(before);
+            throw e;
+        }
 
+        // the earlier routes may be of any format, hence no KmlRoute as the type of the loop variable
+        Set<Object> earlier = newSetFromMap(new IdentityHashMap<>());
+        earlier.addAll(before);
         List<KmlRoute> routes = new ArrayList<>();
-        for (KmlRoute route : context.getRoutes())
-            if (before.stream().noneMatch(earlier -> earlier == route))
-                routes.add(route);
+        for (Object route : context.getRoutes())
+            if (!earlier.contains(route))
+                routes.add((KmlRoute) route);
         context.removeRoutes();
         context.appendRoutes(before);
         if (routes.size() == 1) {
@@ -79,6 +92,11 @@ public class Igo8RouteFormat extends Kml22Format {
                 context.appendRoute(route);
             }
         }
+    }
+
+    // an iGO8 route has no network links: leave them to the Google Earth formats, which follow them once
+    protected void followNetworkLink(String url, ParserContext<KmlRoute> context) throws IOException {
+        throw new IOException("Not an iGO8 route: found network link " + url);
     }
 
     private String trimLineFeedsAndCommas(String line) {

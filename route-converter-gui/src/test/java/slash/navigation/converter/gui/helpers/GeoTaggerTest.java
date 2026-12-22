@@ -20,7 +20,6 @@
 package slash.navigation.converter.gui.helpers;
 
 import org.junit.jupiter.api.Test;
-import slash.common.type.CompactCalendar;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.converter.gui.models.PositionsModel;
 import slash.navigation.photo.PhotoPosition;
@@ -41,7 +40,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static slash.navigation.converter.gui.helpers.GeoTagger.notifyPositionUpdatedOnEventDispatchThread;
 import static slash.navigation.converter.gui.helpers.TagStrategy.Create_Tagged_Photo_In_Subdirectory;
-import static slash.navigation.photo.TagState.Taggable;
 
 public class GeoTaggerTest {
     @Test
@@ -85,14 +83,16 @@ public class GeoTaggerTest {
     }
 
     @Test
-    public void updateMetaDataThrowsForPhotoWithoutFileOrigin() {
-        // a photo read from a ZIP archive has no File origin of its own
-        PhotoPosition position = new PhotoPosition(Taggable, CompactCalendar.now(), "photo.jpg", null);
+    public void updateMetaDataThrowsForPhotoWithoutOrigin() {
+        // a photo read from an archive (e.g. a ZIP or KMZ) has no file of its own
+        PhotoPosition position = new PhotoPosition(1.0, 2.0, null, null, null, "photo.jpg", null,
+                null, null, null, null, null, null, null, null, null, null);
         NavigationPosition closestPositionForTagging = mock(NavigationPosition.class);
-
         GeoTagger geoTagger = new GeoTagger(null, null, null);
 
-        assertThrows(IOException.class, () ->
+        IOException exception = assertThrows(IOException.class, () ->
                 geoTagger.updateMetaData(position, closestPositionForTagging, Create_Tagged_Photo_In_Subdirectory));
+
+        assertEquals("No file for photo photo.jpg", exception.getMessage());
     }
 }
