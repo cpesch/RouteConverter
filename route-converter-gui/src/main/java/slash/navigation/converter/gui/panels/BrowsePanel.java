@@ -93,6 +93,7 @@ import static javax.swing.SwingUtilities.invokeLater;
 import static javax.swing.tree.TreeSelectionModel.CONTIGUOUS_TREE_SELECTION;
 import static slash.common.io.Directories.getRoutesDirectory;
 import static slash.common.io.Files.createReadablePath;
+import static slash.common.io.Files.getExtension;
 import static slash.navigation.base.RouteComments.createRouteDescription;
 import static slash.navigation.converter.gui.dnd.CategorySelection.categoryFlavor;
 import static slash.navigation.converter.gui.dnd.DnDHelper.extractDescription;
@@ -466,7 +467,7 @@ public class BrowsePanel implements PanelInTab {
         Double length = null;
         try {
             NavigationFormatParser parser = new NavigationFormatParser(new NavigationFormatRegistry());
-            ParserResult result = parser.read(file);
+            ParserResult result = parser.read(file, parser.getNavigationFormatRegistry().getReadFormatsPreferredByExtension(getExtension(file)));
             if (result.isSuccessful()) {
                 BaseRoute<?, ?> route = result.getTheRoute();
                 if (route != null) {

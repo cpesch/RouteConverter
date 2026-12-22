@@ -268,7 +268,7 @@ class FileOperations {
         }
     }
 
-    // tries all formats as opening a file does, parser.read(url) only tries those of the extension
+    // tries all formats as opening a file does, parser.read(url) only tries some of them for .gpx, .kml and others
     static ParserResult readPreferredByExtension(NavigationFormatParser parser, URL url) throws IOException {
         return parser.read(url, parser.getNavigationFormatRegistry().getReadFormatsPreferredByExtension(getExtension(url)));
     }
