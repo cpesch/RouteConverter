@@ -142,6 +142,7 @@
 - Names and dates that RouteConverter makes up, such as WPT001, always use the digits 0-9: when saving Garmin MapSource, Garmin PCX5 and Magellan MapSend files, and when opening TomTom POI, Holux and other MTK logger, National Geographic TOPO!, Google Timeline and FIT files; before, a language with its own digits, such as Arabic, turned them into question marks in the saved file
 - An elevation or address lookup with a GeoNames user that GeoNames rejects, for example because the web services are not enabled for it, now fails with the reason GeoNames gives; before, only an unknown user was recognized
 - iGO8 Route (.kml) files are now recognized as such and show the name of the route; before, they opened as Google Earth files with "iGO-Route/" in front of the name
+- On Windows, a downloaded map or elevation tile found again at start no longer shows as missing and gets queued for a needless re-download
 
 ## 3.8 — 2026-11-15
 
