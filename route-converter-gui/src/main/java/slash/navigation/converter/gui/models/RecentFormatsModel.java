@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.prefs.Preferences;
 
 import static java.lang.Math.min;
+import static slash.navigation.base.FormatClassNameAliases.resolve;
 
 /**
  * Collects the last saved formats.
@@ -72,9 +73,14 @@ public class RecentFormatsModel {
         return found;
     }
 
+    // formats may have moved to another package since they were remembered
+    private String getFormatClassName(char c) {
+        return resolve(preferences.get(RECENT_FORMAT_PREFERENCE + c, null));
+    }
+
     private Character findCharForFormat(String recentFormats, String format) {
         for (char c : recentFormats.toCharArray()) {
-            String found = preferences.get(RECENT_FORMAT_PREFERENCE + c, null);
+            String found = getFormatClassName(c);
             if (found != null && found.equals(format)) {
                 return c;
             }
@@ -101,11 +107,13 @@ public class RecentFormatsModel {
         List<NavigationFormat<?>> result = new ArrayList<>();
         String recentFormats = preferences.get(RECENT_FORMATS_PREFERENCE, "");
         for (char c : recentFormats.toCharArray()) {
-            String formatString = preferences.get(RECENT_FORMAT_PREFERENCE + c, null);
+            String formatString = getFormatClassName(c);
             if (formatString != null) {
                 List<NavigationFormat<BaseRoute<?, ?>>> writeFormats = navigationFormatRegistry.getWriteFormats();
                 for (NavigationFormat<BaseRoute<?, ?>> format : writeFormats) {
                     if (format.getClass().getName().equals(formatString)) {
+                        // remembered under its old and its new class name
+                        result.remove(format);
                         result.add(0, format);
                         break;
                     }

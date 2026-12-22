@@ -28,6 +28,7 @@ import slash.navigation.base.ContainerWithoutRoutesException;
 import slash.navigation.base.ParserContext;
 import slash.navigation.base.ProbeTimings;
 import slash.navigation.base.RouteCharacteristics;
+import slash.navigation.base.UnreadableFileException;
 import slash.navigation.base.Wgs84Position;
 import slash.navigation.common.NavigationPosition;
 
@@ -36,6 +37,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.logging.Logger;
@@ -44,6 +48,9 @@ import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
+import static java.lang.Math.max;
+import static java.nio.charset.StandardCharsets.ISO_8859_1;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static slash.navigation.base.RouteComments.createRouteName;
 
 /**
@@ -54,13 +61,63 @@ import static slash.navigation.base.RouteComments.createRouteName;
 
 public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
     private static final Logger log = Logger.getLogger(ZipFormat.class.getName());
+    private static final int MEGABYTE = 1024 * 1024;
     // readNBytes() needs about twice the entry size while it collects the bytes
-    static final int MAXIMUM_ENTRY_SIZE = 64 * 1024 * 1024;
+    static final int MAXIMUM_ENTRY_SIZE = 64 * MEGABYTE;
     // tests lower it to check the cap without allocating 64 MB
     static volatile int maximumEntrySize = MAXIMUM_ENTRY_SIZE;
-    private static final ThreadLocal<Integer> depth = ThreadLocal.withInitial(() -> 0);
+    // every archive in an archive takes stack and memory until its entries are read
+    static final int MAXIMUM_DEPTH = 10;
+    // zeros inflate to 1000 times their size and trying all formats on 60 MB takes about 10 seconds. Photos
+    // hardly inflate, the text of real exports 10 to 30 times: the larger of these two limits is out of reach
+    static final long MAXIMUM_UNPACKED_SIZE = 2048L * MEGABYTE;
+    static final int MAXIMUM_UNPACKED_RATIO = 50;
+    // tests lower it to check the limit without unpacking 2 GB
+    static volatile long maximumUnpackedSize = MAXIMUM_UNPACKED_SIZE;
+    private static final Charset DOS_CHARSET = findDosCharset();
+    // the archive being read, shared with the archives in it
+    private static final ThreadLocal<ArchiveState> currentArchive = new ThreadLocal<>();
     static {
         System.setProperty("sun.zip.encoding", "default");
+    }
+
+    private static class ArchiveState {
+        private final long maximumUnpackedSize;
+        private int depth;
+        private long unpackedSize;
+        // the first reason why not everything has been read
+        private String problem;
+
+        private ArchiveState(long maximumUnpackedSize) {
+            this.maximumUnpackedSize = maximumUnpackedSize;
+        }
+
+        private boolean isExhausted() {
+            return unpackedSize > maximumUnpackedSize;
+        }
+
+        private void unpacked(String entryName, long size) {
+            if (isExhausted())
+                return;
+            unpackedSize += size;
+            if (isExhausted())
+                skipped(entryName + " and what follows exceed the limit of " + maximumUnpackedSize / MEGABYTE + " MB for all unpacked entries");
+        }
+
+        private void skipped(String reason) {
+            log.warning("Skipping zip entry " + reason);
+            if (problem == null)
+                problem = reason;
+        }
+    }
+
+    private static Charset findDosCharset() {
+        for (String name : List.of("IBM850", "IBM437")) {
+            if (Charset.isSupported(name))
+                return Charset.forName(name);
+        }
+        // garbles umlauts, but reads the entries
+        return ISO_8859_1;
     }
 
     public String getName() {
@@ -92,24 +149,30 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
     }
 
     public void read(InputStream source, ParserContext<BaseRoute<?, ?>> context) throws IOException {
-        int level = depth.get();
-        depth.set(level + 1);
+        ArchiveState outerArchive = currentArchive.get();
+        File file = context.getFile();
+        ArchiveState state = outerArchive != null ? outerArchive :
+                new ArchiveState(max(maximumUnpackedSize, file != null ? file.length() * MAXIMUM_UNPACKED_RATIO : 0));
+        currentArchive.set(state);
+        state.depth++;
         int archiveRouteCountBefore = context.getRoutes().size();
-        boolean measuring = ProbeTimings.start(context.getFile() != null ? context.getFile().getName() : "ZIP archive");
+        boolean measuring = ProbeTimings.start(file != null ? file.getName() : "ZIP archive");
         try {
             // a ZIP file of its own is read through its central directory: entry sizes are known
             // even for streamed archives, and a corrupt entry does not end reading the others;
             // nested archives and other sources are read as a stream
-            File file = context.getFile();
             PhotoSidecars photoSidecars = new PhotoSidecars();
             boolean archive;
-            if (level == 0 && file != null && file.isFile() && getExtension().equals(Files.getExtension(file)))
-                archive = readFile(file, photoSidecars, context) || readStream(source, photoSidecars, context);
+            if (outerArchive == null && file != null && file.isFile() && getExtension().equals(Files.getExtension(file)))
+                archive = readFile(file, state, photoSidecars, context) || readStream(source, state, photoSidecars, context);
             else
-                archive = readStream(source, photoSidecars, context);
+                archive = readStream(source, state, photoSidecars, context);
             photoSidecars.removePhotosWithoutCoordinates(context);
 
             if (context.getRoutes().size() == archiveRouteCountBefore) {
+                // archives in an archive leave the reason to the outermost one
+                if (archive && outerArchive == null && state.problem != null)
+                    throw new UnreadableFileException("ZIP archive cannot be read: " + state.problem);
                 // a ZIP archive without routes is reported as unrecognized instead of an empty list
                 if (archive)
                     throw new ContainerWithoutRoutesException("No routes in ZIP archive " + source);
@@ -118,27 +181,29 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
         } finally {
             if (measuring)
                 ProbeTimings.finish();
-            depth.set(level);
+            state.depth--;
+            if (outerArchive == null)
+                currentArchive.remove();
         }
     }
 
     // @return false if the file has no readable central directory, e.g. a partial download
-    private boolean readFile(File file, PhotoSidecars photoSidecars, ParserContext<BaseRoute<?, ?>> context) throws IOException {
+    private boolean readFile(File file, ArchiveState state, PhotoSidecars photoSidecars, ParserContext<BaseRoute<?, ?>> context) throws IOException {
         ZipFile opened;
         try {
-            opened = new ZipFile(file);
+            opened = openZipFile(file);
         } catch (ZipException e) {
             log.info("Reading " + file + " as a stream, it has no readable central directory: " + e);
             return false;
         }
         try (ZipFile zipFile = opened) {
             Enumeration<? extends ZipEntry> entries = zipFile.entries();
-            while (entries.hasMoreElements()) {
+            while (entries.hasMoreElements() && !state.isExhausted()) {
                 ZipEntry entry = entries.nextElement();
                 if (entry.isDirectory())
                     continue;
                 try (InputStream inputStream = zipFile.getInputStream(entry)) {
-                    readEntry(entry.getName(), inputStream, photoSidecars, context);
+                    readEntry(asUnicodeName(entry.getName()), inputStream, state, photoSidecars, context);
                 } catch (IOException e) {
                     log.warning("Cannot read zip entry " + entry.getName() + " from " + file + ": " + e);
                 }
@@ -147,18 +212,45 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
         return true;
     }
 
+    // Windows Explorer writes names with umlauts in a DOS code page, which are not valid as UTF-8
+    private static ZipFile openZipFile(File file) throws IOException {
+        try {
+            return new ZipFile(file);
+        } catch (ZipException e) {
+            log.info("Cannot open " + file + " with file names in UTF-8, trying " + DOS_CHARSET + ": " + e);
+            return new ZipFile(file, DOS_CHARSET);
+        }
+    }
+
+    /**
+     * An archive does not say whether its names are in a DOS code page or in UTF-8 without the UTF-8 flag.
+     * Read in the DOS code page none fails, and those that turn out to be valid UTF-8 are UTF-8.
+     */
+    static String asUnicodeName(String name) {
+        try {
+            return UTF_8.newDecoder().decode(DOS_CHARSET.newEncoder().encode(CharBuffer.wrap(name))).toString();
+        } catch (CharacterCodingException e) {
+            return name;
+        }
+    }
+
     // @return true if the stream had at least one ZIP entry
-    private boolean readStream(InputStream source, PhotoSidecars photoSidecars, ParserContext<BaseRoute<?, ?>> context) {
+    private boolean readStream(InputStream source, ArchiveState state, PhotoSidecars photoSidecars, ParserContext<BaseRoute<?, ?>> context) {
         boolean entries = false;
-        try (ZipInputStream zip = new ZipInputStream(source)) {
+        try (ZipInputStream zip = new ZipInputStream(source, DOS_CHARSET)) {
             ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
+            while (!state.isExhausted() && (entry = zip.getNextEntry()) != null) {
                 entries = true;
+                String entryName = asUnicodeName(entry.getName());
+                if (state.depth > MAXIMUM_DEPTH) {
+                    state.skipped(entryName + " is in more than " + MAXIMUM_DEPTH + " archives inside each other");
+                    break;
+                }
                 if (entry.isDirectory())
                     continue;
                 try {
-                    readEntry(entry.getName(), zip, photoSidecars, context);
-                    zip.closeEntry();
+                    readEntry(entryName, zip, state, photoSidecars, context);
+                    skipRemainder(entryName, zip, state);
                 } catch (IOException e) {
                     // log the damaged entry; after invalid DEFLATE data the stream usually cannot find
                     // the next entry either, which the catch below reports
@@ -172,20 +264,31 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
         return entries;
     }
 
+    // unlike closeEntry() this counts what an entry larger than the cap unpacks to
+    private static void skipRemainder(String entryName, ZipInputStream zip, ArchiveState state) throws IOException {
+        byte[] buffer = new byte[8 * 1024];
+        int count;
+        while (!state.isExhausted() && (count = zip.read(buffer)) != -1)
+            state.unpacked(entryName, count);
+    }
+
     // reads the whole entry so that every format probe can reset() to its start: streamed archives
     // like Google Takeout carry the size in a data descriptor after the data, so ZipInputStream
     // reports -1 and a mark() derived from it broke reset() after 8 KB
-    private void readEntry(String entryName, InputStream inputStream, PhotoSidecars photoSidecars,
+    private void readEntry(String entryName, InputStream inputStream, ArchiveState state, PhotoSidecars photoSidecars,
                            ParserContext<BaseRoute<?, ?>> context) throws IOException {
         byte[] bytes;
         try {
             bytes = inputStream.readNBytes(maximumEntrySize + 1);
         } catch (OutOfMemoryError e) {
-            log.warning("Skipping zip entry " + entryName + ": not enough memory to read it");
+            state.skipped(entryName + " needs more memory than available");
             return;
         }
+        state.unpacked(entryName, bytes.length);
+        if (state.isExhausted())
+            return;
         if (bytes.length > maximumEntrySize) {
-            log.warning("Skipping zip entry " + entryName + " larger than " + maximumEntrySize + " bytes");
+            state.skipped(entryName + " is larger than the limit of " + maximumEntrySize / MEGABYTE + " MB");
             return;
         }
 

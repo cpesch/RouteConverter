@@ -127,6 +127,7 @@ public abstract class KmzFormat extends BaseKmlFormat {
     }
 
     public void read(InputStream source, ParserContext<KmlRoute> context) throws IOException {
+        boolean read = false;
         try (ZipInputStream zip = new ZipInputStream(source)) {
             BudgetInputStream budget = new BudgetInputStream(zip, getMaxUncompressedBytes());
             ZipEntry entry;
@@ -140,6 +141,7 @@ public abstract class KmzFormat extends BaseKmlFormat {
 
                 try {
                     delegate.read(new NotClosingUnderlyingInputStream(budget), context);
+                    read = true;
                 }
                 catch(Exception e) {
                     if (budget.exceeded)
@@ -151,7 +153,8 @@ public abstract class KmzFormat extends BaseKmlFormat {
                 zip.closeEntry();
             }
         }
-        if(context.getFormats().isEmpty())
+        // a KML file without positions is an empty position list, not a file of another format
+        if(!read && context.getFormats().isEmpty())
             throw new IOException(format("Cannot find %s format in %s", getName(), context.getFile()));
     }
 
