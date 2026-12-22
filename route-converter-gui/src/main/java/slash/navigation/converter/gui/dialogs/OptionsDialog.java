@@ -34,6 +34,7 @@ import slash.navigation.common.UnitSystem;
 import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.converter.gui.dialogs.options.ColorsOptionsPanel;
 import slash.navigation.converter.gui.helpers.MapViewImplementation;
+import slash.navigation.converter.gui.helpers.MarkIcon;
 import slash.navigation.converter.gui.helpers.RouteConverterLocales;
 import slash.navigation.converter.gui.helpers.RoutingServiceFacade;
 import slash.navigation.converter.gui.models.FixMapMode;
@@ -50,6 +51,7 @@ import slash.navigation.maps.tileserver.ApiKeyProvider;
 import slash.navigation.maps.tileserver.ApiKeyProviders;
 import slash.navigation.maps.tileserver.ApiKeyProviders.Usage;
 import slash.navigation.maps.tileserver.ApiKeyTester;
+import slash.navigation.maps.tileserver.ServiceKeyTester;
 import slash.navigation.maps.tileserver.TileServer;
 import slash.navigation.maps.tileserver.TileServerMapManager;
 import slash.navigation.routing.RoutingPreferencesModel;
@@ -69,6 +71,7 @@ import java.text.MessageFormat;
 import java.util.List;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Function;
 import java.util.logging.Logger;
 
 import static java.awt.Color.RED;
@@ -563,9 +566,11 @@ public class OptionsDialog extends SimpleDialog {
         providersPanel.setLayout(new GridLayoutManager(usages.size() + 2, 5, new Insets(0, 0, 0, 0), -1, -1));
         Border validApiKeyBorder = new JTextField().getBorder();
         addApiKeyRow(0, getBundle().getString("api-key-google"), "api-key-get-key",
-                () -> startBrowserForGoogleApiKey(this), "google", "api-key-google-hint", null, true, validApiKeyBorder);
+                () -> startBrowserForGoogleApiKey(this), "google", "api-key-google-hint",
+                key -> ServiceKeyTester.testGoogle(getGoogleMapsServer().getApiUrl(), key), true, validApiKeyBorder);
         addApiKeyRow(1, getBundle().getString("api-key-geonames"), "api-key-geonames-signup",
-                () -> startBrowserForGeonamesUserName(this), "geonames", "api-key-geonames-hint", null, false, validApiKeyBorder);
+                () -> startBrowserForGeonamesUserName(this), "geonames", "api-key-geonames-hint",
+                ServiceKeyTester::testGeoNames, false, validApiKeyBorder);
         for (int i = 0; i < usages.size(); i++) {
             Usage usage = usages.get(i);
             ApiKeyProvider provider = usage.provider();
@@ -575,19 +580,20 @@ public class OptionsDialog extends SimpleDialog {
                 nameText = "<html>" + escapeHtml(nameText) + "<br>" + escapeHtml(getBundle().getString("api-key-linz-expiry")) + "</html>";
             String signupUrl = trim(provider.signupUrl());
             addApiKeyRow(i + 2, nameText, "api-key-get-key", signupUrl != null ? () -> startBrowser(this, signupUrl) : null,
-                    provider.id(), null, provider, true, validApiKeyBorder);
+                    provider.id(), null, trim(provider.testUrl()) != null ? key -> ApiKeyTester.test(provider, key) : null,
+                    true, validApiKeyBorder);
         }
     }
 
     /**
-     * One row: name, link to get a key, key field, and for map providers a Test button and its status.
+     * One row: name, link to get a key, key field, Test button and its status.
      *
-     * @param openLink     opens the page to get a key, or null to hide the link
-     * @param hintKey      bundle key of the key field's tool tip, or null
-     * @param testProvider the map provider to test the key with, or null for no Test button
+     * @param openLink opens the page to get a key, or null to hide the link
+     * @param hintKey  bundle key of the key field's tool tip, or null
+     * @param tester   tests a key over the network, or null to disable the Test button
      */
     private void addApiKeyRow(int row, String nameText, String linkKey, Runnable openLink, String preferenceId, String hintKey,
-                              ApiKeyProvider testProvider, boolean restartMapViewOnChange, Border validApiKeyBorder) {
+                              Function<String, ApiKeyTester.Result> tester, boolean restartMapViewOnChange, Border validApiKeyBorder) {
         providersPanel.add(new JLabel(nameText), new GridConstraints(row, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
                 GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
 
@@ -610,26 +616,16 @@ public class OptionsDialog extends SimpleDialog {
         providerKeyFields.put(preferenceId, keyField);
         String hint = hintKey != null ? getBundle().getString(hintKey) : null;
 
-        JButton testButton;
-        JLabel statusLabel;
-        if (testProvider != null) {
-            testButton = new JButton(getBundle().getString("api-key-test"));
-            providersPanel.add(testButton, new GridConstraints(row, 3, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_NONE,
-                    GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-            statusLabel = new JLabel();
-            providersPanel.add(statusLabel, new GridConstraints(row, 4, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
-                    GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-            testButton.addActionListener(e -> testApiKey(testProvider, trimApiKey(keyField.getText()), testButton, statusLabel));
-        } else {
-            testButton = null;
-            statusLabel = null;
-        }
-        boolean testable = testProvider != null && trim(testProvider.testUrl()) != null;
+        JButton testButton = new JButton(getBundle().getString("api-key-test"));
+        providersPanel.add(testButton, new GridConstraints(row, 3, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_NONE,
+                GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        JLabel statusLabel = new JLabel();
+        providersPanel.add(statusLabel, new GridConstraints(row, 4, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
+                GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        testButton.addActionListener(e -> testApiKey(tester, keyField, testButton, statusLabel));
         Runnable updateTest = () -> {
-            if (testButton != null)
-                testButton.setEnabled(testable && trimApiKey(keyField.getText()) != null);
-            if (statusLabel != null)
-                statusLabel.setText("");
+            testButton.setEnabled(tester != null && trimApiKey(keyField.getText()) != null);
+            clearStatus(statusLabel);
         };
 
         // first setText then adding the listener to avoid #restartMapView() on initialization
@@ -655,25 +651,56 @@ public class OptionsDialog extends SimpleDialog {
         });
     }
 
-    private void testApiKey(ApiKeyProvider provider, String key, JButton testButton, JLabel statusLabel) {
+    private void testApiKey(Function<String, ApiKeyTester.Result> tester, JTextField keyField, JButton testButton, JLabel statusLabel) {
+        String key = trimApiKey(keyField.getText());
         if (key == null)
             return;
         testButton.setEnabled(false);
-        statusLabel.setText("");
+        clearStatus(statusLabel);
         new SwingWorker<ApiKeyTester.Result, Void>() {
             protected ApiKeyTester.Result doInBackground() {
-                return ApiKeyTester.test(provider, key);
+                return tester.apply(key);
             }
 
             protected void done() {
-                testButton.setEnabled(true);
+                String currentKey = trimApiKey(keyField.getText());
+                testButton.setEnabled(currentKey != null);
+                if (isApiKeyTestResultStale(key, currentKey))
+                    return;
                 try {
-                    statusLabel.setText(statusText(get()));
+                    showStatus(statusLabel, get());
                 } catch (InterruptedException | ExecutionException e) {
-                    statusLabel.setText(statusText(new ApiKeyTester.Result(ApiKeyTester.Status.NETWORK_ERROR, -1)));
+                    showStatus(statusLabel, new ApiKeyTester.Result(ApiKeyTester.Status.NETWORK_ERROR, -1));
                 }
             }
         }.execute();
+    }
+
+    private static void clearStatus(JLabel statusLabel) {
+        statusLabel.setIcon(null);
+        statusLabel.setText("");
+        statusLabel.setToolTipText(null);
+    }
+
+    private void showStatus(JLabel statusLabel, ApiKeyTester.Result result) {
+        clearStatus(statusLabel);
+        String text = statusText(result);
+        // screen readers read the tool tip when there is no text
+        String toolTip = result.message() != null ? text + ": " + result.message() : text;
+        switch (result.status()) {
+            case OK -> showMark(statusLabel, true, toolTip);
+            // the key itself is wrong, all other failures say nothing about it
+            case REJECTED, NOT_ACCEPTED -> showMark(statusLabel, false, toolTip);
+            default -> {
+                statusLabel.setText(text);
+                statusLabel.setToolTipText(toolTip);
+            }
+        }
+    }
+
+    private static void showMark(JLabel statusLabel, boolean valid, String toolTip) {
+        statusLabel.setIcon(new MarkIcon(valid, statusLabel.getFont().getSize()));
+        statusLabel.setToolTipText(toolTip);
     }
 
     private String statusText(ApiKeyTester.Result result) {
@@ -708,9 +735,14 @@ public class OptionsDialog extends SimpleDialog {
         keyField.requestFocusInWindow();
     }
 
-    private String trimApiKey(String string) {
+    private static String trimApiKey(String string) {
         string = trim(string);
         return string != null ? string.replaceAll("\\s+", "") : null;
+    }
+
+    // the result belongs to a key that has been changed in the meantime
+    static boolean isApiKeyTestResultStale(String testedKey, String currentKey) {
+        return !testedKey.equals(currentKey);
     }
 
     // keys are saved on every keystroke, so a key that is not a plain token is marked, not rejected

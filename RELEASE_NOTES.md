@@ -4,7 +4,7 @@
 
 ### New features
 
-- Online maps and overlays that need a key are marked 'needs key'; choosing one opens Options → API Keys with that provider's field. Maps that work without a key but show a watermark, such as Thunderforest's, are marked 'watermark' and still switch (#500)
+- Online maps and overlays that need a key are marked 'needs key'; choosing one opens Options → API Keys with that provider's field. Maps that work without a key but show a watermark, such as Thunderforest's, are marked 'watermark' and still switch. The Maps dialog shows the same marks (#500)
 - Garmin POI (.gpi) files: the position list now takes the name of the POI collection stored in the file, for example BMW_Motorrad_v18, and saving a position list as .gpi stores its name there
 - Google Maps saved lists (Favorites, Want to go, own lists) exported by Google Takeout as CSV can now be opened, also from German Takeout exports, as can the nearby places you follow (with their address, which helps when adding coordinates); they carry no coordinates, so add them with Position > Complete… > Coordinates (places whose link has coordinates get them right away)
 - The offline map themes Biker, Dark, Indigo and Motorider that come with the map renderer can now be chosen next to Default and Osmarender
@@ -23,17 +23,17 @@
 - Garmin POI (.gpi) files are read more leniently: Thai, Japanese, Chinese, Korean, Vietnamese and ASCII code pages and an unknown code page no longer decline the file, a string with the preferred language of the user is chosen from multi-language texts, texts of 32 KB and more, empty texts and description records with a plain text or a web address are read, and a broken POI or a file that ends early costs only that POI, not the whole file
 - KML and KMZ files with areas (polygons), for example drawn in Google My Maps or Google Earth, can now be opened: the outline of each area becomes a track
 - Online maps that offer high-resolution tiles now look sharp on HiDPI and Retina displays
-- Options → API Keys lists every map provider that needs a key, with a link to get a key and a Test button; Google and GeoNames share its layout
+- Options → API Keys lists every map provider that needs a key, with a link to get a key and a Test button that shows a green check mark for a working key and a red cross with the reason for a rejected one; it also tests the Google key and the GeoNames user
 
 ### Changes
 
-- Map keys are now looked up per map provider from the map catalog. RouteConverter no longer ships built-in Thunderforest or Mapbox keys: enter your own free key in Options → API Keys
+- Map keys are now looked up per map provider from the map catalog. RouteConverter no longer ships built-in Thunderforest or Mapbox keys: enter your own free key in Options → API Keys. A Thunderforest or Mapbox row of your own map catalog that already has the key in its URL keeps using that one
 - Only Internet Shortcuts (.url files with an [InternetShortcut] section) are followed to the web address they point to, and only http and https ones; links in emails, README files and other texts are no longer followed, so reading or probing a file does not access the network any more. Followed addresses, as in KML network links, time out after 10 s to connect and 30 s without data, and are not read beyond 64 MB
 - After reading a ZIP archive, the log lists the files and formats that took longest to read, to find out what makes large archives such as Google Takeout exports slow
 - Reading a large ZIP archive such as a Google Takeout export is faster: the CSV formats give up after the header line when it names no position columns, instead of parsing every row of every health-data CSV
 - Reading a large ZIP archive such as a Google Takeout export is faster: inside ZIP archives and when converting from the command line, files with an extension that names their content (.csv, .json, .gpx, .kml, .kmz, .tcx, .fit and photos as .jpg, .jpeg, .png, .heic) are only read as that kind of file and no longer tried as every other format; a misnamed file, for example a GPX file named .csv, may now be read as an empty list or not recognized there. Opening a file in the program, drag and drop and recent files still try all formats
 - Position lists read from a file inside a ZIP archive are named after that file when it has no name of its own, for example gps_location_2024-01-09 in a Google Takeout export
-- RouteConverter now runs on Java 25: the Windows, macOS, Debian and Flatpak downloads bundle it; the Linux jar needs Java 25 or later installed and says so on an older Java (#167)
+- RouteConverter now runs on Java 25: the Windows, macOS and Debian downloads bundle it, now also the portable version for Windows, which needed an installed Java before; the Linux jar needs Java 25 or later installed and says so on an older Java (#167)
 - Geocaching.com/EasyGPS (.loc) files are read and written by RouteConverter itself and no longer need GPSBabel (#384)
 - Garmin POI Database (.xcsv) files are read and written by RouteConverter itself and no longer need GPSBabel (#385)
 - Tour Exchange Format (.tef) files are read by RouteConverter itself and no longer need GPSBabel (#386)
@@ -55,11 +55,14 @@
 - Maps and overlays from the OpenStreetMap tile servers keep their tiles on disk across restarts, in the cache folder of the application directory, and download a tile again only once it is older than 7 days, as the OpenStreetMap tile usage policy asks; before, every start downloaded all tiles again
 - Opening an offline map for the first time selects a theme made for that map's provider, for example Elevate for OpenAndroMaps and the Freizeitkarte theme for Freizeitkarte maps, if it is downloaded; a theme you chose for a map or provider is kept
 - Position > Complete… > Coordinates also tries the name alone when a description like "name; note" finds nothing, and requests to the public Nominatim and Photon servers are spaced one second apart, as their usage policies ask
-- A Google Takeout Records.json export of several hundred MB to a few GB now opens without running out of memory, skips inaccurate Wi-Fi/cell fixes, keeps speed and heading, and splits into one track per day and phone instead of merging several phones into one zig-zag track; a Semantic Location History export now gets one named track per trip, for example "2021-01-05 10:12 CYCLING", instead of merging a whole day into one track, and a visit without a name now falls back to its address (#441)
+- A Google Takeout Records.json export of several hundred MB to a few GB now opens without running out of memory (unpack it from the Takeout ZIP archive first, since files larger than 64 MB inside a ZIP archive are skipped), skips inaccurate Wi-Fi/cell fixes, keeps speed and heading, and splits into one track per day and phone instead of merging several phones into one zig-zag track; a Semantic Location History export now gets one named track per trip, for example "2021-01-05 10:12 CYCLING", instead of merging a whole day into one track, and a visit without a name now falls back to its address (#441)
 - The log names every location search with the service used, the number of results and how long it took, and which service failed
+- BRouter is updated to 1.7.11: calculated routes no longer have gaps bridged by a straight line where a road crosses the border between two cells of the routing data
 
 ### Fixes
 
+- The map and theme lists next to the map open wide enough for the longest name; on macOS long names were cut off
+- On HiDPI and Retina displays the map could stop drawing until the next start, because the tiles kept in memory used it up; their number now depends on their size and the available memory
 - Switching the map or removing an overlay while online map tiles were still loading over a slow connection could freeze RouteConverter for good
 - The zoom level box above the map showed three dots instead of the zoom level with the System look and feel on Windows
 - Selecting a map in the Maps dialog right after the start, before the routing data catalog has loaded, no longer crashes RouteConverter
@@ -108,6 +111,7 @@
 - RouteConverter started from the Debian package now shows the startup splash screen, like the Linux jar does (#394)
 - The map selector and Karten > Online now show the name of each online map instead of its id and list the online maps alphabetically, also those from your own userservers.xml. Once after the update, the displayed online map falls back to OpenStreetMap and the Active ticks in Karten > Online return to their defaults (#417)
 - Show Map Overlays no longer offers overlays that the map catalog marks as inactive, such as the discontinued OpenStreetMap Hillshading (#426)
+- Debian: dates, times and numbers follow the language of the system, and files in Japanese, Chinese, Hebrew, Thai and other character sets show the right characters; the bundled Java lacked the data for both
 - Google Timeline (.json) files are read again when the Android export's first segment is a trip memory, when the file starts with a byte-order mark, and Google Takeout "Location History" exports (Records.json and Semantic Location History) are now read as well (#429)
 - Updates of the offline maps from alternativaslibres.org and osm.paws.cz are recognized: the nightly map catalog update now finds a map that is not the first file in its zip and reads map headers larger than 16 KB
 - Opening a text or web page file with many web links no longer takes minutes: the Google Maps URL and GeoHack URL readers search such files much faster. This also speeds up opening ZIP archives such as Google Takeout exports, where a single README took them seconds
