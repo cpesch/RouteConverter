@@ -222,7 +222,12 @@ public class DataSourceManager {
                     Downloadable downloadable = dataSourceService.getDownloadable(file);
                     if(downloadable != null) {
                         DataSource dataSource = downloadable.getDataSource();
-                        addOrUpdateInQueue(dataSource, downloadable);
+                        try {
+                            addOrUpdateInQueue(dataSource, downloadable);
+                        } catch (IllegalArgumentException e) {
+                            // one file that cannot be queued must not stop the scan of all others
+                            log.warning(format("Cannot add %s to queue: %s", file, e.getMessage()));
+                        }
                     } else
                         log.fine("Cannot find downloadable for " + file);
                 } else if (file.isDirectory())
@@ -249,20 +254,28 @@ public class DataSourceManager {
     static File queueTarget(Action action, File directory, String uri) {
         if (action.equals(Copy))
             return new File(directory, uri);
-        return extractDirectory(directory, uri); // Extract or Flatten, matching queueForDownload
+        return unpackDirectory(action, directory, uri); // matching queueForDownload
     }
 
     // visible for testing: where a download rebuilt from the catalog expects its fragments; for Extract
-    // and Flatten the directory queueForDownload extracts into, so they are validated where they were written
+    // and Flatten the directory they are unpacked into, so they are validated where they were written
     static List<FileAndChecksum> queueFragments(Action action, File directory, Downloadable downloadable) {
-        File fragmentDirectory = action.equals(Extract) || action.equals(Flatten) ?
-                extractDirectory(directory, downloadable.getUri()) : directory;
-        return asFragments(fragmentDirectory, downloadable.getFragments());
+        return asFragments(unpackDirectory(action, directory, downloadable.getUri()), downloadable.getFragments());
     }
 
     /**
-     * The directory a downloadable of an Extract or Flatten data source is unpacked into:
-     * the data source directory plus the directory part of its uri. Fragment keys are relative to it.
+     * The directory a downloadable is unpacked into, fragment keys are relative to it. Extract adds the
+     * directory part of the uri to the data source directory. Flatten doesn't: the elevation tiles, the
+     * only Flatten data sources, are written to and read from the data source directory itself, although
+     * their uris have a directory part like Region_04/N33W118.hgt.zip.
+     */
+    static File unpackDirectory(Action action, File directory, String uri) {
+        return action.equals(Extract) ? extractDirectory(directory, uri) : directory;
+    }
+
+    /**
+     * The directory a downloadable of an Extract data source is unpacked into:
+     * the data source directory plus the directory part of its uri.
      */
     static File extractDirectory(File directory, String uri) {
         return new File(directory, uri).getParentFile();
@@ -273,7 +286,7 @@ public class DataSourceManager {
         File directory = getApplicationDirectory(dataSource.getDirectory());
         File target = new File(directory, downloadable.getUri());
         if (action.equals(Extract) || action.equals(Flatten))
-            target = ensureDirectory(extractDirectory(directory, downloadable.getUri()));
+            target = ensureDirectory(unpackDirectory(action, directory, downloadable.getUri()));
 
         return downloadManager.queueForDownload(dataSource.getName() + ": " + downloadable.getUri(),
                 dataSource.getBaseUrl() + downloadable.getUri(), action,
