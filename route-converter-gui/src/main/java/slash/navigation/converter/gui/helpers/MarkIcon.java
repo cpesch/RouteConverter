@@ -32,14 +32,15 @@ import static java.awt.RenderingHints.VALUE_ANTIALIAS_ON;
 import static java.awt.RenderingHints.VALUE_STROKE_PURE;
 
 /**
- * A green check mark. Drawn rather than loaded, to be sharp on every display scale.
+ * A green check mark or a red cross. Drawn rather than loaded, to be sharp on every display scale.
  *
  * @author Christian Pesch
  */
 
-public record CheckMarkIcon(int size) implements Icon {
+public record MarkIcon(boolean valid, int size) implements Icon {
     // readable on light and dark backgrounds
     static final Color GREEN = new Color(46, 160, 67);
+    static final Color RED = new Color(218, 54, 51);
 
     public int getIconWidth() {
         return size;
@@ -54,12 +55,19 @@ public record CheckMarkIcon(int size) implements Icon {
         try {
             g2.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(KEY_STROKE_CONTROL, VALUE_STROKE_PURE);
-            g2.setColor(GREEN);
+            g2.setColor(valid ? GREEN : RED);
             g2.setStroke(new BasicStroke(size * 0.17f, CAP_ROUND, JOIN_ROUND));
             Path2D path = new Path2D.Double();
-            path.moveTo(x + size * 0.14, y + size * 0.55);
-            path.lineTo(x + size * 0.39, y + size * 0.80);
-            path.lineTo(x + size * 0.86, y + size * 0.22);
+            if (valid) {
+                path.moveTo(x + size * 0.14, y + size * 0.55);
+                path.lineTo(x + size * 0.39, y + size * 0.80);
+                path.lineTo(x + size * 0.86, y + size * 0.22);
+            } else {
+                path.moveTo(x + size * 0.20, y + size * 0.20);
+                path.lineTo(x + size * 0.80, y + size * 0.80);
+                path.moveTo(x + size * 0.80, y + size * 0.20);
+                path.lineTo(x + size * 0.20, y + size * 0.80);
+            }
             g2.draw(path);
         } finally {
             g2.dispose();

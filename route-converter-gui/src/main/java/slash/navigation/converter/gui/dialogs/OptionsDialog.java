@@ -33,8 +33,8 @@ import slash.navigation.common.NumberingStrategy;
 import slash.navigation.common.UnitSystem;
 import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.converter.gui.dialogs.options.ColorsOptionsPanel;
-import slash.navigation.converter.gui.helpers.CheckMarkIcon;
 import slash.navigation.converter.gui.helpers.MapViewImplementation;
+import slash.navigation.converter.gui.helpers.MarkIcon;
 import slash.navigation.converter.gui.helpers.RouteConverterLocales;
 import slash.navigation.converter.gui.helpers.RoutingServiceFacade;
 import slash.navigation.converter.gui.models.FixMapMode;
@@ -681,14 +681,22 @@ public class OptionsDialog extends SimpleDialog {
     private void showStatus(JLabel statusLabel, ApiKeyTester.Result result) {
         clearStatus(statusLabel);
         String text = statusText(result);
-        if (result.status() == ApiKeyTester.Status.OK) {
-            statusLabel.setIcon(new CheckMarkIcon(statusLabel.getFont().getSize()));
-            // screen readers read the tool tip when there is no text
-            statusLabel.setToolTipText(text);
-        } else {
-            statusLabel.setText(text);
-            statusLabel.setToolTipText(result.message());
+        // screen readers read the tool tip when there is no text
+        String toolTip = result.message() != null ? text + ": " + result.message() : text;
+        switch (result.status()) {
+            case OK -> showMark(statusLabel, true, toolTip);
+            // the key itself is wrong, all other failures say nothing about it
+            case REJECTED, NOT_ACCEPTED -> showMark(statusLabel, false, toolTip);
+            default -> {
+                statusLabel.setText(text);
+                statusLabel.setToolTipText(toolTip);
+            }
         }
+    }
+
+    private static void showMark(JLabel statusLabel, boolean valid, String toolTip) {
+        statusLabel.setIcon(new MarkIcon(valid, statusLabel.getFont().getSize()));
+        statusLabel.setToolTipText(toolTip);
     }
 
     private String statusText(ApiKeyTester.Result result) {

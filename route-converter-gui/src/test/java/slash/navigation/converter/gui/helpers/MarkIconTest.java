@@ -29,27 +29,37 @@ import static java.awt.image.BufferedImage.TYPE_INT_ARGB;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class CheckMarkIconTest {
+public class MarkIconTest {
     private static final int SIZE = 16;
     private static final int MARGIN = 4;
 
-    private static BufferedImage paint() {
+    private static BufferedImage paint(boolean valid) {
         BufferedImage image = new BufferedImage(SIZE + 2 * MARGIN, SIZE + 2 * MARGIN, TYPE_INT_ARGB);
         Graphics2D graphics = image.createGraphics();
-        new CheckMarkIcon(SIZE).paintIcon(null, graphics, MARGIN, MARGIN);
+        new MarkIcon(valid, SIZE).paintIcon(null, graphics, MARGIN, MARGIN);
         graphics.dispose();
         return image;
     }
 
     @Test
-    public void paintsGreen() {
+    public void validIsAGreenCheckMark() {
         // the lowest point of the check mark
-        assertEquals(CheckMarkIcon.GREEN.getRGB(), paint().getRGB(MARGIN + 6, MARGIN + 12));
+        assertEquals(MarkIcon.GREEN.getRGB(), paint(true).getRGB(MARGIN + 6, MARGIN + 12));
+    }
+
+    @Test
+    public void invalidIsARedCross() {
+        // where the two lines cross
+        assertEquals(MarkIcon.RED.getRGB(), paint(false).getRGB(MARGIN + 8, MARGIN + 8));
     }
 
     @Test
     public void staysWithinItsSize() {
-        BufferedImage image = paint();
+        assertStaysWithinItsSize(paint(true));
+        assertStaysWithinItsSize(paint(false));
+    }
+
+    private static void assertStaysWithinItsSize(BufferedImage image) {
         for (int y = 0; y < image.getHeight(); y++)
             for (int x = 0; x < image.getWidth(); x++) {
                 boolean inside = x >= MARGIN && x < MARGIN + SIZE && y >= MARGIN && y < MARGIN + SIZE;

@@ -100,9 +100,7 @@ public final class ServiceKeyTester {
     private static Result fetch(String url, String key, Fetcher fetcher, Classifier classifier) {
         try {
             Result result = classifier.classify(fetcher.fetch(url, null));
-            // the message is shown to the user, who may share a screenshot
-            return result.message() != null && result.message().contains(key) ?
-                    new Result(result.status(), result.statusCode()) : result;
+            return new Result(result.status(), result.statusCode(), withoutKey(result.message(), key));
         } catch (IOException e) {
             return new Result(Status.NETWORK_ERROR, -1);
         } catch (InterruptedException e) {
@@ -111,10 +109,21 @@ public final class ServiceKeyTester {
         }
     }
 
+    // Google quotes the key in some messages; they are shown to the user, who may share a screenshot
+    private static String withoutKey(String message, String key) {
+        return message != null ? message.replace(key, "\u2026").replace(URLEncoder.encode(key, UTF_8), "\u2026") : null;
+    }
+
+    // a failure without a status in the XML, for example an HTML error page
+    private static Result classifyHttp(String prefix, Response response) {
+        Result result = classify(response.statusCode(), false, null, null);
+        return new Result(result.status(), result.statusCode(), prefix + "HTTP " + response.statusCode());
+    }
+
     static Result classifyGoogle(String apiType, Response response) {
         StatusHandler xml = parse(response.body());
         if (xml == null || xml.status == null)
-            return classify(response.statusCode(), false, null, null);
+            return classifyHttp(apiType + ": ", response);
 
         String message = apiType + ": " + (xml.errorMessage != null ? xml.errorMessage : xml.status);
         return switch (xml.status) {
@@ -128,11 +137,10 @@ public final class ServiceKeyTester {
     // the codes are listed at https://www.geonames.org/export/webservice-exception.html
     static Result classifyGeoNames(Response response) {
         StatusHandler xml = parse(response.body());
-        if (xml == null)
-            return classify(response.statusCode(), false, null, null);
-        if (xml.code == null)
-            return response.statusCode() == 200 && "geonames".equals(xml.root) ?
-                    new Result(Status.OK, 200) : new Result(Status.ERROR, response.statusCode());
+        if (xml != null && xml.code == null && response.statusCode() == 200 && "geonames".equals(xml.root))
+            return new Result(Status.OK, 200);
+        if (xml == null || xml.code == null)
+            return classifyHttp("", response);
 
         return switch (xml.code) {
             // unknown user, or the user has not enabled the web services on the GeoNames account page

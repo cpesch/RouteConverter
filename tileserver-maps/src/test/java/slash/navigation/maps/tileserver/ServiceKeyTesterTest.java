@@ -30,7 +30,6 @@ import java.util.List;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static slash.navigation.maps.tileserver.ApiKeyTester.Status.ERROR;
 import static slash.navigation.maps.tileserver.ApiKeyTester.Status.NETWORK_ERROR;
 import static slash.navigation.maps.tileserver.ApiKeyTester.Status.OK;
@@ -99,13 +98,20 @@ public class ServiceKeyTesterTest {
     @Test
     public void googleOtherAnswersAreErrors() {
         assertEquals(new Result(ERROR, 200, "elevation: UNKNOWN_ERROR"), testGoogle(GOOGLE, KEY, fetcher(google("UNKNOWN_ERROR", null))));
-        assertEquals(new Result(ERROR, 500), testGoogle(GOOGLE, KEY, fetcher(response(500, "<html><p>broken</html>"))));
-        assertEquals(new Result(ERROR, 200), testGoogle(GOOGLE, KEY, fetcher(response(200, ""))));
+        assertEquals(new Result(ERROR, 500, "elevation: HTTP 500"), testGoogle(GOOGLE, KEY, fetcher(response(500, "<html><p>broken</html>"))));
+        assertEquals(new Result(ERROR, 200, "elevation: HTTP 200"), testGoogle(GOOGLE, KEY, fetcher(response(200, ""))));
     }
 
     @Test
-    public void messageWithTheKeyIsDropped() {
-        assertNull(testGoogle(GOOGLE, KEY, fetcher(google("REQUEST_DENIED", "Key fake+key is invalid"))).message());
+    public void messageNeverShowsTheKey() {
+        assertEquals("elevation: Consumer 'api_key:\u2026' (\u2026) has been suspended", testGoogle(GOOGLE, KEY,
+                fetcher(google("REQUEST_DENIED", "Consumer 'api_key:fake+key' (fake%2Bkey) has been suspended"))).message());
+    }
+
+    @Test
+    public void googleRejectionWithoutXmlNamesTheHttpStatus() {
+        assertEquals(new Result(REJECTED, 403, "elevation: HTTP 403"),
+                testGoogle(GOOGLE, KEY, fetcher(response(403, "<html><p>Forbidden</html>"))));
     }
 
     @Test
@@ -131,8 +137,8 @@ public class ServiceKeyTesterTest {
     public void geoNamesOtherAnswersAreErrors() {
         assertEquals(new Result(ERROR, 22, "overloaded"), testGeoNames("user", fetcher(geoNames(200, "overloaded", 22))));
         // for example the login page of a hotel network
-        assertEquals(new Result(ERROR, 200), testGeoNames("user", fetcher(response(200, "<html><body>Login</body></html>"))));
-        assertEquals(new Result(REJECTED, 401), testGeoNames("user", fetcher(response(401, "ERR:10:invalid user"))));
+        assertEquals(new Result(ERROR, 200, "HTTP 200"), testGeoNames("user", fetcher(response(200, "<html><body>Login</body></html>"))));
+        assertEquals(new Result(REJECTED, 401, "HTTP 401"), testGeoNames("user", fetcher(response(401, "ERR:10:invalid user"))));
     }
 
     @Test
