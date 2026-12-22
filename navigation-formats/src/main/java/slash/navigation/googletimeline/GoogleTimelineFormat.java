@@ -40,6 +40,7 @@ import static java.util.Calendar.DAY_OF_MONTH;
 import static java.util.Calendar.MONTH;
 import static java.util.Calendar.YEAR;
 import static java.util.Collections.sort;
+import static java.util.Locale.ROOT;
 import static slash.common.io.Transfer.UTF8_ENCODING;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
@@ -478,7 +479,7 @@ public class GoogleTimelineFormat extends SimpleFormat<Wgs84Route> {
         int year = calendar.get(YEAR);
         int month = calendar.get(MONTH) + 1; // Calendar.MONTH is 0-based
         int dayOfMonth = calendar.get(DAY_OF_MONTH);
-        return String.format("%04d-%02d-%02d", year, month, dayOfMonth);
+        return String.format(ROOT, "%04d-%02d-%02d", year, month, dayOfMonth);
     }
 
     private String formatRouteName(CompactCalendar firstDay, CompactCalendar lastDay) {
@@ -855,7 +856,7 @@ public class GoogleTimelineFormat extends SimpleFormat<Wgs84Route> {
         }
 
         Calendar calendar = start.getCalendar();
-        String timestamp = String.format("%04d-%02d-%02d %02d:%02d",
+        String timestamp = String.format(ROOT, "%04d-%02d-%02d %02d:%02d",
                 calendar.get(YEAR), calendar.get(MONTH) + 1, calendar.get(DAY_OF_MONTH),
                 calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE));
         return hasActivityType ? timestamp + " " + activityType : timestamp;

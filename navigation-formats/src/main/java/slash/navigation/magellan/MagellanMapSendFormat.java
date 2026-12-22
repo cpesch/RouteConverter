@@ -466,7 +466,9 @@ public class MagellanMapSendFormat extends GpxBackedNavigationFormat {
                 start++;
             string = string.substring(start);
 
-            string = replaceConstants(string);
+            // unlike GPSBabel only to shorten a name: Hill two fits and keeps its number word
+            if (string.length() > targetLength)
+                string = replaceConstants(string);
 
             // eliminate characters on the blacklist
             int lengthBeforeBlacklist = string.length();

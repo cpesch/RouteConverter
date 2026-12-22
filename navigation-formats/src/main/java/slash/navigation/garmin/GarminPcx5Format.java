@@ -465,14 +465,14 @@ public class GarminPcx5Format extends GpxBackedNavigationFormat {
                     gpsu = line.contains("GPSU");
                     break;
                 case 'F': {
-                    String lower = line.toLowerCase();
+                    String lower = line.toLowerCase(ROOT);
                     commentColumn = lower.indexOf("comment");
                     latitudeColumn = lower.indexOf("latitude");
                     longitudeColumn = lower.indexOf("longitude");
                     break;
                 }
                 case 'M':
-                    if (!line.toUpperCase().contains("WGS 84"))
+                    if (!line.toUpperCase(ROOT).contains("WGS 84"))
                         log.info("Ignoring datum line '" + abbreviateForLog(line) + "', assuming WGS 84");
                     break;
                 default:

@@ -714,4 +714,16 @@ public class GarminPcx5FormatTest {
         assertEquals(-90.0, positions.get(1).getLatitude(), 1e-9);
         assertEquals(-180.0, positions.get(1).getLongitude(), 1e-9);
     }
+
+    @Test
+    public void readsTheFormatLineInTheTurkishLocale() throws IOException {
+        // LATITUDE in lower case has dotless i there
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            readsCoordinatesFromTheColumnsOfTheFormatLine();
+        } finally {
+            Locale.setDefault(previous);
+        }
+    }
 }

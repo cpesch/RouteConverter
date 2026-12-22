@@ -560,7 +560,8 @@ public class MagellanMapSendFormatTest {
         assertEquals("Waypnt12", shortNames.mkshort("Waypoint 12"));
         assertEquals("Th Old M", shortNames.mkshort("The Old Mill"));
         // number words at the end are replaced
-        assertEquals("Hill 2", shortNames.mkshort("Hill two"));
+        assertEquals("Hill two", shortNames.mkshort("Hill two"));
+        assertEquals("Camp 7", shortNames.mkshort("Camp Seven"));
         // leading whitespace, the bad characters "$.,'!- and repeated blanks are removed
         assertEquals("Café Bar", shortNames.mkshort("  Café, \"Bar\"!"));
         assertEquals("a b", shortNames.mkshort("a  b"));

@@ -32,6 +32,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -1115,5 +1116,16 @@ public class GoogleTimelineFormatTest {
 
     private ParserContext<Wgs84Route> createParserContext() {
         return new ParserContextImpl<>(new java.io.File("test.json"), null);
+    }
+
+    @Test
+    public void testCreateSegmentNameHasLatinDigitsInEveryLocale() {
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
+        try {
+            testCreateSegmentNameStartTimeOnly();
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 }
