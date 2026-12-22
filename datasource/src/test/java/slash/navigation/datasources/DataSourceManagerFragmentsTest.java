@@ -68,6 +68,15 @@ public class DataSourceManagerFragmentsTest {
                         </fragment>
                     </map>
                 </datasource>
+                <datasource id="srtm1" name="NASA SRTM 1"
+                            baseUrl="https://static.routeconverter.com/srtm/version2_1/SRTM1/" directory="srtm1" action="Flatten">
+                    <file uri="Region_04/N33W118.hgt.zip">
+                        <checksum contentLength="1" lastModified="2026-01-10T05:38:58Z" sha1="E"/>
+                        <fragment key="N33W118.hgt">
+                            <checksum contentLength="1" lastModified="2026-01-10T05:38:58Z" sha1="F"/>
+                        </fragment>
+                    </file>
+                </datasource>
             </catalog>
             """;
 
@@ -131,21 +140,13 @@ public class DataSourceManagerFragmentsTest {
     }
 
     @Test
-    public void flattenUsesTheExtractDirectoryLikeExtract() {
-        Downloadable downloadable = service.getDownloadable("https://static.routeconverter.com/themes/TOTM_2026_01_10.zip");
-        File directory = new File(root, "dir");
-        assertEquals(directory, queueTarget(Flatten, directory, downloadable.getUri()));
-        assertEquals(new File(root, "dir/TOTM/Totm.xml"), queueFragments(Flatten, directory, downloadable).get(0).getFile());
-    }
-
-    @Test
-    public void flattenWithAUriDirectoryMatchesQueueForDownload() {
+    public void flattenIgnoresTheUriDirectory() {
+        // elevation tiles are read from the data source directory itself, there is no Region_04 below it
         Downloadable downloadable = service.getDownloadable(
-                "https://ftp.gwdg.de/pub/misc/openstreetmap/openandromaps/mapsV5/europe/Germany.zip");
-        File directory = new File(root, "maps/openandromaps5");
-        assertEquals(new File(root, "maps/openandromaps5/europe"), queueTarget(Flatten, directory, downloadable.getUri()));
-        assertEquals(new File(root, "maps/openandromaps5/europe/Germany_oam.osm.map"),
-                queueFragments(Flatten, directory, downloadable).get(0).getFile());
+                "https://static.routeconverter.com/srtm/version2_1/SRTM1/Region_04/N33W118.hgt.zip");
+        File directory = new File(root, "srtm1");
+        assertEquals(directory, queueTarget(Flatten, directory, downloadable.getUri()));
+        assertEquals(new File(root, "srtm1/N33W118.hgt"), queueFragments(Flatten, directory, downloadable).get(0).getFile());
     }
 
     @Test
