@@ -180,9 +180,14 @@ jobs:
           unzip -p RouteConverterLinux/target/RouteConverterLinux.jar \
             slash/navigation/converter/gui/RouteConverter.png > deb-input/splash.png
           test -s deb-input/splash.png || { echo "::error::splash image missing from RouteConverterLinux.jar"; exit 1; }
+          # Without --add-modules jpackage takes only the modules the jar references
+          # statically: no jdk.localedata (US date and number formats) and no
+          # jdk.charsets (Shift_JIS, Big5, windows-1255, ... files unreadable).
+          MODULES="$(grep -vE '^[[:space:]]*(#|$)' scripts/jre-modules.txt | tr -d '[:blank:]' | paste -sd, -)"
           # shellcheck disable=SC2016  # literal $APPDIR is intended
           jpackage \
             --type deb \
+            --add-modules "$MODULES" \
             --name RouteConverter \
             --input deb-input \
             --main-jar RouteConverterLinux.jar \
@@ -199,6 +204,22 @@ jobs:
             --linux-app-category utils \
             --dest deb-dist
           ls -la deb-dist/
+      - name: Verify the Java bundled in the .deb
+        # Compares the modules in the package with scripts/jre-modules.txt, as
+        # _build-windows.yml does for the Windows JRE: a missing locale or
+        # charset module throws nothing, so nobody would notice. The package has
+        # no bin/java; its 'release' file lists the modules.
+        run: |
+          set -euo pipefail
+          dpkg-deb -x deb-dist/*.deb deb-check
+          release="$(find deb-check -path '*/lib/runtime/release')"
+          [[ -f "$release" ]] || { echo "::error::no lib/runtime/release in the .deb"; exit 1; }
+          actual="$(sed -n 's/^MODULES="\(.*\)"$/\1/p' "$release" | tr ' ' '\n' | LC_ALL=C sort -u)"
+          expected="$(grep -vE '^[[:space:]]*(#|$)' scripts/jre-modules.txt | tr -d '[:blank:]' | LC_ALL=C sort -u)"
+          missing="$(LC_ALL=C comm -23 <(echo "$expected") <(echo "$actual") | tr '\n' ' ')"
+          [[ -z "${missing// /}" ]] || { echo "::error::the Java in the .deb lacks modules: $missing"; exit 1; }
+          echo "OK: all $(wc -l <<< "$expected") modules of scripts/jre-modules.txt are in the .deb"
+          rm -rf deb-check
       - name: Stage artefacts
         run: |
           mkdir -p artefacts

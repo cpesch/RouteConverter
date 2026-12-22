@@ -19,8 +19,10 @@
 */
 package slash.navigation.maps.tileserver;
 
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import slash.navigation.maps.tileserver.ApiKeyTester.Fetcher;
+import slash.navigation.maps.tileserver.ApiKeyTester.HttpFetcher;
 import slash.navigation.maps.tileserver.ApiKeyTester.Response;
 import slash.navigation.maps.tileserver.ApiKeyTester.Result;
 
@@ -28,6 +30,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -36,6 +39,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static slash.navigation.maps.tileserver.ApiKeyTester.Status.ERROR;
 import static slash.navigation.maps.tileserver.ApiKeyTester.Status.NETWORK_ERROR;
@@ -199,5 +203,60 @@ public class ApiKeyTesterTest {
         };
         ApiKeyProvider provider = provider("query", "apikey", null, "https://tiles.example.org/1/2/3.png", false);
         assertEquals(new Result(NETWORK_ERROR, -1), ApiKeyTester.test(provider, KEY, failing));
+    }
+
+    @Test
+    public void testHttpFetcherReturnsStatusBodyAndSendsAuthorization() throws IOException {
+        List<String> authorizations = new ArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            authorizations.add(path + " " + exchange.getRequestHeaders().getFirst("Authorization"));
+            byte[] body = path.equals("/empty") ? new byte[0] : path.getBytes(StandardCharsets.UTF_8);
+            if (path.equals("/moved"))
+                exchange.getResponseHeaders().add("Location", "/tile");
+            int status = switch (path) {
+                case "/tile" -> 200;
+                case "/moved" -> 302;
+                default -> 403;
+            };
+            exchange.sendResponseHeaders(status, body.length > 0 ? body.length : -1);
+            if (body.length > 0)
+                exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+            HttpFetcher fetcher = new HttpFetcher();
+
+            Response tile = fetcher.fetch(base + "/tile", "Basic abc");
+            assertEquals(200, tile.statusCode());
+            assertEquals("/tile", new String(tile.body(), StandardCharsets.UTF_8));
+
+            Response rejected = fetcher.fetch(base + "/rejected", null);
+            assertEquals(403, rejected.statusCode());
+            assertEquals("/rejected", new String(rejected.body(), StandardCharsets.UTF_8));
+
+            Response empty = fetcher.fetch(base + "/empty", null);
+            assertEquals(403, empty.statusCode());
+            assertEquals(0, empty.body().length);
+
+            assertEquals(200, fetcher.fetch(base + "/moved", null).statusCode());
+            // with an Authorization header a redirect is not followed
+            assertEquals(302, fetcher.fetch(base + "/moved", "Basic abc").statusCode());
+
+            assertEquals(List.of("/tile Basic abc", "/rejected null", "/empty null", "/moved null", "/tile null", "/moved Basic abc"), authorizations);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void testHttpFetcherHidesInvalidUrl() {
+        for (String url : List.of("https://tiles.example.org/a b?key=secret", "tiles?key=secret", "nope://tiles?key=secret")) {
+            IOException e = assertThrows(IOException.class, () -> new HttpFetcher().fetch(url, null));
+            assertEquals("Invalid test URL", e.getMessage());
+        }
     }
 }
