@@ -66,8 +66,11 @@ public abstract class KmlFormat extends BaseKmlFormat {
     static final String TRACK_LINE_STYLE = "trackStyle";
     static final String WAYPOINT_STYLE = "waypointStyle";
 
-    // why network links of the file being read could not be followed
-    private final List<Exception> networkLinkFailures = new ArrayList<>();
+    // why network links of the file being read could not be followed; one list per nested
+    // extractWithNetworkLinks() call, since a network link can lead to another document handled
+    // by this same format instance, reentering extractWithNetworkLinks() before the outer call
+    // returns -- a plain instance field would have the inner call's clear() wipe the outer's failures
+    private final ThreadLocal<Deque<List<Exception>>> networkLinkFailures = ThreadLocal.withInitial(ArrayDeque::new);
 
     public String getExtension() {
         return ".kml";
@@ -249,7 +252,9 @@ public abstract class KmlFormat extends BaseKmlFormat {
             context.parse(url);
         } catch (IOException | RuntimeException e) {
             log.warning("Cannot follow network link: " + e);
-            networkLinkFailures.add(e);
+            Deque<List<Exception>> stack = networkLinkFailures.get();
+            if (!stack.isEmpty())
+                stack.peek().add(e);
         }
     }
 
@@ -263,11 +268,17 @@ public abstract class KmlFormat extends BaseKmlFormat {
      * could not be followed: it is not an empty position list.
      */
     protected void extractWithNetworkLinks(ParserContext<KmlRoute> context, TrackExtractor extractor) throws IOException {
-        networkLinkFailures.clear();
-        int routeCountBefore = context.getRoutes().size();
-        extractor.extract();
-        if (!networkLinkFailures.isEmpty() && context.getRoutes().size() == routeCountBefore)
-            throw new IOException("Found only network links that cannot be followed", networkLinkFailures.get(0));
+        Deque<List<Exception>> stack = networkLinkFailures.get();
+        List<Exception> failures = new ArrayList<>();
+        stack.push(failures);
+        try {
+            int routeCountBefore = context.getRoutes().size();
+            extractor.extract();
+            if (!failures.isEmpty() && context.getRoutes().size() == routeCountBefore)
+                throw new IOException("Found only network links that cannot be followed", failures.get(0));
+        } finally {
+            stack.pop();
+        }
     }
 
     /**
