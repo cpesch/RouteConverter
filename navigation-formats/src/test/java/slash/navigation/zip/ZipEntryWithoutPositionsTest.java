@@ -22,23 +22,31 @@ package slash.navigation.zip;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import slash.navigation.base.BaseRoute;
+import slash.navigation.base.NavigationFormat;
 import slash.navigation.base.NavigationFormatParser;
 import slash.navigation.base.NavigationFormatRegistry;
 import slash.navigation.base.ParserContextImpl;
 import slash.navigation.base.ParserResult;
 import slash.navigation.base.Wgs84Route;
+import slash.navigation.excel.MicrosoftExcel2008Format;
 import slash.navigation.geojson.GeoJsonFormat;
 import slash.navigation.kml.Kml22Format;
+import slash.navigation.kml.Kmz20Format;
+import slash.navigation.kml.Kmz21Format;
+import slash.navigation.kml.Kmz22BetaFormat;
+import slash.navigation.kml.Kmz22Format;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
 import static java.util.Arrays.asList;
 import static java.util.stream.Collectors.toList;
@@ -128,5 +136,52 @@ public class ZipEntryWithoutPositionsTest {
         assertTrue(result.isSuccessful());
         assertEquals(asList("D", "gps_location_2024-01-09"),
                 result.getAllRoutes().stream().map(BaseRoute::getName).sorted().collect(toList()));
+    }
+
+    private File writeEmptyPositionList(NavigationFormat<?> format) throws IOException {
+        File file = File.createTempFile("zipentrywithoutpositions", format.getExtension());
+        files.add(file);
+        parser.write(format.createRoute(Waypoints, "Empty", new ArrayList<>()), format, file);
+        return file;
+    }
+
+    @Test
+    public void emptyPositionListOfAZipBasedFormatIsReadAgain() throws IOException {
+        for (NavigationFormat<?> format : List.of(new Kmz22Format(), new Kmz22BetaFormat(), new Kmz21Format(), new Kmz20Format(), new MicrosoftExcel2008Format())) {
+            File file = writeEmptyPositionList(format);
+            NavigationFormatRegistry registry = parser.getNavigationFormatRegistry();
+            // opening it, opening it after it has been saved, converting it on the command line
+            for (List<? extends NavigationFormat<?>> formats : List.of(registry.getReadFormatsPreferredByExtension(format.getExtension()),
+                    registry.getReadFormatsWithPreferredFormat(format), registry.getReadFormatsForExtension(format.getExtension()))) {
+                ParserResult result = parser.read(file, formats);
+                assertTrue(result.isSuccessful(), format.getName());
+                assertEquals(format.getClass(), result.getFormat().getClass());
+                assertEquals(0, result.getTheRoute().getPositionCount());
+            }
+        }
+    }
+
+    @Test
+    public void emptyKmlIsAnEmptyPositionListInAKmzButNotInAZip() throws IOException {
+        String kml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
+                "<kml xmlns=\"http://www.opengis.net/kml/2.2\"><Document><name>D</name></Document></kml>\n";
+        File zip = zip("doc.kml", kml);
+        assertFalse(parser.read(zip).isSuccessful());
+
+        File kmz = File.createTempFile("zipentrywithoutpositions", ".kmz");
+        files.add(kmz);
+        Files.copy(zip.toPath(), kmz.toPath(), REPLACE_EXISTING);
+        ParserResult result = parser.read(kmz, parser.getNavigationFormatRegistry().getReadFormatsPreferredByExtension(".kmz"));
+        assertTrue(result.isSuccessful());
+        assertEquals(Kmz22Format.class, result.getFormat().getClass());
+        assertEquals(0, result.getTheRoute().getPositionCount());
+    }
+
+    @Test
+    public void archiveWithoutKmlNamedKmzIsNotRecognized() throws IOException {
+        File kmz = File.createTempFile("zipentrywithoutpositions", ".kmz");
+        files.add(kmz);
+        Files.copy(zip("README.txt", README_TXT).toPath(), kmz.toPath(), REPLACE_EXISTING);
+        assertFalse(parser.read(kmz, parser.getNavigationFormatRegistry().getReadFormatsPreferredByExtension(".kmz")).isSuccessful());
     }
 }

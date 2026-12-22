@@ -20,9 +20,13 @@
 package slash.navigation.converter.gui.helpers;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import slash.navigation.common.DistanceAndTime;
 import slash.navigation.converter.gui.models.RouteDistanceAndTimeCache;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -32,6 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -211,5 +216,18 @@ public class LocalRouteDistanceAndTimeFillerTest {
         executor.runAll();
         assertEquals(RESULT, cache.getDistanceAndTime("url"));
         assertEquals(2, calls.get());
+    }
+
+    @Test
+    public void routeWithAMisleadingExtensionIsParsed(@TempDir Path directory) throws IOException {
+        Path file = directory.resolve("track.gpx");
+        Files.writeString(file, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>Track</name><LineString>
+                <coordinates>10.0,50.0,0 10.0,50.1,0</coordinates></LineString></Placemark></Document></kml>
+                """);
+        DistanceAndTime result = LocalRouteDistanceAndTimeFiller.parseLocalRoute(file.toUri().toString());
+        assertNotNull(result);
+        assertEquals(11100.0, result.distance(), 100.0);
     }
 }
