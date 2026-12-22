@@ -4,7 +4,7 @@
 
 ### New features
 
-- Online maps and overlays that need a key are marked 'needs key'; choosing one opens Options → API Keys with that provider's field. Maps that work without a key but show a watermark, such as Thunderforest's, are marked 'watermark' and still switch (#500)
+- Online maps and overlays that need a key are marked 'needs key'; choosing one opens Options → API Keys with that provider's field. Maps that work without a key but show a watermark, such as Thunderforest's, are marked 'watermark' and still switch. The Maps dialog shows the same marks (#500)
 - Garmin POI (.gpi) files: the position list now takes the name of the POI collection stored in the file, for example BMW_Motorrad_v18, and saving a position list as .gpi stores its name there
 - Google Maps saved lists (Favorites, Want to go, own lists) exported by Google Takeout as CSV can now be opened, also from German Takeout exports, as can the nearby places you follow (with their address, which helps when adding coordinates); they carry no coordinates, so add them with Position > Complete… > Coordinates (places whose link has coordinates get them right away)
 - The offline map themes Biker, Dark, Indigo and Motorider that come with the map renderer can now be chosen next to Default and Osmarender
@@ -23,7 +23,7 @@
 - Garmin POI (.gpi) files are read more leniently: Thai, Japanese, Chinese, Korean, Vietnamese and ASCII code pages and an unknown code page no longer decline the file, a string with the preferred language of the user is chosen from multi-language texts, texts of 32 KB and more, empty texts and description records with a plain text or a web address are read, and a broken POI or a file that ends early costs only that POI, not the whole file
 - KML and KMZ files with areas (polygons), for example drawn in Google My Maps or Google Earth, can now be opened: the outline of each area becomes a track
 - Online maps that offer high-resolution tiles now look sharp on HiDPI and Retina displays
-- Options → API Keys lists every map provider that needs a key, with a link to get a key and a Test button; Google and GeoNames share its layout
+- Options → API Keys lists every map provider that needs a key, with a link to get a key and a Test button that shows a green check mark for a working key and a red cross with the reason for a rejected one; it also tests the Google key and the GeoNames user
 
 ### Changes
 
@@ -60,6 +60,7 @@
 
 ### Fixes
 
+- The map and theme lists next to the map open wide enough for the longest name; on macOS long names were cut off
 - On HiDPI and Retina displays the map could stop drawing until the next start, because the tiles kept in memory used it up; their number now depends on their size and the available memory
 - Switching the map or removing an overlay while online map tiles were still loading over a slow connection could freeze RouteConverter for good
 - The zoom level box above the map showed three dots instead of the zoom level with the System look and feel on Windows
