@@ -95,6 +95,7 @@
 - Photos in a Google Takeout ZIP archive are now placed from the JSON file Google writes next to each photo (IMG_1.jpg.json), since Google removes the GPS data from most photos; photos without any location no longer show up as position lists without coordinates
 - Clicking on the map no longer fails with an error while a position marker has no place on the screen yet
 - Downloaded offline maps and themes that are unpacked into a folder, for example from RouteConverter Themes or OpenAndroMaps, no longer show as Outdated after RouteConverter restarts, and restarting such a download no longer ends in a file error
+- The Downloads dialog shows the size and date of downloads that are unpacked into a folder, such as themes and elevation data, instead of question marks
 - A map or theme that was removed from the server no longer stays in the list of downloadable maps and themes until the next start
 - A KML file with network links, one of which cannot be followed, opens with all its own positions and the other links in its own format; before, it was taken for an iGO8 route and the positions after the link were lost. Network links to local files and network shares are no longer followed, only http and https ones
 - A ZIP archive with several KML files no longer loses the positions of the first file and shows those of a later file twice
