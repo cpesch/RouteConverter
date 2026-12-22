@@ -45,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.common.TestCase.runInLocale;
 import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
 
@@ -438,14 +439,8 @@ public class TourExchangeFormatTest {
     }
 
     @Test
-    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws IOException {
+    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws Throwable {
         // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
-        Locale previous = Locale.getDefault();
-        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
-        try {
-            unnamedItemsGetSynthesizedShortnames();
-        } finally {
-            Locale.setDefault(previous);
-        }
+        runInLocale(Locale.forLanguageTag("ar-EG"), this::unnamedItemsGetSynthesizedShortnames);
     }
 }

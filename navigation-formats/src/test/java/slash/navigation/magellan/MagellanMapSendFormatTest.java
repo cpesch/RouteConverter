@@ -46,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.common.TestCase.runInLocale;
 import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
@@ -625,15 +626,11 @@ public class MagellanMapSendFormatTest {
     }
 
     @Test
-    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws IOException {
+    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws Throwable {
         // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
-        Locale previous = Locale.getDefault();
-        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
-        try {
+        runInLocale(Locale.forLanguageTag("ar-EG"), () -> {
             numbersRoutePointsWithoutNameAcrossAllRoutes();
             writesWaypointFileBytes();
-        } finally {
-            Locale.setDefault(previous);
-        }
+        });
     }
 }

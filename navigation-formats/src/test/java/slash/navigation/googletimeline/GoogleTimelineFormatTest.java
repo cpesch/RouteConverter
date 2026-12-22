@@ -39,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static slash.common.TestCase.runInLocale;
 import static slash.common.io.Transfer.UTF8_ENCODING;
 
 /**
@@ -1119,13 +1120,7 @@ public class GoogleTimelineFormatTest {
     }
 
     @Test
-    public void testCreateSegmentNameHasLatinDigitsInEveryLocale() {
-        Locale previous = Locale.getDefault();
-        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
-        try {
-            testCreateSegmentNameStartTimeOnly();
-        } finally {
-            Locale.setDefault(previous);
-        }
+    public void testCreateSegmentNameHasLatinDigitsInEveryLocale() throws Throwable {
+        runInLocale(Locale.forLanguageTag("ar-EG"), this::testCreateSegmentNameStartTimeOnly);
     }
 }

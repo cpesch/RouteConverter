@@ -29,14 +29,13 @@ import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.common.TestCase.runInLocale;
 
 public class MesgParserTest {
     @Test
-    public void descriptionsUseLatinDigitsInEveryLocale() {
+    public void descriptionsUseLatinDigitsInEveryLocale() throws Throwable {
         // String.format("%s %d", ...) writes Arabic-Indic digits here
-        Locale previous = Locale.getDefault();
-        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
-        try {
+        runInLocale(Locale.forLanguageTag("ar-EG"), () -> {
             MesgParser parser = new MesgParser();
             parser.onMesg(new GpsMetadataMesg());
             parser.onMesg(new GpsMetadataMesg());
@@ -47,8 +46,6 @@ public class MesgParserTest {
             String second = positions.get(1).getDescription();
             assertTrue(first.endsWith(" 1"), first);
             assertTrue(second.endsWith(" 2"), second);
-        } finally {
-            Locale.setDefault(previous);
-        }
+        });
     }
 }

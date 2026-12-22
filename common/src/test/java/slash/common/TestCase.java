@@ -20,6 +20,7 @@
 
 package slash.common;
 
+import org.junit.jupiter.api.function.Executable;
 import slash.common.type.CompactCalendar;
 
 import java.text.DateFormat;
@@ -120,5 +121,15 @@ public abstract class TestCase {
         result.setTimeInMillis(millisecond);
         result.setLenient(false);
         return CompactCalendar.fromCalendar(result);
+    }
+
+    public static void runInLocale(Locale locale, Executable executable) throws Throwable {
+        Locale previous = Locale.getDefault();
+        Locale.setDefault(locale);
+        try {
+            executable.execute();
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 }

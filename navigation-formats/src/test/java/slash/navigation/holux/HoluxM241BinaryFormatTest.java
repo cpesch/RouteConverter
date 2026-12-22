@@ -50,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static slash.common.TestCase.runInLocale;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
 import static slash.navigation.holux.HoluxM241BinaryFormat.*;
@@ -868,14 +869,8 @@ public class HoluxM241BinaryFormatTest {
     }
 
     @Test
-    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws IOException {
+    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws Throwable {
         // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
-        Locale previous = Locale.getDefault();
-        Locale.setDefault(Locale.forLanguageTag("ar-EG"));
-        try {
-            holuxWaypointStringCreatesWaypoint();
-        } finally {
-            Locale.setDefault(previous);
-        }
+        runInLocale(Locale.forLanguageTag("ar-EG"), this::holuxWaypointStringCreatesWaypoint);
     }
 }
