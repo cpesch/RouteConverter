@@ -28,6 +28,7 @@ import slash.navigation.bcr.MTP0607Format;
 import slash.navigation.converter.gui.helpers.RowMoves;
 import slash.navigation.converter.gui.panels.PositionsModelCallbackImpl;
 
+import javax.swing.event.TableModelEvent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -168,5 +169,28 @@ public class PositionsModelImplMoveTest {
             model.bottom(rows.clone());
             assertMarkedAt(model, rows, RowMoves.bottom(rows, 5));
         }
+    }
+
+    @Test
+    public void testMovingManyRowsFiresOneEvent() {
+        PositionsModelImpl model = model("ABCDE");
+        List<TableModelEvent> events = new ArrayList<>();
+        model.addTableModelListener(events::add);
+
+        model.up(new int[]{2, 3}, 2);
+        assertEquals("CDABE", order(model));
+        assertEquals(1, events.size());
+        assertEquals(0, events.get(0).getFirstRow());
+        assertEquals(3, events.get(0).getLastRow());
+
+        model.down(new int[]{0, 1}, 3);
+        assertEquals("ABECD", order(model));
+        assertEquals(2, events.size());
+        assertEquals(0, events.get(1).getFirstRow());
+        assertEquals(4, events.get(1).getLastRow());
+
+        // nothing moves, nothing to repaint
+        model.up(new int[]{0, 1}, 1);
+        assertEquals(2, events.size());
     }
 }

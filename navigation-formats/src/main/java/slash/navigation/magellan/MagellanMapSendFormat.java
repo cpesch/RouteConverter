@@ -47,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 
 import static java.util.Collections.emptyList;
+import static java.util.Locale.ROOT;
 import static slash.common.io.Transfer.trim;
 import static slash.common.type.CompactCalendar.fromMillis;
 import static slash.navigation.base.RouteCharacteristics.Route;
@@ -247,7 +248,7 @@ public class MagellanMapSendFormat extends GpxBackedNavigationFormat {
                 routePointCount++;
                 // GPSBabel's route_add_wpt(): a route point without name is numbered across all routes
                 if (shortName == null)
-                    shortName = String.format("RPT%03d", routePointCount);
+                    shortName = String.format(ROOT, "RPT%03d", routePointCount);
                 // route points carry no altitude: the GPX gets no <ele>
                 positions.add(createPosition(longitude, latitude, null, shortName, null));
             }
@@ -366,7 +367,7 @@ public class MagellanMapSendFormat extends GpxBackedNavigationFormat {
         String name = stripIllegalXmlCharacters(asName(position.getDescription()));
         String desc = stripIllegalXmlCharacters(asDesc(position.getDescription()));
         // GPSBabel reads <name> as shortname and <desc> as notes; waypt_add() fills the gaps
-        String shortName = name != null ? name : desc != null ? desc : String.format("WPT%03d", number);
+        String shortName = name != null ? name : desc != null ? desc : String.format(ROOT, "WPT%03d", number);
         String description = desc != null ? desc : shortName;
 
         output.writePascalString(shortNames.mkshort(shortName), CHARSET);
@@ -383,7 +384,7 @@ public class MagellanMapSendFormat extends GpxBackedNavigationFormat {
     private void writeRoutePoint(LittleEndianOutput output, GpxPosition position, int number) {
         String name = stripIllegalXmlCharacters(asName(position.getDescription()));
         // GPSBabel's route_add_wpt() numbers a route point without name
-        output.writePascalString(name != null ? name : String.format("RPT%03d", number), CHARSET);
+        output.writePascalString(name != null ? name : String.format(ROOT, "RPT%03d", number), CHARSET);
         output.writeInt32(number);
         output.writeDouble(asCoordinate(position.getLongitude()));
         output.writeDouble(-asCoordinate(position.getLatitude()));
@@ -465,7 +466,9 @@ public class MagellanMapSendFormat extends GpxBackedNavigationFormat {
                 start++;
             string = string.substring(start);
 
-            string = replaceConstants(string);
+            // unlike GPSBabel only to shorten a name: Hill two fits and keeps its number word
+            if (string.length() > targetLength)
+                string = replaceConstants(string);
 
             // eliminate characters on the blacklist
             int lengthBeforeBlacklist = string.length();

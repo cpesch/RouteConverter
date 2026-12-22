@@ -703,4 +703,28 @@ public class OziExplorerRouteFormatTest {
                 assertEquals(text, route.getPosition(i).getDescription());
         }
     }
+
+    @Test
+    public void everyFullSecondOfADaySurvivesWriteAndRead() throws IOException {
+        long day = java.time.Instant.parse("2026-11-19T00:00:00Z").toEpochMilli();
+        List<GpxPosition> positions = new ArrayList<>();
+        for (int second = 0; second < 86400; second++)
+            positions.add(new GpxPosition(8.25, 47.5, null, null, slash.common.type.CompactCalendar.fromMillis(day + second * 1000L), null));
+        OziExplorerTrackFormat format = new OziExplorerTrackFormat();
+        GpxRoute read = read(format, write(format, new GpxRoute(new Gpx10Format(), Track, "T", null, positions))).get(0);
+        assertEquals(86400, read.getPositionCount());
+        for (int second = 0; second < 86400; second++)
+            assertEquals(day + second * 1000L, read.getPosition(second).getTime().getTimeInMillis());
+    }
+
+    @Test
+    public void fractionsOfASecondAreNotRoundedToTheFullSecond() throws IOException {
+        long time = java.time.Instant.parse("2026-11-19T23:59:58Z").toEpochMilli();
+        OziExplorerTrackFormat format = new OziExplorerTrackFormat();
+        for (int millis : new int[]{10, 100, 250, 500, 900, 990}) {
+            GpxPosition position = new GpxPosition(8.25, 47.5, null, null, slash.common.type.CompactCalendar.fromMillis(time + millis), null);
+            GpxRoute route = new GpxRoute(new Gpx10Format(), Track, "T", null, new ArrayList<>(asList(position)));
+            assertEquals(time + millis, read(format, write(format, route)).get(0).getPosition(0).getTime().getTimeInMillis(), 5);
+        }
+    }
 }

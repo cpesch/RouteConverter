@@ -84,7 +84,7 @@ class MesgParser implements CourseMesgListener, CoursePointMesgListener, FileIdM
     }
 
     private String asDescription(Mesg mesg) {
-        return String.format("%s %d", mesg.getName(), index++);
+        return mesg.getName() + " " + index++;
     }
 
     public void onMesg(CourseMesg mesg) {

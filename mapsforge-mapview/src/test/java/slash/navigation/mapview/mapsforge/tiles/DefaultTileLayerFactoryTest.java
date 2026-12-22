@@ -257,4 +257,13 @@ public class DefaultTileLayerFactoryTest {
         }
         return result;
     }
+
+    @Test
+    public void testPersistentTileCountShrinksWithTheTileSize() {
+        assertEquals(4096, DefaultTileLayerFactory.getPersistentTileCount(256));
+        assertEquals(1820, DefaultTileLayerFactory.getPersistentTileCount(384));
+        assertEquals(1024, DefaultTileLayerFactory.getPersistentTileCount(512));
+        assertEquals(1024, DefaultTileLayerFactory.getPersistentTileCount(768));
+        assertEquals(4096, DefaultTileLayerFactory.getPersistentTileCount(128));
+    }
 }

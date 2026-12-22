@@ -887,21 +887,28 @@ public class ConvertPanel implements PanelInTab {
     // helpers for actions
 
     public boolean confirmDiscard() {
-        if (formatAndRoutesModel.isModified()) {
-            int confirm = showConfirm(BaseRouteConverter.getInstance().getFrame(),
-                    BaseRouteConverter.getBundle().getString("confirm-discard"),
-                    urlModel.getShortUrl(), YES_NO_CANCEL_OPTION);
-            switch (confirm) {
-                case YES_OPTION:
-                    saveFile();
-                    break;
-                case NO_OPTION:
-                    break;
-                default:
-                    return false;
-            }
+        if (!formatAndRoutesModel.isModified())
+            return true;
+
+        int confirm = showConfirm(BaseRouteConverter.getInstance().getFrame(),
+                BaseRouteConverter.getBundle().getString("confirm-discard"),
+                urlModel.getShortUrl(), YES_NO_CANCEL_OPTION);
+        if (confirm == YES_OPTION)
+            saveFile();
+        return shouldDiscard(confirm, formatAndRoutesModel.isModified());
+    }
+
+    // extracted from confirmDiscard() for testability without constructing a whole ConvertPanel
+    static boolean shouldDiscard(int confirm, boolean modifiedAfterConfirm) {
+        switch (confirm) {
+            case YES_OPTION:
+                // still modified if Save As was cancelled or saving failed: keep the position lists
+                return !modifiedAfterConfirm;
+            case NO_OPTION:
+                return true;
+            default:
+                return false;
         }
-        return true;
     }
 
     boolean confirmOverwrite(String file) {

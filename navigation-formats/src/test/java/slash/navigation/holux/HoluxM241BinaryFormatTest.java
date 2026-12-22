@@ -37,6 +37,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 import static java.nio.ByteOrder.LITTLE_ENDIAN;
@@ -49,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static slash.common.TestCase.runInLocale;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
 import static slash.navigation.holux.HoluxM241BinaryFormat.*;
@@ -864,5 +866,11 @@ public class HoluxM241BinaryFormatTest {
                 count++;
         assertEquals(1, count);
         assertSame(HoluxM241BinaryFormat.class, new HoluxM241BinaryFormat().getClass());
+    }
+
+    @Test
+    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws Throwable {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        runInLocale(Locale.forLanguageTag("ar-EG"), this::holuxWaypointStringCreatesWaypoint);
     }
 }

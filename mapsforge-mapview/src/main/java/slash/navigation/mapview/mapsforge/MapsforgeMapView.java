@@ -843,8 +843,16 @@ public class MapsforgeMapView extends BaseMapView {
 
     private void handleOverlays() {
         Layers layers = getLayerManager().getLayers();
-        layers.remove(overlayManager.getLayer());
-        layers.add(overlayManager.getLayer());
+        // never remove and re-add an attached group: Layers.add() sets the display model again, which
+        // gives every TileDownloadLayer in it a new job queue and new download threads that nobody
+        // starts, while the old threads are never finished. The displayed map is inserted below it.
+        if (shouldAttachOverlayLayer(layers.indexOf(overlayManager.getLayer())))
+            layers.add(overlayManager.getLayer());
+    }
+
+    // extracted so the idempotency guard above can be tested without a real mapsforge Layers/LayerManager
+    static boolean shouldAttachOverlayLayer(int indexOfOverlayLayer) {
+        return indexOfOverlayLayer < 0;
     }
 
     private void handleTrackLayer() {

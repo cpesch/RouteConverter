@@ -316,4 +316,12 @@ public class GarminPoiDbFormatTest {
         assertEquals(3, routes.get(0).getPositionCount());
         assertEquals("Name x y z", routes.get(0).getPosition(0).getDescription().split(";")[0].trim());
     }
+
+    @Test
+    public void aQuoteEnclosesAFieldOnlyAtItsStart() throws IOException {
+        for (String description : asList("19\" Rack", "19\" Rack; for 5\" units", "\"Alte Post", "a\"\"b", "\"Post\" Inn"))
+            assertEquals(description, readSingle(write(position(11.1, 47.1, description))).getPosition(0).getDescription());
+        assertEquals("Smith, John; 19\" Rack", readSingle("11.1,47.1,\"Smith, John\",19\" Rack\n").getPosition(0).getDescription());
+        assertEquals("19\" Rack; 5\", wide", readSingle("11.1,47.1,19\" Rack,\"5\"\", wide\"\n").getPosition(0).getDescription());
+    }
 }

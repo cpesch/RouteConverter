@@ -33,12 +33,14 @@ import java.nio.ByteOrder;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.common.TestCase.runInLocale;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
 
 public class TomTomPoiFormatTest {
@@ -480,5 +482,11 @@ public class TomTomPoiFormatTest {
             assertFalse(position.getDescription().indexOf('\r') != -1 || position.getDescription().indexOf('\n') != -1 ||
                     position.getDescription().indexOf('\0') != -1 || position.getDescription().indexOf('\uFFFE') != -1);
         assertTrue(read.get(0).getDescription().startsWith("Na,me x y z"), read.get(0).getDescription());
+    }
+
+    @Test
+    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws Throwable {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        runInLocale(Locale.forLanguageTag("ar-EG"), this::emptyTextGetsSynthesizedNameFromOrdinal);
     }
 }

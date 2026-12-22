@@ -21,7 +21,11 @@ package slash.navigation.mapview.mapsforge.overlays;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mapsforge.core.graphics.TileBitmap;
+import org.mapsforge.map.layer.cache.InMemoryTileCache;
+import org.mapsforge.map.layer.cache.TileCache;
 import org.mapsforge.map.layer.download.TileDownloadLayer;
+import org.mapsforge.map.layer.queue.Job;
 import org.mapsforge.map.model.DisplayModel;
 import slash.navigation.maps.item.ItemTableModel;
 import slash.navigation.maps.tileserver.TileServer;
@@ -53,10 +57,31 @@ public class OverlayManagerTest {
         manager = new OverlayManager(tileLayerFactory, appliedOverlaysModel, context);
     }
 
+    private static TileDownloadLayer overlayLayer() {
+        TileDownloadLayer layer = mock(TileDownloadLayer.class);
+        when(layer.getTileCache()).thenReturn(mock(TileCache.class));
+        return layer;
+    }
+
+    @Test
+    public void aDownloadedOverlayTileRedrawsTheLayers() {
+        InMemoryTileCache tileCache = new InMemoryTileCache(1);
+        TileDownloadLayer overlay = mock(TileDownloadLayer.class);
+        when(overlay.getTileCache()).thenReturn(tileCache);
+        when(appliedOverlaysModel.getItem(0)).thenReturn(mock(TileServer.class));
+        when(tileLayerFactory.createOverlayLayer(any())).thenReturn(overlay);
+        manager.insert(0, 0);
+        clearInvocations(context);
+
+        tileCache.put(mock(Job.class), mock(TileBitmap.class));
+
+        verify(context).redrawLayers();
+    }
+
     @Test
     public void insertAddsStartsAndRedrawsEachOverlay() {
-        TileDownloadLayer first = mock(TileDownloadLayer.class);
-        TileDownloadLayer second = mock(TileDownloadLayer.class);
+        TileDownloadLayer first = overlayLayer();
+        TileDownloadLayer second = overlayLayer();
         when(appliedOverlaysModel.getItem(0)).thenReturn(mock(TileServer.class));
         when(appliedOverlaysModel.getItem(1)).thenReturn(mock(TileServer.class));
         when(tileLayerFactory.createOverlayLayer(any())).thenReturn(first, second);
@@ -73,7 +98,7 @@ public class OverlayManagerTest {
 
     @Test
     public void deleteRemovesAndDestroysOverlay() {
-        TileDownloadLayer overlay = mock(TileDownloadLayer.class);
+        TileDownloadLayer overlay = overlayLayer();
         when(appliedOverlaysModel.getItem(0)).thenReturn(mock(TileServer.class));
         when(tileLayerFactory.createOverlayLayer(any())).thenReturn(overlay);
         manager.insert(0, 0);
@@ -82,6 +107,24 @@ public class OverlayManagerTest {
 
         assertEquals(0, manager.getLayer().layers.size());
         verify(overlay).onDestroy();
+        verify(overlay.getTileCache()).removeObserver(any());
+        verify(overlay.getTileCache()).destroy();
+    }
+
+    @Test
+    public void aDeletedOverlayNoLongerRedrawsTheLayersOnATileCachePut() {
+        InMemoryTileCache tileCache = new InMemoryTileCache(1);
+        TileDownloadLayer overlay = mock(TileDownloadLayer.class);
+        when(overlay.getTileCache()).thenReturn(tileCache);
+        when(appliedOverlaysModel.getItem(0)).thenReturn(mock(TileServer.class));
+        when(tileLayerFactory.createOverlayLayer(any())).thenReturn(overlay);
+        manager.insert(0, 0);
+
+        manager.delete(0, 0);
+        clearInvocations(context);
+        tileCache.put(mock(Job.class), mock(TileBitmap.class));
+
+        verify(context, never()).redrawLayers();
     }
 
     @Test
@@ -94,8 +137,8 @@ public class OverlayManagerTest {
 
     @Test
     public void insertWhileOverlaysAreDrawnDoesNotBreakTheDraw() throws Exception {
-        TileDownloadLayer first = mock(TileDownloadLayer.class);
-        TileDownloadLayer second = mock(TileDownloadLayer.class);
+        TileDownloadLayer first = overlayLayer();
+        TileDownloadLayer second = overlayLayer();
         when(appliedOverlaysModel.getItem(0)).thenReturn(mock(TileServer.class));
         when(appliedOverlaysModel.getItem(1)).thenReturn(mock(TileServer.class));
         when(tileLayerFactory.createOverlayLayer(any())).thenReturn(first, second);
@@ -133,7 +176,7 @@ public class OverlayManagerTest {
 
     @Test
     public void deleteWhileOverlaysAreDrawnDoesNotBreakTheDraw() throws Exception {
-        TileDownloadLayer overlay = mock(TileDownloadLayer.class);
+        TileDownloadLayer overlay = overlayLayer();
         when(appliedOverlaysModel.getItem(0)).thenReturn(mock(TileServer.class));
         when(tileLayerFactory.createOverlayLayer(any())).thenReturn(overlay);
         CountDownLatch entered = new CountDownLatch(1);
@@ -171,7 +214,7 @@ public class OverlayManagerTest {
 
     @Test
     public void insertSetsDisplayModelBeforeAdding() {
-        TileDownloadLayer overlay = mock(TileDownloadLayer.class);
+        TileDownloadLayer overlay = overlayLayer();
         when(appliedOverlaysModel.getItem(0)).thenReturn(mock(TileServer.class));
         when(tileLayerFactory.createOverlayLayer(any())).thenReturn(overlay);
         doAnswer(invocation -> {

@@ -320,6 +320,53 @@ jobs:
           }
           Write-Host "launcher jar OK: $rel"
 
+      # The launcher used to ask for an installed Java (Java=Require) and stopped
+      # without one; an older one only failed to load the classes. Ship the same
+      # stripped JRE as the installer instead.
+      - name: Add the bundled JRE to the Portable tree
+        shell: pwsh
+        run: |
+          $tree = "RouteConverterPortable\target\classes\RouteConverterPortable"
+          $jre  = "$tree\App\RouteConverter\jre"
+          Copy-Item -Recurse "RouteConverterWindows\jre-$env:JRE_VERSION" $jre
+          # the stripped JRE has only java.exe, which would open a console window;
+          # take javaw.exe from the build JDK of the same version (setup-java above)
+          Copy-Item "$env:JAVA_HOME\bin\javaw.exe" "$jre\bin"
+          $ini = Get-Content "$tree\App\AppInfo\Launcher\RouteConverterPortable.ini" -Raw
+          if ($ini -notmatch '(?m)^ProgramExecutable=(\S+)') {
+            throw "no ProgramExecutable found in launcher ini"
+          }
+          $exe = Join-Path "$tree\App" $Matches[1]
+          if (-not (Test-Path $exe)) {
+            throw "launcher ini starts '$($Matches[1])' but that file is not in the Portable tree"
+          }
+          Write-Host "launcher JRE OK: $exe"
+
+      - name: Smoke test — the Portable launcher starts with its own JRE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # on a copy: the launcher writes settings and logs into its Data folder
+          $copy = "$env:RUNNER_TEMP\RouteConverterPortable"
+          Copy-Item -Recurse "RouteConverterPortable\target\classes\RouteConverterPortable" $copy
+          $launcher = Start-Process "$copy\RouteConverterPortable.exe" -PassThru
+          $java = $null
+          for ($i = 0; $i -lt 60 -and -not $java; $i++) {
+            Start-Sleep -Seconds 1
+            $java = Get-CimInstance Win32_Process -Filter "Name='javaw.exe'" |
+                    Where-Object { $_.ExecutablePath -like "$copy\*" }
+          }
+          if (-not $java) { throw "the Portable launcher did not start App\RouteConverter\jre\bin\javaw.exe" }
+          Start-Sleep -Seconds 10
+          if (-not (Get-Process -Id $java.ProcessId -ErrorAction SilentlyContinue)) {
+            Get-ChildItem -Recurse "$copy\Data" -Filter *.log | Get-Content -Tail 40
+            throw "RouteConverter ended within 10 s of its start"
+          }
+          Write-Host "OK: $($java.CommandLine)"
+          taskkill /T /F /PID $launcher.Id | Out-Null
+          taskkill /T /F /PID $java.ProcessId 2>$null | Out-Null
+          exit 0
+
       - name: Build RouteConverterPortable .paf.exe
         # cmd shell matches the smoke run that proved this works
         # (PowerShell did not block on the installer; $LASTEXITCODE was empty).
