@@ -48,7 +48,6 @@ import static slash.common.io.Transfer.isEmpty;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
 import static slash.navigation.common.NavigationConversion.formatPosition;
 import static slash.navigation.gpsbabel.GpsBabelText.cleanField;
-import static slash.navigation.gpsbabel.GpsBabelText.csvLineParse;
 import static slash.navigation.gpsbabel.GpsBabelText.decodeUtf8OrCp1252;
 import static slash.navigation.gpsbabel.GpsBabelText.humanToDec;
 
@@ -142,24 +141,58 @@ public class GarminPoiDbFormat extends GpxBackedNavigationFormat {
         return field.substring(start, end);
     }
 
+    private static int skipBlanks(String line, int index) {
+        while (index < line.length() && line.charAt(index) <= ' ')
+            index++;
+        return index;
+    }
+
+    /**
+     * The index of the double quote that closes the field starting at the given index or -1 if the field is not
+     * enclosed: a double quote encloses a field only at its start and up to its end. Any other double quote is text,
+     * like the seconds sign of 41 9 5.6" and the inches of 19" Rack.
+     */
+    private static int findClosingEnclosure(String line, int start) {
+        int index = skipBlanks(line, start);
+        if (!line.startsWith(ENCLOSURE, index))
+            return -1;
+        while ((index = line.indexOf(ENCLOSURE, index + 1)) != -1) {
+            // a doubled double quote is one inside of the field
+            if (line.startsWith(ENCLOSURE, index + 1)) {
+                index++;
+                continue;
+            }
+            int next = skipBlanks(line, index + 1);
+            return next == line.length() || line.startsWith(DELIMITER, next) ? index : -1;
+        }
+        return -1;
+    }
+
+    private static List<String> splitFields(String line) {
+        List<String> fields = new ArrayList<>();
+        int start = 0;
+        while (true) {
+            int closing = findClosingEnclosure(line, start);
+            int end = line.indexOf(DELIMITER, closing != -1 ? closing : start);
+            if (end == -1)
+                end = line.length();
+            String field = trim(line.substring(start, end));
+            if (closing != -1)
+                field = trim(field.substring(1, field.length() - 1).replace(ENCLOSURE + ENCLOSURE, ENCLOSURE));
+            fields.add(field);
+            if (end == line.length())
+                return fields;
+            start = end + 1;
+        }
+    }
+
     private GpxPosition parseLine(String line) {
-        // a double quote that is no enclosure, like the seconds sign of 41 9 5.6", leaves the enclosures unbalanced
-        // or the fields unusable: then the line is read without enclosures, as GPSBabel does
-        boolean balanced = line.chars().filter(c -> c == '"').count() % 2 == 0;
-        GpxPosition position = balanced ? parseFields(csvLineParse(line, DELIMITER, ENCLOSURE), true) : null;
-        return position != null ? position : parseFields(csvLineParse(line, DELIMITER, null), false);
-    }
-
-    private static String unescape(String field, boolean enclosed) {
-        return enclosed ? field.replace(ENCLOSURE + ENCLOSURE, ENCLOSURE) : field;
-    }
-
-    private GpxPosition parseFields(List<String> fields, boolean enclosed) {
+        List<String> fields = splitFields(line);
         if (fields.size() < FIELD_COUNT)
             return null;
 
-        String longitudeField = trim(fields.get(0));
-        String latitudeField = trim(fields.get(1));
+        String longitudeField = fields.get(0);
+        String latitudeField = fields.get(1);
         if (!isHumanReadableCoordinate(longitudeField) || !isHumanReadableCoordinate(latitudeField))
             return null;
 
@@ -180,8 +213,8 @@ public class GarminPoiDbFormat extends GpxBackedNavigationFormat {
                 latitude < -90.0 || latitude > 90.0 || longitude < -180.0 || longitude > 180.0)
             return null;
 
-        String name = stripIllegalXmlCharacters(trim(unescape(fields.get(2), enclosed)));
-        String description = stripIllegalXmlCharacters(trim(unescape(fields.size() > 3 ? fields.get(3) : "", enclosed)));
+        String name = stripIllegalXmlCharacters(fields.get(2));
+        String description = stripIllegalXmlCharacters(fields.size() > 3 ? fields.get(3) : "");
         String text = asWayPointDescription(name.isEmpty() ? null : name, description.isEmpty() ? null : description);
         return new GpxPosition(longitude, latitude, null, null, null, text);
     }
@@ -196,10 +229,10 @@ public class GarminPoiDbFormat extends GpxBackedNavigationFormat {
     }
 
     private static boolean isHeader(String line) {
-        List<String> fields = csvLineParse(line, DELIMITER, ENCLOSURE);
+        List<String> fields = splitFields(line);
         return fields.size() >= FIELD_COUNT &&
-                HEADER_FIELDS.contains(trim(fields.get(0)).toLowerCase(Locale.ROOT)) &&
-                HEADER_FIELDS.contains(trim(fields.get(1)).toLowerCase(Locale.ROOT));
+                HEADER_FIELDS.contains(fields.get(0).toLowerCase(Locale.ROOT)) &&
+                HEADER_FIELDS.contains(fields.get(1).toLowerCase(Locale.ROOT));
     }
 
     protected List<GpxRoute> readRoutes(InputStream source) throws IOException {
