@@ -24,6 +24,7 @@
 - KML and KMZ files with areas (polygons), for example drawn in Google My Maps or Google Earth, can now be opened: the outline of each area becomes a track
 - Online maps that offer high-resolution tiles now look sharp on HiDPI and Retina displays
 - Options → API Keys lists every map provider that needs a key, with a link to get a key and a Test button that shows a green check mark for a working key and a red cross with the reason for a rejected one; it also tests the Google key and the GeoNames user
+- View → Themes… has a Delete button that removes downloaded map themes together with their graphics; graphics that another theme still uses are kept
 
 ### Changes
 
