@@ -9,6 +9,7 @@ import java.util.logging.Logger;
 
 import static java.lang.String.format;
 import static slash.common.io.Files.removeExtension;
+import static slash.navigation.common.RegionMatcher.isSameRegion;
 import static slash.navigation.graphhopper.PbfUtil.existsGraphDirectory;
 import static slash.navigation.graphhopper.PbfUtil.lookupGraphDirectory;
 
@@ -49,6 +50,15 @@ class GraphDescriptor {
 
     public boolean matches(MapDescriptor mapDescriptor) {
         return matchesIdentifier(mapDescriptor) || matchesBoundingBox(mapDescriptor);
+    }
+
+    /**
+     * Whether this graph is made for the region of the map, not just a neighbour whose bounding box
+     * happens to contain the map.
+     */
+    boolean isForRegionOf(MapDescriptor mapDescriptor) {
+        String path = remoteFile != null ? remoteFile.getUri() : localFile.getPath();
+        return matchesIdentifier(mapDescriptor) || isSameRegion(mapDescriptor, path, getBoundingBox());
     }
 
     public GraphManager.GraphType getGraphType() {

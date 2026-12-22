@@ -295,10 +295,11 @@ public class MapsDialog extends SimpleDialog {
 
         MapsforgePoiLookup poiLookup = getMapsforgePoiLookup();
         long poiDownloadSize = poiLookup.calculateRemainingDownloadSize(selectedMaps);
-        checkBoxDownloadPoiData.setEnabled(poiDownloadSize > 0);
+        checkBoxDownloadPoiData.setEnabled(poiLookup.hasRemainingDownload(selectedMaps));
         checkBoxDownloadPoiData.setSelected(checkBoxDownloadPoiData.isEnabled());
         checkBoxDownloadPoiData.setText(format(BaseRouteConverter.getBundle().getString("download-poi-data"),
-                formatSize(poiDownloadSize)));
+                // the size of some files is unknown until they are downloaded
+                formatSize(checkBoxDownloadPoiData.isEnabled() && poiDownloadSize == 0 ? null : poiDownloadSize)));
     }
 
     private MapsforgeMapManager getMapsforgeMapManager() {
