@@ -46,9 +46,13 @@ import java.nio.charset.Charset;
 import java.nio.charset.CharsetEncoder;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -775,8 +779,8 @@ public class GarminPoiFormat extends GpxBackedNavigationFormat {
                 {"five", "5"}, {"six", "6"}, {"seven", "7"}, {"eight", "8"}, {"nine", "9"}
         };
 
-        private final List<String> names = new ArrayList<>();
-        private final List<int[]> conflictCounters = new ArrayList<>();
+        // the conflict counter of every name, keyed by the name with ASCII case folded
+        private final Map<String, int[]> conflictCounters = new HashMap<>();
 
         // isspace() in the C locale
         private static boolean isSpace(char c) {
@@ -787,19 +791,13 @@ public class GarminPoiFormat extends GpxBackedNavigationFormat {
             return string.getBytes(UTF_8).length;
         }
 
-        // case_ignore_strcmp(): ASCII case folding only
-        private static boolean equalsIgnoreAsciiCase(String a, String b) {
-            if (a.length() != b.length())
-                return false;
-            for (int i = 0; i < a.length(); i++) {
-                char ca = a.charAt(i), cb = b.charAt(i);
-                if (ca == cb)
-                    continue;
-                if (ca < 128 && cb < 128 && Character.toUpperCase(ca) == Character.toUpperCase(cb))
-                    continue;
-                return false;
-            }
-            return true;
+        // the key of case_ignore_strcmp(): ASCII case folding only
+        private static String foldAsciiCase(String string) {
+            char[] chars = string.toCharArray();
+            for (int i = 0; i < chars.length; i++)
+                if (chars[i] >= 'a' && chars[i] <= 'z')
+                    chars[i] = (char) (chars[i] - 'a' + 'A');
+            return new String(chars);
         }
 
         // replace_constants(): a trailing number word preceded by a blank becomes a digit
@@ -860,25 +858,17 @@ public class GarminPoiFormat extends GpxBackedNavigationFormat {
 
         // mkshort_add_to_list()
         private String addToList(String name) {
-            int index;
-            while ((index = indexOf(name)) != -1) {
-                int counter = ++conflictCounters.get(index)[0];
+            int[] conflicts;
+            while ((conflicts = conflictCounters.get(foldAsciiCase(name))) != null) {
+                int counter = ++conflicts[0];
                 String suffix = "." + counter;
                 if (utf8Length(name) + suffix.length() < TARGET_LENGTH)
                     name = name + suffix;
                 else
                     name = name.substring(0, name.length() - suffix.length()) + suffix;
             }
-            names.add(name);
-            conflictCounters.add(new int[1]);
+            conflictCounters.put(foldAsciiCase(name), new int[1]);
             return name;
-        }
-
-        private int indexOf(String name) {
-            for (int i = 0; i < names.size(); i++)
-                if (equalsIgnoreAsciiCase(names.get(i), name))
-                    return i;
-            return -1;
         }
     }
 
@@ -1095,11 +1085,14 @@ public class GarminPoiFormat extends GpxBackedNavigationFormat {
         byte[] write(String headerName, String category, List<Wpt> wpts, long garminTime) {
             Block root = new Block();
             ShortNames shortNames = new ShortNames();
+            Set<WptKey> added = new HashSet<>();
             for (Wpt wpt : wpts) {
                 // enum_waypt_cb(): sort out nearly equal waypoints
-                if (isNearlyEqualToAdded(root.wpts, wpt))
+                if (added.contains(WptKey.of(wpt)))
                     continue;
                 wpt.shortName = shortNames.mkshort(wpt.shortName);
+                // with the name mkshort() made unique, as GPSBabel compares
+                added.add(WptKey.of(wpt));
                 root.add(wpt);
             }
             root.check();
@@ -1110,23 +1103,21 @@ public class GarminPoiFormat extends GpxBackedNavigationFormat {
             output.writeInt32(0);                           // dummy size
             return output.toByteArray();
         }
+    }
 
+    /**
+     * What makes two waypoints nearly equal. The coordinates come from BigDecimal.doubleValue(), so there is no NaN
+     * or -0.0 and the Double.compare() of a record is the == of the C++ original.
+     */
+    private record WptKey(String shortName, double latitude, double longitude, String description, String notes) {
         // QString::compare() treats a null and an empty string as equal
-        private static boolean isSame(String a, String b) {
-            return (a != null ? a : "").equals(b != null ? b : "");
+        static WptKey of(Wpt wpt) {
+            return new WptKey(nullToEmpty(wpt.shortName), wpt.latitude, wpt.longitude,
+                    nullToEmpty(wpt.description), nullToEmpty(wpt.notes));
         }
 
-        // the coordinates come from BigDecimal.doubleValue(), so there is no NaN or -0.0 and Double.compare()
-        // is the == of the C++ original
-        private static boolean isNearlyEqualToAdded(List<Wpt> added, Wpt wpt) {
-            for (Wpt compare : added) {
-                if (isSame(compare.shortName, wpt.shortName) &&
-                        Double.compare(compare.latitude, wpt.latitude) == 0 &&
-                        Double.compare(compare.longitude, wpt.longitude) == 0 &&
-                        isSame(compare.description, wpt.description) && isSame(compare.notes, wpt.notes))
-                    return true;
-            }
-            return false;
+        private static String nullToEmpty(String string) {
+            return string != null ? string : "";
         }
     }
 
