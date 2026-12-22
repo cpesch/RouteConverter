@@ -166,8 +166,9 @@ public class UndoFormatAndRoutesModel implements FormatAndRoutesModel {
 
     public void removePositionList(BaseRoute<?, ?> route, boolean trackUndo) {
         int index = getIndex(route);
+        BaseRoute<?, ?> previousRoute = getSelectedRoute();
         delegate.removePositionList(route);
         if (trackUndo)
-            undoManager.addEdit(new RemovePositionList(this, index, route));
+            undoManager.addEdit(new RemovePositionList(this, index, route, previousRoute));
     }
 }

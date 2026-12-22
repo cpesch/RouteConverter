@@ -28,6 +28,7 @@ import slash.navigation.base.ContainerWithoutRoutesException;
 import slash.navigation.base.ParserContext;
 import slash.navigation.base.ProbeTimings;
 import slash.navigation.base.RouteCharacteristics;
+import slash.navigation.base.Wgs84Position;
 import slash.navigation.common.NavigationPosition;
 
 import java.io.ByteArrayInputStream;
@@ -203,6 +204,7 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
             List<BaseRoute<?, ?>> routes = context.getRoutes();
             List<BaseRoute<?, ?>> entryRoutes = routes.subList(routeCountBefore, routes.size());
             nameAfterEntry(entryRoutes, entryName, context);
+            removeArchiveAsOrigin(entryRoutes, context.getFile());
             if (PhotoSidecars.isPhoto(entryName))
                 photoSidecars.addPhotoRoutes(entryName, entryRoutes);
         } catch (Exception | OutOfMemoryError e) {
@@ -227,6 +229,21 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
             if (routeName == null || routeName.isBlank() || routeName.equals(archiveName) ||
                     routeName.equals(createRouteName(route.getPositions())))
                 route.setName(name);
+        }
+    }
+
+    /**
+     * A photo keeps the file it was read from as its origin, which is rewritten when the photo is saved or
+     * tagged. For a photo in an archive that file is the archive itself, which must never be rewritten.
+     */
+    private static void removeArchiveAsOrigin(List<BaseRoute<?, ?>> routes, File archive) {
+        if (archive == null)
+            return;
+        for (BaseRoute<?, ?> route : routes) {
+            for (NavigationPosition position : route.getPositions()) {
+                if (position instanceof Wgs84Position wgs84Position && archive.equals(wgs84Position.getOrigin(File.class)))
+                    wgs84Position.setOrigin(null);
+            }
         }
     }
 

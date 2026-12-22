@@ -37,6 +37,7 @@ import java.io.*;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -49,10 +50,12 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
+import static java.io.File.createTempFile;
 import static java.io.File.separatorChar;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
 import static java.lang.String.format;
+import static slash.common.io.Directories.getTemporaryDirectory;
 import static slash.common.io.Files.getExtension;
 import static slash.common.io.Files.toUrl;
 import static slash.common.io.Transfer.UTF8_ENCODING;
@@ -268,8 +271,10 @@ public class NavigationFormatParser {
      * parse recorded after it - so when every entry was read by the same format, that format is
      * reported instead of falling back to GPX 1.1 for the container; a garble-tolerant variant
      * counts as the format it extends. Mixed entries keep the container, which {@link #determineFormat} turns into GPX 1.1 as before.
+     * So do entries whose format cannot store what was read: several position lists in a format for one
+     * list would lose all but the selected one when saved, and a photo can only be written to its own file.
      */
-    static NavigationFormat<BaseRoute<?, ?>> preferredFormat(List<NavigationFormat<BaseRoute<?, ?>>> formats) {
+    static NavigationFormat<BaseRoute<?, ?>> preferredFormat(List<NavigationFormat<BaseRoute<?, ?>>> formats, int routeCount) {
         NavigationFormat<BaseRoute<?, ?>> first = formats.get(0);
         if (!(((NavigationFormat<?>) first) instanceof ZipFormat))
             return first;
@@ -285,7 +290,10 @@ public class NavigationFormatParser {
             if (entryFormat == null || (entryFormat instanceof GarbleNavigationFormat && !garble))
                 entryFormat = format;
         }
-        return entryFormatClasses.size() == 1 ? entryFormat : first;
+        if (entryFormatClasses.size() != 1 || ((NavigationFormat<?>) entryFormat) instanceof PhotoFormat ||
+                routeCount > 1 && !entryFormat.isSupportsMultipleRoutes())
+            return first;
+        return entryFormat;
     }
 
     private void commentRoutes(List<BaseRoute<?, ?>> routes) {
@@ -304,7 +312,7 @@ public class NavigationFormatParser {
         List<BaseRoute<?, ?>> source = context.getRoutes();
         // if (source != null && source.size() > 0) {
         if (source != null && !context.getFormats().isEmpty()) {
-            NavigationFormat<BaseRoute<?, ?>> format = determineFormat(source, preferredFormat(context.getFormats()));
+            NavigationFormat<BaseRoute<?, ?>> format = determineFormat(source, preferredFormat(context.getFormats(), source.size()));
             List<BaseRoute<?, ?>> destination = convertRoute(source, format);
             log.info("Detected '" + format.getName() + "' with " + destination.size() + " route(s) and " +
                     getPositionCounts(destination) + " positions");
@@ -622,14 +630,13 @@ public class NavigationFormatParser {
                       boolean ignoreMaximumPositionCount,
                       ParserCallback parserCallback,
                       File... targets) throws IOException {
-        OutputStream[] targetStreams = new OutputStream[targets.length];
-        for (int i = 0; i < targets.length; i++) {
-            // PhotoFormat modifies target in place since it needs the image date,
-            // so we don't create a FileOutputStream to avoid zeroing the file
-            if (!(format instanceof PhotoFormat))
-                targetStreams[i] = new FileOutputStream(targets[i]);
-        }
-        write(route, NavigationFormatRegistry.widen(format), duplicateFirstPosition, ignoreMaximumPositionCount, parserCallback, targetStreams);
+        NavigationFormat<BaseRoute<?, ?>> anyFormat = NavigationFormatRegistry.widen(format);
+        // PhotoFormat modifies target in place since it needs the image date
+        if (format instanceof PhotoFormat)
+            write(route, anyFormat, duplicateFirstPosition, ignoreMaximumPositionCount, parserCallback, new OutputStream[targets.length]);
+        else
+            writeToFiles(targets, streams ->
+                    write(route, anyFormat, duplicateFirstPosition, ignoreMaximumPositionCount, parserCallback, streams));
         for (File target : targets)
             log.info("Wrote '" + target.getAbsolutePath() + "'");
     }
@@ -689,9 +696,43 @@ public class NavigationFormatParser {
             postProcessRoute(routeToWrite, anyFormat, false);
         }
 
-        try (OutputStream outputStream = new FileOutputStream(target)) {
-            anyFormat.write(routesToWrite, outputStream);
-            log.info("Wrote '" + target.getAbsolutePath() + "'");
+        writeToFiles(new File[]{target}, streams -> anyFormat.write(routesToWrite, streams[0]));
+        log.info("Wrote '" + target.getAbsolutePath() + "'");
+    }
+
+    private interface StreamsWriter {
+        void write(OutputStream[] streams) throws IOException;
+    }
+
+    /**
+     * Writes to temporary files first and copies them to the targets only after everything has been
+     * written: a format that fails halfway must not leave an existing target empty. Copying instead of
+     * moving keeps the permissions of the targets and follows symbolic links.
+     */
+    private static void writeToFiles(File[] targets, StreamsWriter writer) throws IOException {
+        File[] temporaryFiles = new File[targets.length];
+        OutputStream[] streams = new OutputStream[targets.length];
+        try {
+            try {
+                for (int i = 0; i < targets.length; i++) {
+                    temporaryFiles[i] = createTempFile("write", ".tmp", getTemporaryDirectory());
+                    streams[i] = new FileOutputStream(temporaryFiles[i]);
+                }
+                writer.write(streams);
+            } finally {
+                for (OutputStream stream : streams)
+                    if (stream != null)
+                        stream.close();
+            }
+            for (int i = 0; i < targets.length; i++) {
+                try (OutputStream outputStream = new FileOutputStream(targets[i])) {
+                    Files.copy(temporaryFiles[i].toPath(), outputStream);
+                }
+            }
+        } finally {
+            for (File temporaryFile : temporaryFiles)
+                if (temporaryFile != null && !temporaryFile.delete())
+                    log.warning("Cannot delete temporary file " + temporaryFile);
         }
     }
 }

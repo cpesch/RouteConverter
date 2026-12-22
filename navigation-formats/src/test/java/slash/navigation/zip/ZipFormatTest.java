@@ -301,4 +301,16 @@ public class ZipFormatTest {
         assertTrue(result.isSuccessful());
         assertEquals(Gpx10Format.class, result.getFormat().getClass());
     }
+
+    @Test
+    public void reportsGpxForSeveralListsOfAFormatForOneList() throws IOException {
+        String csv = "timestamp,latitude,longitude,altitude\n2024-01-09T10:00:00Z,50.1,8.1,100\n2024-01-09T10:01:00Z,50.2,8.2,101\n";
+        ParserResult one = parser.read(zip("a.csv", csv));
+        assertEquals(1, one.getAllRoutes().size());
+        assertFalse(one.getFormat().isSupportsMultipleRoutes());
+        // saved as CSV, only the selected list would survive
+        ParserResult several = parser.read(zip("a.csv", csv, "b.csv", csv, "c.csv", csv));
+        assertEquals(3, several.getAllRoutes().size());
+        assertEquals(Gpx11Format.class, several.getFormat().getClass());
+    }
 }

@@ -121,4 +121,40 @@ public class UndoFormatAndRoutesModelMoveTest {
             // expected
         }
     }
+
+    @Test
+    public void testUndoOfARenameAppliesToTheRenamedListAfterSelectingAnother() {
+        model.renamePositionList("X");
+        model.setSelectedRoute(model.getRoute(2));
+        undoManager.undo();
+        assertEquals("ABCD", names());
+        assertEquals(b, model.getSelectedRoute());
+    }
+
+    @Test
+    public void testUndoOfARemovalSelectsTheListSelectedBefore() {
+        model.renamePositionList("X");
+        // removes a list that is not the selected one, as the dialog does with several marked lists
+        model.removePositionList(model.getRoute(3));
+        undoManager.undo();
+        assertEquals("AXCD", names());
+        assertEquals("X", model.getSelectedRoute().getName());
+        undoManager.undo();
+        assertEquals("ABCD", names());
+        undoManager.redo();
+        undoManager.redo();
+        assertEquals("AXC", names());
+    }
+
+    @Test
+    public void testUndoOfTheRemovalOfTheSelectedList() {
+        model.renamePositionList("X");
+        model.removePositionList(b);
+        assertEquals("ACD", names());
+        undoManager.undo();
+        assertEquals("X", model.getSelectedRoute().getName());
+        assertTrue(undoManager.canRedo());
+        undoManager.undo();
+        assertEquals("ABCD", names());
+    }
 }
