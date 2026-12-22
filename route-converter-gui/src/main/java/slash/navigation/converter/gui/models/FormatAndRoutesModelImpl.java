@@ -135,7 +135,7 @@ public class FormatAndRoutesModelImpl extends AbstractListModel<BaseRoute<?, ?>>
     public void renamePositionList(String name) {
         BaseRoute<?, ?> route = getSelectedRoute();
         route.setName(name);
-        int index = getRoutes().indexOf(route);
+        int index = getIndex(route);
         fireContentsChanged(this, index, index);
     }
 
@@ -186,7 +186,13 @@ public class FormatAndRoutesModelImpl extends AbstractListModel<BaseRoute<?, ?>>
     }
 
     public int getIndex(BaseRoute<?, ?> route) {
-        return getRoutes().indexOf(route);
+        List<BaseRoute<?, ?>> routes = getRoutes();
+        // position lists with the same content are equal, so look for the very same one first
+        for (int i = 0; i < routes.size(); i++) {
+            if (routes.get(i) == route)
+                return i;
+        }
+        return routes.indexOf(route);
     }
 
     public boolean isModified() {
@@ -228,8 +234,8 @@ public class FormatAndRoutesModelImpl extends AbstractListModel<BaseRoute<?, ?>>
 
     @SuppressWarnings("unchecked")
     public void setSelectedRoute(BaseRoute<?, ?> route) {
-        if ((getSelectedRoute() != null && !getSelectedRoute().equals(route)) ||
-                getSelectedRoute() == null && route != null) {
+        // position lists with the same content are equal, but still different lists
+        if (getSelectedRoute() != route) {
             positionsModel.setRoute(route);
             characteristicsModel.setRoute(route);
             fireContentsChanged(this, IGNORE, IGNORE);

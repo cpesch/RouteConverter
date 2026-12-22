@@ -37,11 +37,13 @@ class RemovePositionList extends AbstractUndoableEdit {
     private final UndoFormatAndRoutesModel formatAndRoutesModel;
     private final int index;
     private final BaseRoute<?, ?> route;
+    private final BaseRoute<?, ?> previousRoute;
 
-    public RemovePositionList(UndoFormatAndRoutesModel formatAndRoutesModel, int index, BaseRoute<?, ?> route) {
+    public RemovePositionList(UndoFormatAndRoutesModel formatAndRoutesModel, int index, BaseRoute<?, ?> route, BaseRoute<?, ?> previousRoute) {
         this.formatAndRoutesModel = formatAndRoutesModel;
         this.index = index;
         this.route = route;
+        this.previousRoute = previousRoute;
     }
 
     public String getUndoPresentationName() {
@@ -55,7 +57,9 @@ class RemovePositionList extends AbstractUndoableEdit {
     public void undo() throws CannotUndoException {
         super.undo();
         formatAndRoutesModel.addPositionList(index, route, false);
-        formatAndRoutesModel.setSelectedRoute(route);
+        // select what was selected before the removal, since earlier edits apply to that position list;
+        // without recording it, since an edit added while undoing would discard the edits to redo
+        formatAndRoutesModel.setSelectedRoute(previousRoute, false);
     }
 
     public void redo() throws CannotRedoException {

@@ -161,4 +161,12 @@ public class RowMovesTest {
         assertThrows(IllegalArgumentException.class, () ->
             inverse(rows(0, 0, 1)));
     }
+
+    @Test
+    public void testDeleteKeepsOneRow() {
+        assertFalse(canDelete(rows(), 2));
+        assertTrue(canDelete(rows(1), 2));
+        assertFalse(canDelete(rows(0, 1), 2));
+        assertFalse(canDelete(rows(0), 1));
+    }
 }

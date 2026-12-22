@@ -37,6 +37,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static slash.navigation.base.RouteCharacteristics.Route;
@@ -120,5 +121,69 @@ public class UndoFormatAndRoutesModelMoveTest {
         } catch (IllegalArgumentException e) {
             // expected
         }
+    }
+
+    @Test
+    public void testUndoOfARenameAppliesToTheRenamedListAfterSelectingAnother() {
+        model.renamePositionList("X");
+        model.setSelectedRoute(model.getRoute(2));
+        undoManager.undo();
+        assertEquals("ABCD", names());
+        assertEquals(b, model.getSelectedRoute());
+    }
+
+    @Test
+    public void testUndoOfARemovalSelectsTheListSelectedBefore() {
+        model.renamePositionList("X");
+        // removes a list that is not the selected one, as the dialog does with several marked lists
+        model.removePositionList(model.getRoute(3));
+        undoManager.undo();
+        assertEquals("AXCD", names());
+        assertEquals("X", model.getSelectedRoute().getName());
+        undoManager.undo();
+        assertEquals("ABCD", names());
+        undoManager.redo();
+        undoManager.redo();
+        assertEquals("AXC", names());
+    }
+
+    @Test
+    public void testUndoOfTheRemovalOfTheSelectedList() {
+        model.renamePositionList("X");
+        model.removePositionList(b);
+        assertEquals("ACD", names());
+        undoManager.undo();
+        assertEquals("X", model.getSelectedRoute().getName());
+        assertTrue(undoManager.canRedo());
+        undoManager.undo();
+        assertEquals("ABCD", names());
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void testTellsPositionListsWithTheSameContentApart() {
+        Gpx11Format format = new Gpx11Format();
+        List routes = new ArrayList();
+        for (int i = 0; i < 3; i++)
+            routes.add(format.createRoute(Route, "A", new ArrayList<>()));
+        model.setRoutes(new FormatAndRoutes(format, routes));
+        BaseRoute<?, ?> first = model.getRoute(0), third = model.getRoute(2);
+        model.setSelectedRoute(third, false);
+
+        assertEquals(2, model.getIndex(third));
+        model.renamePositionList("C");
+        assertEquals("AAC", names());
+        undoManager.undo();
+        model.removePositionList(third);
+        assertEquals(2, model.getSize());
+        assertSame(first, model.getRoute(0));
+        assertEquals(-1, indexOfSame(third));
+    }
+
+    private int indexOfSame(BaseRoute<?, ?> route) {
+        for (int i = 0; i < model.getSize(); i++)
+            if (model.getRoute(i) == route)
+                return i;
+        return -1;
     }
 }

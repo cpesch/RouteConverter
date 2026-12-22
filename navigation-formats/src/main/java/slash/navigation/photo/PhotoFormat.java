@@ -39,6 +39,7 @@ import slash.navigation.common.NavigationPosition;
 
 import java.awt.*;
 import java.io.*;
+import java.nio.file.Files;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -50,6 +51,7 @@ import static java.io.File.createTempFile;
 import static java.lang.Integer.parseInt;
 import static java.lang.Math.abs;
 import static java.lang.String.format;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static java.util.Calendar.*;
 import static java.util.Collections.singletonList;
 import static org.apache.commons.imaging.formats.tiff.constants.ExifTagConstants.*;
@@ -370,7 +372,13 @@ public class PhotoFormat extends SimpleFormat<Wgs84Route> {
                     throw new IOException(format("Cannot rename %s to %s", source, backup));
                 // NavigationFormatParser#write didn't create a FileOutputStream,
                 // we're doing this here after the backup
-                write(position, backup, new FileOutputStream(source));
+                try (OutputStream outputStream = new FileOutputStream(source)) {
+                    write(position, backup, outputStream);
+                } catch (IOException | RuntimeException e) {
+                    // the source is incomplete now, put the original back
+                    Files.move(backup.toPath(), source.toPath(), REPLACE_EXISTING);
+                    throw e;
+                }
 
                 if(!source.setLastModified(backup.lastModified()))
                     throw new IOException(format("Cannot set last modified for %s", source));

@@ -315,9 +315,12 @@ public class GeoTagger {
     }
 
 
-    private void updateMetaData(PhotoPosition position, NavigationPosition closestPositionForTagging,
+    void updateMetaData(PhotoPosition position, NavigationPosition closestPositionForTagging,
                                 TagStrategy tagStrategy) throws IOException {
         File source = position.getOrigin(File.class);
+        // a photo read from an archive has no file of its own
+        if (source == null)
+            throw new IOException(format("No file for photo %s", position.getDescription()));
         File target = null;
 
         long start = currentTimeMillis();

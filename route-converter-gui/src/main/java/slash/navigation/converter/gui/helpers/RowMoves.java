@@ -158,6 +158,13 @@ public class RowMoves {
     }
 
     /**
+     * Returns whether the rows may be deleted: at least one row has to remain.
+     */
+    public static boolean canDelete(int[] rows, int rowCount) {
+        return rows.length > 0 && rows.length < rowCount;
+    }
+
+    /**
      * Returns the permutation that moves the rows to the moved rows: {@code order[newRow] = oldRow}.
      * The marked rows keep their relative order, the other rows fill the free rows in their old order.
      *

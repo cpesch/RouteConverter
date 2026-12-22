@@ -26,6 +26,7 @@ import slash.navigation.base.BaseRoute;
 import slash.navigation.common.BoundingBox;
 import slash.navigation.common.DistanceAndTimeAggregator;
 import slash.navigation.common.NavigationPosition;
+import slash.navigation.converter.gui.helpers.RowMoves;
 import slash.navigation.gui.events.ContinousRange;
 import slash.navigation.gui.events.Range;
 import slash.navigation.gui.events.RangeOperation;
@@ -320,47 +321,40 @@ public class PositionsModelImpl extends AbstractTableModel implements PositionsM
         fireTableRowsUpdated(0, rowIndices[rowIndices.length - 1]);
     }
 
-    // BaseRoute#move swaps two positions, so a move by more than one row is done one row at a
-    // time: the positions passed shift by one and keep their order (#401)
     public void up(int[] rowIndices, int delta) {
-        Arrays.sort(rowIndices);
-        int[] rows = rowIndices.clone();
-        for (int step = 0; step < delta; step++) {
-            // rows stacked at the top stay where they are
-            int firstFreeRow = 0;
-            for (int i = 0; i < rows.length; i++) {
-                int row = rows[i];
-                if (row - 1 < firstFreeRow) {
-                    firstFreeRow = row + 1;
-                    continue;
-                }
-
-                getRoute().move(row, row - 1);
-                fireTableRowsUpdated(row - 1, row);
-                rows[i] = row - 1;
-                firstFreeRow = row;
-            }
-        }
+        moveRows(rowIndices, RowMoves.up(rowIndices, delta));
     }
 
     public void down(int[] rowIndices, int delta) {
-        int[] rows = Range.revert(rowIndices);
-        for (int step = 0; step < delta; step++) {
-            // rows stacked at the bottom stay where they are
-            int lastFreeRow = getRowCount() - 1;
-            for (int i = 0; i < rows.length; i++) {
-                int row = rows[i];
-                if (row + 1 > lastFreeRow) {
-                    lastFreeRow = row - 1;
-                    continue;
-                }
+        moveRows(rowIndices, RowMoves.down(rowIndices, delta, getRowCount()));
+    }
 
-                getRoute().move(row, row + 1);
-                fireTableRowsUpdated(row, row + 1);
-                rows[i] = row + 1;
-                lastFreeRow = row;
-            }
+    // moves all rows at once with a single event: one event per row and step kept the
+    // map and the profile busy for seconds when many rows were dragged
+    private void moveRows(int[] rowIndices, int[] movedRows) {
+        int[] order = RowMoves.order(getRowCount(), rowIndices, movedRows);
+        int first = 0, last = order.length - 1;
+        while (first <= last && order[first] == first)
+            first++;
+        while (last > first && order[last] == last)
+            last--;
+        if (first > last)
+            return;
+
+        // swap with BaseRoute#move, which an ExcelRoute needs to move the rows of its sheet, too
+        int[] oldRowAt = new int[order.length];
+        int[] rowOfOldRow = new int[order.length];
+        for (int row = 0; row < order.length; row++)
+            oldRowAt[row] = rowOfOldRow[row] = row;
+        for (int row = first; row <= last; row++) {
+            int from = rowOfOldRow[order[row]];
+            if (from == row)
+                continue;
+            getRoute().move(row, from);
+            oldRowAt[from] = oldRowAt[row];
+            rowOfOldRow[oldRowAt[from]] = from;
         }
+        fireTableRowsUpdated(first, last);
     }
 
     public void bottom(int[] rowIndices) {
