@@ -61,6 +61,7 @@
 ### Fixes
 
 - The map and theme lists next to the map open wide enough for the longest name; on macOS long names were cut off
+- On HiDPI and Retina displays the map could stop drawing until the next start, because the tiles kept in memory used it up; their number now depends on their size and the available memory
 - Switching the map or removing an overlay while online map tiles were still loading over a slow connection could freeze RouteConverter for good
 - The zoom level box above the map showed three dots instead of the zoom level with the System look and feel on Windows
 - Selecting a map in the Maps dialog right after the start, before the routing data catalog has loaded, no longer crashes RouteConverter

@@ -97,8 +97,14 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
         this.tileSize = tileSize;
     }
 
+    // visible for testing
+    TileCache createFirstLevelTileCache() {
+        int tileCount = preferences.getInt(FIRST_LEVEL_TILE_CACHE_SIZE_PREFERENCE, TileCacheSize.getTileCount(tileSize));
+        return new InMemoryTileCache(tileCount);
+    }
+
     private TileCache createTileCache(String cacheId) {
-        TileCache firstLevelTileCache = new InMemoryTileCache(preferences.getInt(FIRST_LEVEL_TILE_CACHE_SIZE_PREFERENCE, 256));
+        TileCache firstLevelTileCache = createFirstLevelTileCache();
         File cacheDirectory = new File(getTemporaryDirectory(), encodeUri(cacheId));
         TileCache secondLevelTileCache = new FileSystemTileCache(preferences.getInt(SECOND_LEVEL_TILE_CACHE_SIZE_PREFERENCE, 2048), cacheDirectory, graphicFactory);
         return new TwoLevelTileCache(firstLevelTileCache, secondLevelTileCache);
@@ -110,7 +116,7 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
      * downloaded again only once they are older than {@link #PERSISTENT_TILE_MAXIMUM_AGE}.
      */
     private TileCache createPersistentTileCache(String cacheId) {
-        TileCache firstLevelTileCache = new InMemoryTileCache(preferences.getInt(FIRST_LEVEL_TILE_CACHE_SIZE_PREFERENCE, 256));
+        TileCache firstLevelTileCache = createFirstLevelTileCache();
         File cacheDirectory = getPersistentTileCacheDirectory(cacheId);
         TileCache secondLevelTileCache = new FileSystemTileCache(preferences.getInt(PERSISTENT_TILE_CACHE_SIZE_PREFERENCE, 4096), cacheDirectory, graphicFactory, true);
         return new RefreshingTileCache(new TwoLevelTileCache(firstLevelTileCache, secondLevelTileCache), PERSISTENT_TILE_MAXIMUM_AGE);
