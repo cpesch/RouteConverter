@@ -24,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import slash.common.type.CompactCalendar;
+import slash.navigation.download.Action;
 import slash.navigation.download.Checksum;
 import slash.navigation.download.Download;
 import slash.navigation.download.FileAndChecksum;
@@ -40,7 +41,11 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Arrays;
 
+import static java.util.Collections.singletonList;
 import static slash.navigation.download.Action.Copy;
+import static slash.navigation.download.Action.Extract;
+import static slash.navigation.download.Action.Flatten;
+import static slash.navigation.download.State.Succeeded;
 
 /**
  * Unit tests for {@link Validator}.
@@ -280,5 +285,25 @@ public class ValidatorTest {
         assertEquals(target.length(), updated.getContentLength().longValue());
         assertNotEquals("old-sha", updated.getSHA1());
     }
-}
 
+    @Test
+    public void expectedChecksumOfUnpackedDownloadIsKept() throws IOException {
+        // the zip has been deleted after unpacking it, there is only the directory it was unpacked into
+        for (Action action : Arrays.asList(Extract, Flatten)) {
+            CompactCalendar lastModified = fromMillis(1590296159000L);
+            Checksum expected = new Checksum(lastModified, 191808L, "zip-sha");
+            FileAndChecksum directory = new FileAndChecksum(target.getParentFile(), expected);
+            Download d = new Download("desc", "http://example.com/f.zip", action, directory,
+                    singletonList(new FileAndChecksum(fragment1, null)));
+            d.setState(Succeeded);
+
+            Validator v = new Validator(d);
+            assertTrue(v.isChecksumsValid());
+            v.expectedChecksumIsCurrentChecksum();
+
+            assertEquals(expected, d.getFile().getExpectedChecksum(), action.name());
+            assertEquals(191808L, d.getSize().longValue(), action.name());
+            assertEquals(lastModified, d.getLastModified(), action.name());
+        }
+    }
+}
