@@ -61,6 +61,7 @@
 
 ### Fixes
 
+- Downloading a map with its routing and POI data now fetches the files of that region only; before, GraphHopper often got a neighbour or a whole continent, for example Greenland for Iceland and Norway for the Faroe Islands, and POI data came for all neighbours and twice. Maps from Openandromaps get the POI data of Openandromaps, and with several maps selected every one gets its routing data
 - The map and theme lists next to the map open wide enough for the longest name; on macOS long names were cut off
 - On HiDPI and Retina displays the map could stop drawing until the next start, because the tiles kept in memory used it up; their number now depends on their size and the available memory
 - Switching the map or removing an overlay while online map tiles were still loading over a slow connection could freeze RouteConverter for good
