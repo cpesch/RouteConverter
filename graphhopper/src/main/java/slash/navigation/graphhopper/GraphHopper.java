@@ -595,10 +595,15 @@ public class GraphHopper extends BaseRoutingService {
         if (finder == null)
             return null;
 
-        Downloadable downloadable = finder.getGraphDescriptorsForMap(mapDescriptor).stream()
+        List<Downloadable> downloadables = finder.getGraphDescriptorsForMap(mapDescriptor).stream()
                 .map(GraphDescriptor::getRemoteFile)
                 .filter(Objects::nonNull)
-                .findFirst().orElse(null);
+                .map(Downloadable.class::cast)
+                .toList();
+        // the best graph for the map may be missing while a neighbour that covers the map is present
+        Downloadable downloadable = downloadables.stream()
+                .filter(d -> createFile(d).exists())
+                .findFirst().orElse(downloadables.isEmpty() ? null : downloadables.get(0));
         if (downloadable == null || !downloadable.getUri().endsWith(PBF_SUFFIX))
             return null;
 
