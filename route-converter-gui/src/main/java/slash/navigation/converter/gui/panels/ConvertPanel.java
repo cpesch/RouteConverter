@@ -894,7 +894,8 @@ public class ConvertPanel implements PanelInTab {
             switch (confirm) {
                 case YES_OPTION:
                     saveFile();
-                    break;
+                    // still modified if Save As was cancelled or saving failed: keep the position lists
+                    return !formatAndRoutesModel.isModified();
                 case NO_OPTION:
                     break;
                 default:

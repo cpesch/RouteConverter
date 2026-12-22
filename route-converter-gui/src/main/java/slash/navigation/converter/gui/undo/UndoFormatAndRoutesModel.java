@@ -112,8 +112,8 @@ public class UndoFormatAndRoutesModel implements FormatAndRoutesModel {
     }
 
     public void setSelectedRoute(BaseRoute<?, ?> route, boolean trackUndo) {
-        if ((getSelectedRoute() != null && !getSelectedRoute().equals(route)) ||
-                getSelectedRoute() == null && route != null) {
+        // position lists with the same content are equal, but still different lists
+        if (getSelectedRoute() != route) {
             BaseRoute<?, ?> previousRoute = trackUndo ? getSelectedRoute() : null;
             delegate.setSelectedRoute(route);
             if (trackUndo)

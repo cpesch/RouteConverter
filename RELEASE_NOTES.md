@@ -93,6 +93,8 @@
 - A ZIP archive whose files all have the same format is now shown and saved in that format, for example KML, instead of always as GPX 1.1; archives with mixed formats, with photos and with several files of a format that stores only one position list, such as CSV or NMEA, still use GPX 1.1
 - When a file cannot be saved, for example a flight with a position without a time as .igc, the existing file keeps its content; before, it was left empty
 - Undo changes the position list that was edited, also after another list was selected in Position list > Manage… or a list was deleted, and undoing the deletion of a list can be redone
+- Position lists with the same content, for example after opening a file twice, are told apart when selecting, renaming and deleting them in Position list > Manage…
+- Answering the question about unsaved changes with Yes and then cancelling Save As, or a failed save, keeps the position lists instead of dropping them
 - A ZIP archive whose settings or README files carry no positions, such as a Google Takeout export, is now shown in the format of the files that do, instead of as GPX 1.1; a ZIP archive without any positions is reported as not readable instead of opening as an empty position list in a random format
 - An offline MBTiles map that RouteConverter cannot display, such as one with vector tiles, no longer stays locked on Windows until RouteConverter exits
 - Google Takeout saved places and reviews without location information no longer show up as positions at 0°/0° in the Atlantic when opened as GeoJSON; they come in as positions without coordinates (#440)
