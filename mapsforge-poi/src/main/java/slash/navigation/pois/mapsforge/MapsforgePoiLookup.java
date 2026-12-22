@@ -206,6 +206,15 @@ public class MapsforgePoiLookup {
         List<BoundingBox> result = new ArrayList<>();
         for (DataSource dataSource : dataSourceManager.getDataSourceService().getDataSources()) {
             for (slash.navigation.datasources.File file : dataSource.getFiles()) {
+                if (isOpenandromapsPoiFile(file.getUri())) {
+                    // the catalog knows no bounding boxes for them, those of the few extracted files are cached
+                    for (File extracted : findExtractedPoiFiles(file)) {
+                        BoundingBox extractedBounds = readBounds(extracted);
+                        if (extractedBounds != null && viewport.intersect(extractedBounds) != null)
+                            result.add(extractedBounds);
+                    }
+                    continue;
+                }
                 if (!DOT_POI.equals(getExtension(file.getUri())))
                     continue;
                 BoundingBox fileBounds = file.getBoundingBox();
@@ -275,8 +284,11 @@ public class MapsforgePoiLookup {
 
     // Openandromaps zips its POI files; locus_only and mapsforge_old hold formats for other programs
     private static boolean isPoiFile(String uri) {
-        return DOT_POI.equals(getExtension(uri)) ||
-                uri.startsWith(OPENANDROMAPS_POI_PREFIX) && uri.endsWith(OPENANDROMAPS_POI_SUFFIX);
+        return DOT_POI.equals(getExtension(uri)) || isOpenandromapsPoiFile(uri);
+    }
+
+    private static boolean isOpenandromapsPoiFile(String uri) {
+        return uri.startsWith(OPENANDROMAPS_POI_PREFIX) && uri.endsWith(OPENANDROMAPS_POI_SUFFIX);
     }
 
     private static boolean isSpelledLike(MapDescriptor mapDescriptor, slash.navigation.datasources.File file) {
@@ -290,14 +302,14 @@ public class MapsforgePoiLookup {
     }
 
     private boolean existsPoiFile(slash.navigation.datasources.File file) {
-        File local = createFile(file);
-        if (!file.getUri().endsWith(OPENANDROMAPS_POI_SUFFIX))
-            return local.exists();
+        return isOpenandromapsPoiFile(file.getUri()) ? !findExtractedPoiFiles(file).isEmpty() : createFile(file).exists();
+    }
 
-        // Iceland.Poi.zip is extracted to Iceland_oam.osm.poi in the same directory
+    // Iceland.Poi.zip is extracted to Iceland_oam.osm.poi in the same directory
+    private List<File> findExtractedPoiFiles(slash.navigation.datasources.File file) {
         String prefix = getRegionName(file.getUri()) + "_";
-        String[] extracted = local.getParentFile().list((directory, name) -> name.startsWith(prefix) && name.endsWith(DOT_POI));
-        return extracted != null && extracted.length > 0;
+        File[] extracted = createFile(file).getParentFile().listFiles((directory, name) -> name.startsWith(prefix) && name.endsWith(DOT_POI));
+        return extracted != null ? List.of(extracted) : List.of();
     }
 
     PoiFile findPoiFile(BoundingBox mapBoundingBox) {

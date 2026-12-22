@@ -650,6 +650,18 @@ public class MapsforgePoiLookupTest {
     }
 
     @Test
+    public void findsLocalPoiCoverageOfExtractedOpenandromapsFile() throws Exception {
+        String directory = poiDirectory();
+        File europe = new File(getApplicationDirectory(directory), "mapsforge/europe");
+        assertTrue(europe.mkdirs());
+        createLocalPoiFile(directory, "mapsforge/europe/FaroeIslands_oam.osm.poi", "61.25,-8.0,62.5,-6.0");
+        MapsforgePoiLookup lookup = new MapsforgePoiLookup(dataSourceManagerWith(openandromapsPois(directory)));
+
+        assertEquals(List.of(FAROE_MAP), lookup.findLocalPoiCoverage(FAROE_MAP));
+        assertTrue(lookup.findLocalPoiCoverage(MAP_BOUNDS).isEmpty());
+    }
+
+    @Test
     public void findsNoLocalPoiCoverageForMissingFile() throws Exception {
         String directory = "test-pois/" + UUID.randomUUID();
         applicationDirectoriesToDelete.add(getApplicationDirectory(directory));
