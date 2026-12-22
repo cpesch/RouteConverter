@@ -136,7 +136,9 @@
 - An invalid value typed into the positions table no longer opens error dialogs in a loop until RouteConverter crashes
 - Updating an offline map theme no longer leaves behind files that the new download dropped or renamed; before, an old file could keep showing up as an extra theme or, on Linux, as a theme that still used its outdated graphics (#483)
 - Excel files with text in a column that holds numbers, such as speed or coordinates, no longer crash RouteConverter when they are opened; text that is a number is read as that number
-- Names and dates that RouteConverter makes up, such as WPT001 or a FIT course point description, are written with Latin digits (0-9) regardless of the locale when saving Garmin MapSource, Garmin PCX5, Magellan MapSend, TomTom POI, MTK logger binary, Google Timeline and FIT files; before, a locale with its own digits, such as Arabic, could turn them into question marks or corrupt the file
+- Names and dates that RouteConverter makes up, such as WPT001, always use the digits 0-9: when saving Garmin MapSource, Garmin PCX5 and Magellan MapSend files, and when opening TomTom POI, Holux and other MTK logger, National Geographic TOPO!, Google Timeline and FIT files; before, a language with its own digits, such as Arabic, turned them into question marks in the saved file
+- An elevation or address lookup with a GeoNames user that GeoNames rejects, for example because the web services are not enabled for it, now fails with the reason GeoNames gives; before, only an unknown user was recognized
+- iGO8 Route (.kml) files are now recognized as such and show the name of the route; before, they opened as Google Earth files with "iGO-Route/" in front of the name
 
 ## 3.8 — 2026-11-15
 
