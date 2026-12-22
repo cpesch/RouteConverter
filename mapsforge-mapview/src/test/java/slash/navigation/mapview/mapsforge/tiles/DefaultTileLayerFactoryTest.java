@@ -89,6 +89,12 @@ public class DefaultTileLayerFactoryTest {
     }
 
     @Test
+    public void memoryCacheIsSizedByTileSize() {
+        assertEquals(TileCacheSize.getTileCount(256), createFactory(256, "auto").createFirstLevelTileCache().getCapacity());
+        assertEquals(TileCacheSize.getTileCount(4096), createFactory(4096, "auto").createFirstLevelTileCache().getCapacity());
+    }
+
+    @Test
     public void persistentCacheDirectoryIsPerTileSize() {
         assertEquals(new File(new File(persistentTileCacheDirectory, "osm"), "256"),
                 createFactory(256, "auto").getPersistentTileCacheDirectory("osm"));
