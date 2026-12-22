@@ -96,6 +96,10 @@ public class HgtFiles implements ElevationService {
         preferences.put(DIRECTORY_PREFERENCE + getName(), path);
     }
 
+    public boolean hasHgtFiles() {
+        return true;
+    }
+
     public java.io.File getDirectory() {
         String path = getPath();
         if (isEmpty(path) || !new java.io.File(path).exists())

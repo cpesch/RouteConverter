@@ -28,6 +28,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -265,5 +266,20 @@ public class GsiElevationServiceTest {
         File file = service.createTileFile(dataset, tileX, tileY);
         file.getParentFile().mkdirs();
         assertTrue(file.createNewFile());
+    }
+
+    @Test
+    public void testTileUrlsArePublishedPngTiles() {
+        // the PNG tiles listed on https://maps.gsi.go.jp/development/ichiran.html#dem, here for Mount Fuji
+        double longitude = 138.7274;
+        double latitude = 35.3606;
+        assertEquals(List.of(
+                "https://cyberjapandata.gsi.go.jp/xyz/dem1a_png/17/116045/51756.png",
+                "https://cyberjapandata.gsi.go.jp/xyz/dem5a_png/15/29011/12939.png",
+                "https://cyberjapandata.gsi.go.jp/xyz/dem5b_png/15/29011/12939.png",
+                "https://cyberjapandata.gsi.go.jp/xyz/dem5c_png/15/29011/12939.png",
+                "https://cyberjapandata.gsi.go.jp/xyz/dem_png/14/14505/6469.png"
+        ), Arrays.stream(DATASETS).map(dataset -> createTileUrl(dataset,
+                longitudeToTileX(longitude, dataset.zoom), latitudeToTileY(latitude, dataset.zoom))).toList());
     }
 }

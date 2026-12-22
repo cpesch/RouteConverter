@@ -20,6 +20,7 @@
 package slash.navigation.converter.gui.helpers;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import slash.navigation.common.BoundingBox;
 import slash.navigation.common.LongitudeAndLatitude;
 import slash.navigation.common.MapDescriptor;
@@ -147,6 +148,37 @@ public class AutomaticElevationServiceTest {
 
         Double result = automatic.getElevationFor(0.0, 0.0);
         assertEquals(55.0, result, 0.001);
+    }
+
+    // ---- directory for hill shading ----
+
+    @Test
+    public void testGetDirectorySkipsServicesWithoutHgtFiles(@TempDir File tiles, @TempDir File hgt) throws IOException {
+        assertTrue(new File(tiles, "tile.png").createNewFile());
+        assertTrue(new File(hgt, "N47E010.hgt").createNewFile());
+        ElevationServiceFacade facade = newFacade();
+        AutomaticElevationService automatic = newAutomatic(facade);
+        facade.addElevationService(automatic);
+        // the tiles have the better priority
+        facade.addElevationService(new DirectoryElevationService("GSI Japan", tiles, false));
+        facade.addElevationService(new DirectoryElevationService("Jonathan de Ferranti DEM 3", hgt, true));
+
+        assertEquals(hgt, automatic.getDirectory());
+    }
+
+    private static class DirectoryElevationService extends StubElevationService {
+        private final File directory;
+        private final boolean hgtFiles;
+
+        DirectoryElevationService(String name, File directory, boolean hgtFiles) {
+            super(name, null);
+            this.directory = directory;
+            this.hgtFiles = hgtFiles;
+        }
+
+        public boolean isDownload()  { return true; }
+        public boolean hasHgtFiles() { return hgtFiles; }
+        public File getDirectory()   { return directory; }
     }
 
     // ---- simple stub implementation ----

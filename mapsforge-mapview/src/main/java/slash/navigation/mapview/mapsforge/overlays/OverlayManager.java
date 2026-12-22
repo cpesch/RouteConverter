@@ -72,6 +72,8 @@ public class OverlayManager {
         for (int i = firstRow; i < lastRow + 1; i++) {
             TileServer tileServer = appliedOverlaysModel.getItem(i);
             TileDownloadLayer overlay = tileLayerFactory.createOverlayLayer(tileServer);
+            // only layers added directly to the layers of the map are redrawn when a tile has been downloaded
+            overlay.getTileCache().addObserver(context::redrawLayers);
             addToGroupLayer(overlaysLayer, context.getDisplayModel(), overlay);
             overlay.start();
             context.redrawLayers();

@@ -843,8 +843,11 @@ public class MapsforgeMapView extends BaseMapView {
 
     private void handleOverlays() {
         Layers layers = getLayerManager().getLayers();
-        layers.remove(overlayManager.getLayer());
-        layers.add(overlayManager.getLayer());
+        // never remove and re-add an attached group: Layers.add() sets the display model again, which
+        // gives every TileDownloadLayer in it a new job queue and new download threads that nobody
+        // starts, while the old threads are never finished. The displayed map is inserted below it.
+        if (layers.indexOf(overlayManager.getLayer()) < 0)
+            layers.add(overlayManager.getLayer());
     }
 
     private void handleTrackLayer() {
