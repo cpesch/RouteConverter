@@ -22,13 +22,12 @@ package slash.navigation.maps.tileserver;
 import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.logging.Logger;
@@ -51,7 +50,7 @@ import static slash.navigation.maps.tileserver.ApiKeyResolver.userAgent;
 
 public final class ApiKeyTester {
     private static final Logger log = Logger.getLogger(ApiKeyTester.class.getName());
-    private static final Duration TIMEOUT = Duration.ofSeconds(15);
+    private static final int TIMEOUT = 15 * 1000;
     private static final String APIKEY_PLACEHOLDER = "#{apikey}";
     private static final String AUTHORIZATION_HEADER = "Authorization";
 
@@ -174,25 +173,34 @@ public final class ApiKeyTester {
         };
     }
 
+    // HttpURLConnection, since the Java that is bundled with RouteConverter has no java.net.http module
     static class HttpFetcher implements Fetcher {
-        private final HttpClient client = HttpClient.newBuilder()
-                .connectTimeout(TIMEOUT)
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
-
-        public Response fetch(String url, String authorization) throws IOException, InterruptedException {
-            HttpRequest.Builder builder;
+        public Response fetch(String url, String authorization) throws IOException {
+            HttpURLConnection connection;
             try {
-                builder = HttpRequest.newBuilder(URI.create(url));
-            } catch (IllegalArgumentException e) {
+                connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
+            } catch (IllegalArgumentException | MalformedURLException | ClassCastException e) {
                 // its message quotes the URL, which may carry the key
                 throw new IOException("Invalid test URL");
             }
-            builder.timeout(TIMEOUT).header("User-Agent", userAgent()).GET();
-            if (authorization != null)
-                builder.header(AUTHORIZATION_HEADER, authorization);
-            HttpResponse<byte[]> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
-            return new Response(response.statusCode(), response.body());
+            try {
+                connection.setConnectTimeout(TIMEOUT);
+                connection.setReadTimeout(TIMEOUT);
+                connection.setUseCaches(false);
+                connection.setRequestProperty("User-Agent", userAgent());
+                if (authorization != null) {
+                    connection.setRequestProperty(AUTHORIZATION_HEADER, authorization);
+                    // a redirect must not carry the key to another host
+                    connection.setInstanceFollowRedirects(false);
+                }
+                int statusCode = connection.getResponseCode();
+                try (InputStream body = statusCode < 400 ? connection.getInputStream() : connection.getErrorStream()) {
+                    // there is no error stream when the server sends no body
+                    return new Response(statusCode, body != null ? body.readAllBytes() : new byte[0]);
+                }
+            } finally {
+                connection.disconnect();
+            }
         }
     }
 }

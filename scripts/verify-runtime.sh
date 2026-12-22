@@ -11,6 +11,7 @@
 # Checks (ideas from the 2026-06 jdk.net post-mortem):
 #   #1 jdeps module gate     -- modules the fat jar actually references
 #   #2 module superset check -- those modules must be a subset of jre-modules.txt
+#   #2b own-class gate         -- modules the slash.* classes reference must be shipped
 #   #5 jdeps --missing-deps   -- classes referenced but absent (over-stripped libs)
 #   #4 forced-init sweep      -- Class.forName(.,true,.) under a stripped JRE
 #   #3 end-to-end smoke       -- run RouteConverterCmdLine on the stripped JRE
@@ -95,6 +96,25 @@ if ((${#extras[@]})); then
   fi
 else
   echo "    OK: every referenced module is shipped"
+fi
+
+# RouteConverter's own classes do run, so a module they reference is no dead
+# reference: always a failure (java.net.http in the API key test, 2026-12, which
+# only a click on a button in the options would have hit).
+echo "==> [#2b] modules RouteConverter's own classes reference (gate)"
+own_csv="$(jdeps --multi-release "$mr_version" --print-module-deps --ignore-missing-deps -include 'slash\..*' "$fat_jar")"
+echo "    required: $own_csv"
+[[ "$own_csv" == *java.desktop* ]] || { echo "::error::jdeps found no RouteConverter classes in $fat_jar"; fail=1; }
+own_extras=()
+IFS=',' read -ra own_arr <<< "$own_csv"
+for m in "${own_arr[@]}"; do
+  [[ ",$allowed_csv," == *",$m,"* ]] || own_extras+=("$m")
+done
+if ((${#own_extras[@]})); then
+  echo "::error::RouteConverter's own classes need module(s) absent from jre-modules.txt: ${own_extras[*]} -- avoid them or add them and rebuild the Mac/Windows JREs"
+  fail=1
+else
+  echo "    OK: every module of the own classes is shipped"
 fi
 
 # ---- #5: jdeps --missing-deps (over-stripped libraries) ---------------------

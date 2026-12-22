@@ -179,4 +179,15 @@ public class ApiKeyResolverTest {
         assertNull(providerId(server("OpenStreetMap", null)));
         assertNull(providerId(server(null, null)));
     }
+
+    @Test
+    public void testServerWithItsOwnKeyInTheUrlNeedsNone() {
+        for (String url : List.of("https://api.mapbox.com/v4/mapbox.satellite/#{zoom}/#{tilex}/#{tiley}.png?access_token=pk.own",
+                "https://api.mapbox.com/v4/mapbox.satellite/#{zoom}/#{tilex}/#{tiley}.png?fresh=true&access_token=pk.own")) {
+            TileServer server = new TileServer("own", "Own", url, null, List.of("api.mapbox.com"), true, 0, 18, "Mapbox", null);
+            assertEquals(NOT_KEYED, keyState(server, keys("other", "k")));
+            assertNull(resolve(server, keys("mapbox", "k")));
+            assertNull(providerId(server));
+        }
+    }
 }
