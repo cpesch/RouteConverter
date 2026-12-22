@@ -89,6 +89,7 @@
 - Clicking on the map no longer fails with an error while a position marker has no place on the screen yet
 - Downloaded offline maps and themes that are unpacked into a folder, for example from RouteConverter Themes or OpenAndroMaps, no longer show as Outdated after RouteConverter restarts, and restarting such a download no longer ends in a file error
 - A map or theme that was removed from the server no longer stays in the list of downloadable maps and themes until the next start
+- A KML file with network links, one of which cannot be followed, opens with all its own positions and the other links in its own format; before, it was taken for an iGO8 route and the positions after the link were lost. Network links to local files and network shares are no longer followed, only http and https ones
 - A ZIP archive with several KML files no longer loses the positions of the first file and shows those of a later file twice
 - A ZIP archive whose files all have the same format is now shown and saved in that format, for example KML, instead of always as GPX 1.1; archives with mixed formats, with photos and with several files of a format that stores only one position list, such as CSV or NMEA, still use GPX 1.1
 - When a file cannot be saved, for example a flight with a position without a time as .igc, the existing file keeps its content; before, it was left empty

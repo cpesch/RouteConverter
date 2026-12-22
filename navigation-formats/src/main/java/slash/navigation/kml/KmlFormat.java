@@ -22,6 +22,7 @@ package slash.navigation.kml;
 
 import jakarta.xml.bind.JAXBElement;
 import slash.common.type.CompactCalendar;
+import slash.navigation.base.ParserContext;
 import slash.navigation.base.RouteCharacteristics;
 import slash.navigation.common.NavigationPosition;
 
@@ -30,6 +31,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.text.ParseException;
 import java.util.*;
 import java.util.function.Function;
+import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -52,6 +54,7 @@ import static slash.navigation.common.PositionParser.parsePositions;
  */
 
 public abstract class KmlFormat extends BaseKmlFormat {
+    private static final Logger log = Logger.getLogger(KmlFormat.class.getName());
     static final Preferences preferences = Preferences.userNodeForPackage(KmlFormat.class);
 
     static final String WAYPOINTS = "Waypoints";
@@ -62,6 +65,9 @@ public abstract class KmlFormat extends BaseKmlFormat {
     static final String ROUTE_LINE_STYLE = "routeStyle";
     static final String TRACK_LINE_STYLE = "trackStyle";
     static final String WAYPOINT_STYLE = "waypointStyle";
+
+    // why network links of the file being read could not be followed
+    private final List<Exception> networkLinkFailures = new ArrayList<>();
 
     public String getExtension() {
         return ".kml";
@@ -209,7 +215,7 @@ public abstract class KmlFormat extends BaseKmlFormat {
     protected void appendPlacemarkAsWaypointOrTrack(String name, String description, String placemarkName,
                                                     boolean characteristicsFromRouteName, String placemarkDescription,
                                                     String styleUrl, CompactCalendar time, List<KmlPosition> positions,
-                                                    List<KmlPosition> waypoints, slash.navigation.base.ParserContext<KmlRoute> context) {
+                                                    List<KmlPosition> waypoints, ParserContext<KmlRoute> context) {
         if (positions.size() == 1) {
             KmlPosition wayPoint = positions.get(0);
             enrichPosition(wayPoint, time, placemarkName, placemarkDescription, context.getStartDate());
@@ -227,11 +233,41 @@ public abstract class KmlFormat extends BaseKmlFormat {
      * Identical across all KML versions.
      */
     protected void prependWaypointsRoute(String name, String description, List<KmlPosition> waypoints,
-                                         slash.navigation.base.ParserContext<KmlRoute> context) {
+                                         ParserContext<KmlRoute> context) {
         if (!waypoints.isEmpty()) {
             RouteCharacteristics characteristics = parseCharacteristics(name, null, Waypoints);
             context.prependRoute(new KmlRoute(this, characteristics, name, asDescription(description), waypoints));
         }
+    }
+
+    /**
+     * Follows a network link. One that cannot be followed costs only the positions it leads to, not
+     * those of the file itself.
+     */
+    protected void followNetworkLink(String url, ParserContext<KmlRoute> context) throws IOException {
+        try {
+            context.parse(url);
+        } catch (IOException | RuntimeException e) {
+            log.warning("Cannot follow network link: " + e);
+            networkLinkFailures.add(e);
+        }
+    }
+
+    @FunctionalInterface
+    protected interface TrackExtractor {
+        void extract() throws IOException;
+    }
+
+    /**
+     * Extracts the tracks of a file and declines the file if there are none because its network links
+     * could not be followed: it is not an empty position list.
+     */
+    protected void extractWithNetworkLinks(ParserContext<KmlRoute> context, TrackExtractor extractor) throws IOException {
+        networkLinkFailures.clear();
+        int routeCountBefore = context.getRoutes().size();
+        extractor.extract();
+        if (!networkLinkFailures.isEmpty() && context.getRoutes().size() == routeCountBefore)
+            throw new IOException("Found only network links that cannot be followed", networkLinkFailures.get(0));
     }
 
     /**

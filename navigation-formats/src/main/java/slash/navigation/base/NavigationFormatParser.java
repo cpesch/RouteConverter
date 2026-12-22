@@ -34,6 +34,8 @@ import slash.navigation.tcx.TcxFormat;
 import slash.navigation.zip.ZipFormat;
 
 import java.io.*;
+import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLConnection;
@@ -51,7 +53,6 @@ import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 import static java.io.File.createTempFile;
-import static java.io.File.separatorChar;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
 import static java.lang.String.format;
@@ -60,12 +61,14 @@ import static slash.common.io.Files.getExtension;
 import static slash.common.io.Files.toUrl;
 import static slash.common.io.Transfer.UTF8_ENCODING;
 import static slash.common.io.Transfer.ceiling;
+import static slash.common.io.Transfer.trim;
 import static slash.common.type.CompactCalendar.UTC;
 import static slash.common.type.CompactCalendar.fromCalendar;
 import static slash.navigation.base.NavigationFormatConverter.asFormat;
 import static slash.navigation.base.NavigationFormatConverter.convertRoute;
 import static slash.navigation.base.RouteComments.*;
 import static slash.navigation.url.GoogleMapsUrlFormat.isGoogleMapsProfileUrl;
+import static slash.navigation.url.UrlFormat.isFollowedUrl;
 
 /**
  * Parses byte streams with navigation information via {@link NavigationFormat} classes.
@@ -330,6 +333,8 @@ public class NavigationFormatParser {
     private class InternalParserContext extends ParserContextImpl<BaseRoute<?, ?>> {
         // the URLs currently being followed, outermost first: nested parse(String) calls run on this context
         private final Deque<String> followedUrls = new ArrayDeque<>();
+        // several links often lead to the same server: wait only once for one that does not answer
+        private final Set<String> silentServers = new HashSet<>();
 
         InternalParserContext(File file, CompactCalendar startDate) {
             super(file, startDate);
@@ -341,10 +346,11 @@ public class NavigationFormatParser {
         }
 
         public void parse(String urlString) throws IOException {
-            // replace CWD with current working directory for easier testing
-            if (urlString.startsWith("file:"))
-                urlString = urlString.replace("CWD", new File(".").getCanonicalPath()).replace(separatorChar, '/');
-            URL url = toUrl(urlString);
+            String trimmed = trim(urlString);
+            if (!isFollowedUrl(trimmed))
+                throw new IOException(format("Cannot follow '%s': only http and https addresses are followed", urlString));
+            // not toUrl(): it turns an address with invalid characters into a local file
+            URL url = URI.create(trimmed).toURL();
 
             // a server can answer with a shortcut or KML network link that leads back to itself
             String key = url.toExternalForm();
@@ -352,6 +358,8 @@ public class NavigationFormatParser {
                 throw new IOException(format("Cannot follow '%s': it leads back to itself", url));
             if (followedUrls.size() >= FOLLOWED_URL_MAXIMUM_DEPTH)
                 throw new IOException(format("Cannot follow '%s': more than %d URLs in a row", url, FOLLOWED_URL_MAXIMUM_DEPTH));
+            if (silentServers.contains(url.getAuthority()))
+                throw new IOException(format("Cannot follow '%s': the server did not answer before", url));
 
             followedUrls.push(key);
             try {
@@ -359,6 +367,9 @@ public class NavigationFormatParser {
                 log.info("Reading '" + url + "' with " + bytes.length + " bytes");
                 internalSetStartDate(extractStartDate(url));
                 bufferedInternalRead(() -> new ByteArrayInputStream(bytes), markSizeFor(bytes.length), getNavigationFormatRegistry().getReadFormats(), this);
+            } catch (SocketTimeoutException e) {
+                silentServers.add(url.getAuthority());
+                throw e;
             } finally {
                 followedUrls.pop();
             }
