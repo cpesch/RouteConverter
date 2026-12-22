@@ -180,6 +180,10 @@ public class Validator {
     public void expectedChecksumIsCurrentChecksum() throws IOException {
         calculateChecksums();
 
-        download.getFile().setExpectedChecksum(download.getFile().getActualChecksum());
+        // the zip of an Extract or Flatten download is deleted after unpacking it: without a file
+        // to measure, the checksum from the catalog is the only one that knows its size and date
+        Checksum actualChecksum = download.getFile().getActualChecksum();
+        if (actualChecksum != null)
+            download.getFile().setExpectedChecksum(actualChecksum);
     }
 }
