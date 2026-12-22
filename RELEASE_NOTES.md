@@ -23,7 +23,7 @@
 - Garmin POI (.gpi) files are read more leniently: Thai, Japanese, Chinese, Korean, Vietnamese and ASCII code pages and an unknown code page no longer decline the file, a string with the preferred language of the user is chosen from multi-language texts, texts of 32 KB and more, empty texts and description records with a plain text or a web address are read, and a broken POI or a file that ends early costs only that POI, not the whole file
 - KML and KMZ files with areas (polygons), for example drawn in Google My Maps or Google Earth, can now be opened: the outline of each area becomes a track
 - Online maps that offer high-resolution tiles now look sharp on HiDPI and Retina displays
-- Options → API Keys lists every map provider that needs a key, with a link to get a key and a Test button; Google and GeoNames share its layout
+- Options → API Keys lists every map provider that needs a key, with a link to get a key and a Test button that shows a green check mark for a working key; Google and GeoNames share its layout
 
 ### Changes
 

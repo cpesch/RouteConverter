@@ -33,6 +33,7 @@ import slash.navigation.common.NumberingStrategy;
 import slash.navigation.common.UnitSystem;
 import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.converter.gui.dialogs.options.ColorsOptionsPanel;
+import slash.navigation.converter.gui.helpers.CheckMarkIcon;
 import slash.navigation.converter.gui.helpers.MapViewImplementation;
 import slash.navigation.converter.gui.helpers.RouteConverterLocales;
 import slash.navigation.converter.gui.helpers.RoutingServiceFacade;
@@ -629,7 +630,7 @@ public class OptionsDialog extends SimpleDialog {
             if (testButton != null)
                 testButton.setEnabled(testable && trimApiKey(keyField.getText()) != null);
             if (statusLabel != null)
-                statusLabel.setText("");
+                clearStatus(statusLabel);
         };
 
         // first setText then adding the listener to avoid #restartMapView() on initialization
@@ -659,7 +660,7 @@ public class OptionsDialog extends SimpleDialog {
         if (key == null)
             return;
         testButton.setEnabled(false);
-        statusLabel.setText("");
+        clearStatus(statusLabel);
         new SwingWorker<ApiKeyTester.Result, Void>() {
             protected ApiKeyTester.Result doInBackground() {
                 return ApiKeyTester.test(provider, key);
@@ -668,12 +669,29 @@ public class OptionsDialog extends SimpleDialog {
             protected void done() {
                 testButton.setEnabled(true);
                 try {
-                    statusLabel.setText(statusText(get()));
+                    showStatus(statusLabel, get());
                 } catch (InterruptedException | ExecutionException e) {
-                    statusLabel.setText(statusText(new ApiKeyTester.Result(ApiKeyTester.Status.NETWORK_ERROR, -1)));
+                    showStatus(statusLabel, new ApiKeyTester.Result(ApiKeyTester.Status.NETWORK_ERROR, -1));
                 }
             }
         }.execute();
+    }
+
+    private static void clearStatus(JLabel statusLabel) {
+        statusLabel.setIcon(null);
+        statusLabel.setText("");
+        statusLabel.setToolTipText(null);
+    }
+
+    private void showStatus(JLabel statusLabel, ApiKeyTester.Result result) {
+        clearStatus(statusLabel);
+        String text = statusText(result);
+        if (result.status() == ApiKeyTester.Status.OK) {
+            statusLabel.setIcon(new CheckMarkIcon(statusLabel.getFont().getSize()));
+            // screen readers read the tool tip when there is no text
+            statusLabel.setToolTipText(text);
+        } else
+            statusLabel.setText(text);
     }
 
     private String statusText(ApiKeyTester.Result result) {
