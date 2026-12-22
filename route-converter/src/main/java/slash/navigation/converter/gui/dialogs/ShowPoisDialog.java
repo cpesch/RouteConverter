@@ -21,6 +21,7 @@ package slash.navigation.converter.gui.dialogs;
 
 import com.intellij.uiDesigner.core.GridConstraints;
 import com.intellij.uiDesigner.core.GridLayoutManager;
+import com.intellij.uiDesigner.core.Spacer;
 import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.converter.gui.RouteConverter;
 import slash.navigation.converter.gui.helpers.PoiCategorySelection;
@@ -65,6 +66,7 @@ public class ShowPoisDialog extends SimpleDialog {
     private JCheckBox checkBoxShowOnMap;
     private JTree treeCategories;
     private JLabel labelState;
+    private JButton buttonHelp;
     private JButton buttonClose;
     private final ChangeListener stateListener = e -> updateState();
     private final PoiCategorySelection selection;
@@ -76,6 +78,15 @@ public class ShowPoisDialog extends SimpleDialog {
         setTitle(BaseRouteConverter.getBundle().getString("show-pois-title"));
         setContentPane(contentPane);
         getRootPane().setDefaultButton(buttonClose);
+
+        // Aqua paints the check box 6 px inside the component; without that inset it starts at the left
+        // edge of the tree
+        if ("Aqua".equals(UIManager.getLookAndFeel().getID())) {
+            checkBoxShowOnMap.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+        }
+
+        labelState.setFont(labelState.getFont().deriveFont(labelState.getFont().getSize2D() - 2));
+        labelState.setForeground(UIManager.getColor("Label.disabledForeground"));
 
         PoiOverlayController controller = getPoiOverlayController();
         selection = new PoiCategorySelection(controller.getSelectedKeys());
@@ -113,6 +124,10 @@ public class ShowPoisDialog extends SimpleDialog {
 
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
+            public void windowOpened(WindowEvent e) {
+                treeCategories.requestFocusInWindow();
+            }
+
             public void windowClosing(WindowEvent e) {
                 close();
             }
@@ -196,6 +211,8 @@ public class ShowPoisDialog extends SimpleDialog {
             };
         }
         labelState.setText(text);
+        // a narrow dialog cuts the text off
+        labelState.setToolTipText(text.isBlank() ? null : text);
     }
 
     private void close() {
@@ -276,14 +293,8 @@ public class ShowPoisDialog extends SimpleDialog {
     private void $$$setupUI$$$() {
         contentPane = new JPanel();
         contentPane.setLayout(new GridLayoutManager(3, 1, new Insets(10, 10, 10, 10), -1, -1));
-        checkBoxShowOnMap = new JCheckBox();
-        this.$$$loadButtonText$$$(checkBoxShowOnMap,
-                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "show-pois-on-map"));
-        contentPane.add(checkBoxShowOnMap, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
-                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
-                null, 0, false));
         final JScrollPane scrollPane1 = new JScrollPane();
-        contentPane.add(scrollPane1, new GridConstraints(1, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
+        contentPane.add(scrollPane1, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW | GridConstraints.SIZEPOLICY_WANT_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW | GridConstraints.SIZEPOLICY_WANT_GROW, null,
                 new Dimension(320, 400), null, 0, false));
@@ -293,17 +304,37 @@ public class ShowPoisDialog extends SimpleDialog {
         scrollPane1.setViewportView(treeCategories);
         final JPanel panel1 = new JPanel();
         panel1.setLayout(new GridLayoutManager(1, 2, new Insets(0, 0, 0, 0), -1, -1));
-        contentPane.add(panel1, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
+        contentPane.add(panel1, new GridConstraints(1, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
+                null, 0, false));
+        checkBoxShowOnMap = new JCheckBox();
+        this.$$$loadButtonText$$$(checkBoxShowOnMap,
+                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "show-pois-on-map"));
+        panel1.add(checkBoxShowOnMap,
+                new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
+                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        labelState = new JLabel();
+        labelState.setHorizontalAlignment(11);
+        labelState.setText(" ");
+        panel1.add(labelState, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW | GridConstraints.SIZEPOLICY_WANT_GROW,
+                GridConstraints.SIZEPOLICY_FIXED, new Dimension(0, -1), null, null, 0, false));
+        final JPanel panel2 = new JPanel();
+        panel2.setLayout(new GridLayoutManager(1, 3, new Insets(0, 0, 0, 0), -1, -1));
+        contentPane.add(panel2, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
-        labelState = new JLabel();
-        labelState.setText(" ");
-        panel1.add(labelState, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
-                GridConstraints.SIZEPOLICY_CAN_GROW | GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
-                null, 0, false));
+        buttonHelp = new JButton();
+        buttonHelp.setText("?");
+        panel2.add(buttonHelp,
+                new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
+                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        final Spacer spacer1 = new Spacer();
+        panel2.add(spacer1, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
+                GridConstraints.SIZEPOLICY_WANT_GROW, 1, null, null, null, 0, false));
         buttonClose = new JButton();
         this.$$$loadButtonText$$$(buttonClose, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "close"));
-        panel1.add(buttonClose, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
+        panel2.add(buttonClose, new GridConstraints(0, 2, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
     }
