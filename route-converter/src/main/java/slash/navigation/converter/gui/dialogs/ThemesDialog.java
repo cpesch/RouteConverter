@@ -25,6 +25,7 @@ import com.intellij.uiDesigner.core.Spacer;
 import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.converter.gui.RouteConverter;
 import slash.navigation.converter.gui.actions.ApplyThemeAction;
+import slash.navigation.converter.gui.actions.DeleteThemesAction;
 import slash.navigation.converter.gui.actions.DownloadThemesAction;
 import slash.navigation.converter.gui.helpers.AvailableThemesTablePopupMenu;
 import slash.navigation.converter.gui.helpers.DownloadableThemesTablePopupMenu;
@@ -65,6 +66,7 @@ public class ThemesDialog extends SimpleDialog {
     private JPanel contentPane;
     private JTable tableAvailableThemes;
     private JButton buttonApply;
+    private JButton buttonDelete;
     private JTable tableDownloadableThemes;
     private JButton buttonDownload;
     private JButton buttonHelp;
@@ -139,12 +141,21 @@ public class ThemesDialog extends SimpleDialog {
 
         final ActionManager actionManager = r.getContext().getActionManager();
         actionManager.register("apply-theme", new ApplyThemeAction(this, tableAvailableThemes, getMapsforgeMapManager()));
+        DeleteThemesAction deleteThemesAction = new DeleteThemesAction(this, tableAvailableThemes, getMapsforgeMapManager());
+        actionManager.register("delete-themes", deleteThemesAction);
         actionManager.register("download-themes", new DownloadThemesAction(this, tableDownloadableThemes, getMapsforgeMapManager()));
 
         new AvailableThemesTablePopupMenu(tableAvailableThemes).createPopupMenu();
         new DownloadableThemesTablePopupMenu(tableDownloadableThemes).createPopupMenu();
         registerAction(buttonApply, "apply-theme");
+        registerAction(buttonDelete, "delete-themes");
         registerAction(buttonDownload, "download-themes");
+
+        tableAvailableThemes.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting())
+                deleteThemesAction.updateEnabled();
+        });
+        deleteThemesAction.updateEnabled();
 
         buttonClose.addActionListener(new DialogAction(this) {
             public void run() {
@@ -173,6 +184,7 @@ public class ThemesDialog extends SimpleDialog {
     private void close() {
         ActionManager actionManager = BaseRouteConverter.getInstance().getContext().getActionManager();
         actionManager.unregister("apply-theme");
+        actionManager.unregister("delete-themes");
         actionManager.unregister("download-themes");
 
         dispose();
@@ -220,7 +232,7 @@ public class ThemesDialog extends SimpleDialog {
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         final JPanel panel3 = new JPanel();
-        panel3.setLayout(new GridLayoutManager(1, 2, new Insets(0, 0, 0, 0), -1, -1));
+        panel3.setLayout(new GridLayoutManager(1, 3, new Insets(0, 0, 0, 0), -1, -1));
         panel1.add(panel3, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
@@ -233,8 +245,16 @@ public class ThemesDialog extends SimpleDialog {
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
         final Spacer spacer1 = new Spacer();
-        panel3.add(spacer1, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
+        panel3.add(spacer1, new GridConstraints(0, 2, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
                 GridConstraints.SIZEPOLICY_WANT_GROW, 1, null, null, null, 0, false));
+        buttonDelete = new JButton();
+        this.$$$loadButtonText$$$(buttonDelete,
+                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "delete-themes-action"));
+        buttonDelete.setToolTipText(
+                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "delete-themes-action-tooltip"));
+        panel3.add(buttonDelete, new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
+                null, 0, false));
         final JLabel label2 = new JLabel();
         this.$$$loadLabelText$$$(label2,
                 this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "downloadable-themes"));
