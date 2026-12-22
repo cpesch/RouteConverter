@@ -107,6 +107,24 @@ public class OverlayManagerTest {
 
         assertEquals(0, manager.getLayer().layers.size());
         verify(overlay).onDestroy();
+        verify(overlay.getTileCache()).removeObserver(any());
+        verify(overlay.getTileCache()).destroy();
+    }
+
+    @Test
+    public void aDeletedOverlayNoLongerRedrawsTheLayersOnATileCachePut() {
+        InMemoryTileCache tileCache = new InMemoryTileCache(1);
+        TileDownloadLayer overlay = mock(TileDownloadLayer.class);
+        when(overlay.getTileCache()).thenReturn(tileCache);
+        when(appliedOverlaysModel.getItem(0)).thenReturn(mock(TileServer.class));
+        when(tileLayerFactory.createOverlayLayer(any())).thenReturn(overlay);
+        manager.insert(0, 0);
+
+        manager.delete(0, 0);
+        clearInvocations(context);
+        tileCache.put(mock(Job.class), mock(TileBitmap.class));
+
+        verify(context, never()).redrawLayers();
     }
 
     @Test
