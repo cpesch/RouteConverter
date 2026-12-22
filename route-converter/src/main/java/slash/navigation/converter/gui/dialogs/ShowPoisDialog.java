@@ -82,7 +82,7 @@ public class ShowPoisDialog extends SimpleDialog {
         // Aqua paints the check box 6 px inside the component; without that inset it starts at the left
         // edge of the tree
         if ("Aqua".equals(UIManager.getLookAndFeel().getID())) {
-            checkBoxShowOnMap.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+            checkBoxShowOnMap.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
         }
 
         labelState.setFont(labelState.getFont().deriveFont(labelState.getFont().getSize2D() - 2));
