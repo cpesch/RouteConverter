@@ -24,10 +24,12 @@ import slash.common.io.NotClosingUnderlyingInputStream;
 import slash.common.type.CompactCalendar;
 import slash.navigation.bcr.BcrFormat;
 import slash.navigation.copilot.CoPilotFormat;
+import slash.navigation.excel.MicrosoftExcel2008Format;
 import slash.navigation.gpx.Gpx11Format;
 import slash.navigation.gpx.GpxFormat;
 import slash.navigation.itn.TomTomRouteFormat;
 import slash.navigation.kml.Kml22Format;
+import slash.navigation.kml.KmzFormat;
 import slash.navigation.nmn.NmnFormat;
 import slash.navigation.photo.PhotoFormat;
 import slash.navigation.tcx.TcxFormat;
@@ -436,9 +438,11 @@ public class NavigationFormatParser {
                 ProbeOutcome outcome = probeFormat(format, buffer, context, routeCountBefore, failures::add);
                 if (outcome == ProbeOutcome.MATCHED)
                     break;
-                // a ZIP archive without routes is no file of another format: report it as unrecognized
+                // a ZIP archive without routes is no file of another format: report it as unrecognized,
+                // unless it is an empty position list of a format that is a ZIP archive itself
                 if (outcome == ProbeOutcome.EMPTY_CONTAINER) {
-                    firstSuccessfulFormat = null;
+                    if (!isZipBasedFormat(firstSuccessfulFormat))
+                        firstSuccessfulFormat = null;
                     break;
                 }
                 // if no route has been read, take the first that didn't throw an exception - but
@@ -486,6 +490,10 @@ public class NavigationFormatParser {
         if (firstSuccessfulFormat != null)
             context.addFormat(firstSuccessfulFormat);
         return null;
+    }
+
+    private static boolean isZipBasedFormat(NavigationFormat<?> format) {
+        return format instanceof KmzFormat || format instanceof MicrosoftExcel2008Format;
     }
 
     private static InputStream getStream(Supplier<InputStream> source) throws IOException {
