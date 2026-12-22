@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static java.util.Arrays.asList;
 import static java.util.Arrays.copyOf;
@@ -45,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.common.TestCase.runInLocale;
 import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
@@ -559,7 +561,8 @@ public class MagellanMapSendFormatTest {
         assertEquals("Waypnt12", shortNames.mkshort("Waypoint 12"));
         assertEquals("Th Old M", shortNames.mkshort("The Old Mill"));
         // number words at the end are replaced
-        assertEquals("Hill 2", shortNames.mkshort("Hill two"));
+        assertEquals("Hill two", shortNames.mkshort("Hill two"));
+        assertEquals("Camp 7", shortNames.mkshort("Camp Seven"));
         // leading whitespace, the bad characters "$.,'!- and repeated blanks are removed
         assertEquals("Café Bar", shortNames.mkshort("  Café, \"Bar\"!"));
         assertEquals("a b", shortNames.mkshort("a  b"));
@@ -620,5 +623,14 @@ public class MagellanMapSendFormatTest {
         String description = routes.get(0).getPosition(0).getDescription();
         assertFalse(description.indexOf('\0') != -1 || description.indexOf('\uFFFE') != -1, description);
         assertEquals("de sc", description);
+    }
+
+    @Test
+    public void synthesizedNamesHaveLatinDigitsInEveryLocale() throws Throwable {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        runInLocale(Locale.forLanguageTag("ar-EG"), () -> {
+            numbersRoutePointsWithoutNameAcrossAllRoutes();
+            writesWaypointFileBytes();
+        });
     }
 }

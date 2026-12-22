@@ -48,7 +48,7 @@ public class KmlFormatIT {
 
         String href = "file:///CWD/../rc-samples/trunk/test/" + directFileName;
         String networkLink = Files.readString(Path.of(TEST_PATH, networkLinkFileName), StandardCharsets.UTF_8)
-                .replace(href, directTarget.toUri().toString());
+                .replace(href, serveSample(directTarget.toFile()));
         Path networkLinkTarget = temporaryDirectory.resolve(networkLinkFileName);
         Files.writeString(networkLinkTarget, networkLink, StandardCharsets.UTF_8);
         networkLinkTarget.toFile().deleteOnExit();

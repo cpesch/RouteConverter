@@ -235,7 +235,8 @@ public class ManagePositionListsDialog extends SimpleDialog {
 
         updating = true;
         try {
-            formatAndRoutesModel.setSelectedRoute(formatAndRoutesModel.getRoute(lead), false);
+            // recorded for undo like in the combo box: edits are undone in the then current position list
+            formatAndRoutesModel.setSelectedRoute(formatAndRoutesModel.getRoute(lead));
         } finally {
             updating = false;
         }
@@ -250,7 +251,7 @@ public class ManagePositionListsDialog extends SimpleDialog {
         buttonDown.setEnabled(valid && canMoveDown(marked, size));
         buttonBottom.setEnabled(valid && canMoveDown(marked, size));
         buttonRename.setEnabled(valid && marked.length == 1);
-        buttonDelete.setEnabled(valid && marked.length > 0);
+        buttonDelete.setEnabled(valid && canDelete(marked, size));
         comboBoxCharacteristics.setEnabled(valid && marked.length == 1);
     }
 
@@ -281,7 +282,7 @@ public class ManagePositionListsDialog extends SimpleDialog {
 
     private void delete() {
         int[] marked = getMarked();
-        if (marked.length == 0) {
+        if (!canDelete(marked, formatAndRoutesModel.getSize())) {
             return;
         }
 

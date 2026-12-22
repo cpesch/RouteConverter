@@ -46,6 +46,9 @@ import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static slash.common.io.Directories.ensureDirectory;
@@ -457,6 +460,105 @@ public class GraphHopperTest {
                 hopper.calculateRemainingDownloadSize(singletonList(
                         mapDescriptor("europe/germany", new BoundingBox(13.8, 54.9, 6.2, 47.5)))), "A descriptor without a checksum must be skipped in favor of the next " +
                         "alternative instead of ending the search for the map's size");
+    }
+
+    // boxes and sizes from the catalog: the box of the Openandromaps map of Iceland is a little wider
+    // than that of Iceland's graph, so only Greenland and Europe contain the map
+    private static final BoundingBox ICELAND_OAM_MAP = new BoundingBox(-12.0, 67.5, -26.0, 63.0);
+    private static final BoundingBox ICELAND_MAPSFORGE_MAP = new BoundingBox(-12.31708, 67.60085, -25.8, 62.74553);
+
+    private DataSource geofabrik() {
+        return dataSource("routing",
+                downloadable("north-america/greenland-latest.osm.pbf", new BoundingBox(-9.454384, 84.44358, -75.3894, 58.60788), 25L),
+                downloadable("europe-latest.osm.pbf", new BoundingBox(45.0, 81.47299, -34.49296, 30.81659), 34839L),
+                downloadable("europe/iceland-latest.osm.pbf", new BoundingBox(-12.41708, 67.50085, -25.74085, 62.84553), 64L));
+    }
+
+    @Test
+    public void downloadsTheGraphOfTheMapInsteadOfANeighbourThatContainsIt() throws IOException {
+        GraphHopper hopper = hopperWith(dataSource("kurviger"), dataSource("mapsforge"), geofabrik());
+
+        assertEquals(64L, hopper.calculateRemainingDownloadSize(singletonList(mapDescriptor("europe/Iceland.zip", ICELAND_OAM_MAP))));
+        assertEquals(64L, hopper.calculateRemainingDownloadSize(singletonList(mapDescriptor("europe/iceland.map", ICELAND_MAPSFORGE_MAP))));
+    }
+
+    @Test
+    public void offersNoOtherGraphWhenTheGraphOfTheMapIsPresent() throws IOException {
+        DataSource geofabrik = geofabrik();
+        createLocalFile(geofabrik, "europe/iceland-latest.osm.pbf");
+
+        GraphHopper hopper = hopperWith(dataSource("kurviger"), dataSource("mapsforge"), geofabrik);
+
+        assertEquals(0L, hopper.calculateRemainingDownloadSize(singletonList(mapDescriptor("europe/Iceland.zip", ICELAND_OAM_MAP))));
+    }
+
+    @Test
+    public void offersNoOtherGraphWhenADatedExtractOfTheMapIsPresent() throws IOException {
+        DataSource geofabrik = geofabrik();
+        writePbfHeader(createLocalFile(geofabrik, "europe/iceland-261214.osm.pbf"), -25.74085, -12.41708, 67.50085, 62.84553);
+
+        GraphHopper hopper = hopperWith(dataSource("kurviger"), dataSource("mapsforge"), geofabrik);
+
+        assertEquals(0L, hopper.calculateRemainingDownloadSize(singletonList(mapDescriptor("europe/Iceland.zip", ICELAND_OAM_MAP))));
+    }
+
+    @Test
+    public void prefersThePbfOverAPrebuiltGraphWithoutBoundingBox() throws IOException {
+        GraphHopper hopper = hopperWith(dataSource("kurviger"),
+                dataSource("mapsforge", downloadable("europe/iceland.zip", null, 12L)), geofabrik());
+
+        assertEquals(64L, hopper.calculateRemainingDownloadSize(singletonList(mapDescriptor("europe/iceland.map", ICELAND_MAPSFORGE_MAP))));
+    }
+
+    @Test
+    public void prefersAContinentOverAnExtractThatSpansTheGlobe() throws IOException {
+        GraphHopper hopper = hopperWith(dataSource("kurviger"), dataSource("mapsforge"), dataSource("routing",
+                downloadable("north-america/us/alaska-latest.osm.pbf", new BoundingBox(179.99, 72.0, -179.99, 50.0), 143L),
+                downloadable("europe-latest.osm.pbf", new BoundingBox(100.0, 81.47299, -34.49296, 30.81659), 34839L)));
+
+        assertEquals(34839L, hopper.calculateRemainingDownloadSize(singletonList(
+                mapDescriptor("russia/volga-fed-district.map", new BoundingBox(61.0, 61.0, 41.0, 51.0)))));
+    }
+
+    @Test
+    public void offersTheGraphOfTheMapWhenOneWithALongerNameIsPresent() throws IOException {
+        DataSource kurviger = dataSource("kurviger");
+        createLocalFile(kurviger, "africa/south-sudan/properties");
+        GraphHopper hopper = hopperWith(kurviger, dataSource("mapsforge"), dataSource("routing",
+                downloadable("africa/sudan-latest.osm.pbf", new BoundingBox(39.0, 22.3, 21.7, 8.6), 130L)));
+
+        assertEquals(130L, hopper.calculateRemainingDownloadSize(singletonList(
+                mapDescriptor("africa/sudan.map", new BoundingBox(38.9, 22.2, 21.8, 8.7)))));
+    }
+
+    @Test
+    public void offersTheGraphOfTheMapWhenOneWithTheSameNameElsewhereIsPresent() throws IOException {
+        DataSource geofabrik = dataSource("routing",
+                downloadable("europe/georgia-latest.osm.pbf", new BoundingBox(46.8, 43.6, 39.9, 41.0), 90L));
+        writePbfHeader(createLocalFile(geofabrik, "north-america/us/georgia-latest.osm.pbf"), -85.61, -80.75, 35.0, 30.35);
+        GraphHopper hopper = hopperWith(dataSource("kurviger"), dataSource("mapsforge"), geofabrik);
+
+        assertEquals(90L, hopper.calculateRemainingDownloadSize(singletonList(
+                mapDescriptor("asia/Georgia.zip", new BoundingBox(46.7, 43.5, 40.0, 41.1)))));
+    }
+
+    @Test
+    public void downloadsOneGraphForEveryMap() throws IOException {
+        DownloadManager downloadManager = mock(DownloadManager.class);
+        DataSource dataSource = dataSource("routing",
+                downloadable("europe/germany-latest.osm.pbf", new BoundingBox(15.0, 55.1, 5.9, 47.3), 100L),
+                downloadable("europe/austria-latest.osm.pbf", new BoundingBox(17.2, 49.0, 9.5, 46.4), 200L));
+        when(dataSource.getBaseUrl()).thenReturn("https://example.org/");
+        when(dataSource.getAction()).thenReturn("Copy");
+        GraphHopper hopper = new GraphHopper(downloadManager);
+        hopper.setDataSources(dataSource("kurviger"), dataSource("mapsforge"), dataSource);
+
+        hopper.downloadRoutingData(asList(
+                mapDescriptor("europe/germany.map", new BoundingBox(15.1, 55.2, 5.8, 47.2)),
+                mapDescriptor("europe/austria.map", new BoundingBox(17.3, 49.1, 9.4, 46.3))));
+
+        verify(downloadManager).queueForDownload(any(), eq("https://example.org/europe/germany-latest.osm.pbf"), any(), any(), any());
+        verify(downloadManager).queueForDownload(any(), eq("https://example.org/europe/austria-latest.osm.pbf"), any(), any(), any());
     }
 
     private static File newFile(File parent, String child) throws IOException {

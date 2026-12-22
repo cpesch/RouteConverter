@@ -77,8 +77,10 @@ public class Kml20Format extends KmlFormat {
         if (folder != null && !folder.getDocumentOrFolderOrGroundOverlay().isEmpty())
             elements = folder.getDocumentOrFolderOrGroundOverlay();
 
-        if (elements != null)
-            extractTracks(extractName(elements), extractDescriptionList(elements), elements, context);
+        if (elements != null) {
+            List<Object> tracks = elements;
+            extractWithNetworkLinks(context, () -> extractTracks(extractName(tracks), extractDescriptionList(tracks), tracks, context));
+        }
     }
 
     private JAXBElement<?> findElement(List<?> elements, String name) {
@@ -210,8 +212,8 @@ public class Kml20Format extends KmlFormat {
 
     private void extractWayPointsAndTracksFromNetworkLinks(List<NetworkLink> networkLinks, ParserContext<KmlRoute> context) throws IOException {
         for (NetworkLink networkLink : networkLinks) {
-            String url = networkLink.getUrl().getHref();
-            context.parse(url);
+            if (networkLink.getUrl() != null)
+                followNetworkLink(networkLink.getUrl().getHref(), context);
         }
     }
 

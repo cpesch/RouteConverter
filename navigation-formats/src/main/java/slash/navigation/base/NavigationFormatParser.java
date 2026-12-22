@@ -24,19 +24,24 @@ import slash.common.io.NotClosingUnderlyingInputStream;
 import slash.common.type.CompactCalendar;
 import slash.navigation.bcr.BcrFormat;
 import slash.navigation.copilot.CoPilotFormat;
+import slash.navigation.excel.MicrosoftExcel2008Format;
 import slash.navigation.gpx.Gpx11Format;
 import slash.navigation.gpx.GpxFormat;
 import slash.navigation.itn.TomTomRouteFormat;
 import slash.navigation.kml.Kml22Format;
+import slash.navigation.kml.KmzFormat;
 import slash.navigation.nmn.NmnFormat;
 import slash.navigation.photo.PhotoFormat;
 import slash.navigation.tcx.TcxFormat;
 import slash.navigation.zip.ZipFormat;
 
 import java.io.*;
+import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -49,20 +54,23 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
-import static java.io.File.separatorChar;
+import static java.io.File.createTempFile;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
 import static java.lang.String.format;
+import static slash.common.io.Directories.getTemporaryDirectory;
 import static slash.common.io.Files.getExtension;
 import static slash.common.io.Files.toUrl;
 import static slash.common.io.Transfer.UTF8_ENCODING;
 import static slash.common.io.Transfer.ceiling;
+import static slash.common.io.Transfer.trim;
 import static slash.common.type.CompactCalendar.UTC;
 import static slash.common.type.CompactCalendar.fromCalendar;
 import static slash.navigation.base.NavigationFormatConverter.asFormat;
 import static slash.navigation.base.NavigationFormatConverter.convertRoute;
 import static slash.navigation.base.RouteComments.*;
 import static slash.navigation.url.GoogleMapsUrlFormat.isGoogleMapsProfileUrl;
+import static slash.navigation.url.UrlFormat.isFollowedUrl;
 
 /**
  * Parses byte streams with navigation information via {@link NavigationFormat} classes.
@@ -268,8 +276,10 @@ public class NavigationFormatParser {
      * parse recorded after it - so when every entry was read by the same format, that format is
      * reported instead of falling back to GPX 1.1 for the container; a garble-tolerant variant
      * counts as the format it extends. Mixed entries keep the container, which {@link #determineFormat} turns into GPX 1.1 as before.
+     * So do entries whose format cannot store what was read: several position lists in a format for one
+     * list would lose all but the selected one when saved, and a photo can only be written to its own file.
      */
-    static NavigationFormat<BaseRoute<?, ?>> preferredFormat(List<NavigationFormat<BaseRoute<?, ?>>> formats) {
+    static NavigationFormat<BaseRoute<?, ?>> preferredFormat(List<NavigationFormat<BaseRoute<?, ?>>> formats, int routeCount) {
         NavigationFormat<BaseRoute<?, ?>> first = formats.get(0);
         if (!(((NavigationFormat<?>) first) instanceof ZipFormat))
             return first;
@@ -285,7 +295,10 @@ public class NavigationFormatParser {
             if (entryFormat == null || (entryFormat instanceof GarbleNavigationFormat && !garble))
                 entryFormat = format;
         }
-        return entryFormatClasses.size() == 1 ? entryFormat : first;
+        if (entryFormatClasses.size() != 1 || ((NavigationFormat<?>) entryFormat) instanceof PhotoFormat ||
+                routeCount > 1 && !entryFormat.isSupportsMultipleRoutes())
+            return first;
+        return entryFormat;
     }
 
     private void commentRoutes(List<BaseRoute<?, ?>> routes) {
@@ -304,7 +317,7 @@ public class NavigationFormatParser {
         List<BaseRoute<?, ?>> source = context.getRoutes();
         // if (source != null && source.size() > 0) {
         if (source != null && !context.getFormats().isEmpty()) {
-            NavigationFormat<BaseRoute<?, ?>> format = determineFormat(source, preferredFormat(context.getFormats()));
+            NavigationFormat<BaseRoute<?, ?>> format = determineFormat(source, preferredFormat(context.getFormats(), source.size()));
             List<BaseRoute<?, ?>> destination = convertRoute(source, format);
             log.info("Detected '" + format.getName() + "' with " + destination.size() + " route(s) and " +
                     getPositionCounts(destination) + " positions");
@@ -322,6 +335,8 @@ public class NavigationFormatParser {
     private class InternalParserContext extends ParserContextImpl<BaseRoute<?, ?>> {
         // the URLs currently being followed, outermost first: nested parse(String) calls run on this context
         private final Deque<String> followedUrls = new ArrayDeque<>();
+        // several links often lead to the same server: wait only once for one that does not answer
+        private final Set<String> silentServers = new HashSet<>();
 
         InternalParserContext(File file, CompactCalendar startDate) {
             super(file, startDate);
@@ -333,10 +348,11 @@ public class NavigationFormatParser {
         }
 
         public void parse(String urlString) throws IOException {
-            // replace CWD with current working directory for easier testing
-            if (urlString.startsWith("file:"))
-                urlString = urlString.replace("CWD", new File(".").getCanonicalPath()).replace(separatorChar, '/');
-            URL url = toUrl(urlString);
+            String trimmed = trim(urlString);
+            if (!isFollowedUrl(trimmed))
+                throw new IOException(format("Cannot follow '%s': only http and https addresses are followed", urlString));
+            // not toUrl(): it turns an address with invalid characters into a local file
+            URL url = URI.create(trimmed).toURL();
 
             // a server can answer with a shortcut or KML network link that leads back to itself
             String key = url.toExternalForm();
@@ -344,6 +360,8 @@ public class NavigationFormatParser {
                 throw new IOException(format("Cannot follow '%s': it leads back to itself", url));
             if (followedUrls.size() >= FOLLOWED_URL_MAXIMUM_DEPTH)
                 throw new IOException(format("Cannot follow '%s': more than %d URLs in a row", url, FOLLOWED_URL_MAXIMUM_DEPTH));
+            if (silentServers.contains(url.getAuthority()))
+                throw new IOException(format("Cannot follow '%s': the server did not answer before", url));
 
             followedUrls.push(key);
             try {
@@ -351,6 +369,9 @@ public class NavigationFormatParser {
                 log.info("Reading '" + url + "' with " + bytes.length + " bytes");
                 internalSetStartDate(extractStartDate(url));
                 bufferedInternalRead(() -> new ByteArrayInputStream(bytes), markSizeFor(bytes.length), getNavigationFormatRegistry().getReadFormats(), this);
+            } catch (SocketTimeoutException e) {
+                silentServers.add(url.getAuthority());
+                throw e;
             } finally {
                 followedUrls.pop();
             }
@@ -417,11 +438,16 @@ public class NavigationFormatParser {
                 ProbeOutcome outcome = probeFormat(format, buffer, context, routeCountBefore, failures::add);
                 if (outcome == ProbeOutcome.MATCHED)
                     break;
-                // a ZIP archive without routes is no file of another format: report it as unrecognized
+                // a ZIP archive without routes is no file of another format: report it as unrecognized,
+                // unless it is an empty position list of a format that is a ZIP archive itself
                 if (outcome == ProbeOutcome.EMPTY_CONTAINER) {
-                    firstSuccessfulFormat = null;
+                    if (!isZipBasedFormat(firstSuccessfulFormat))
+                        firstSuccessfulFormat = null;
                     break;
                 }
+                // nor is one whose entries could not be read, the reason is reported below
+                if (outcome == ProbeOutcome.UNREADABLE && ((NavigationFormat<?>) format) instanceof ZipFormat)
+                    break;
                 // if no route has been read, take the first that didn't throw an exception - but
                 // never ZipFormat: it is a container, not a route format, and createRoute() always
                 // throws, so falling back to an empty-result ZIP would crash createResult() instead
@@ -467,6 +493,10 @@ public class NavigationFormatParser {
         if (firstSuccessfulFormat != null)
             context.addFormat(firstSuccessfulFormat);
         return null;
+    }
+
+    private static boolean isZipBasedFormat(NavigationFormat<?> format) {
+        return format instanceof KmzFormat || format instanceof MicrosoftExcel2008Format;
     }
 
     private static InputStream getStream(Supplier<InputStream> source) throws IOException {
@@ -622,14 +652,13 @@ public class NavigationFormatParser {
                       boolean ignoreMaximumPositionCount,
                       ParserCallback parserCallback,
                       File... targets) throws IOException {
-        OutputStream[] targetStreams = new OutputStream[targets.length];
-        for (int i = 0; i < targets.length; i++) {
-            // PhotoFormat modifies target in place since it needs the image date,
-            // so we don't create a FileOutputStream to avoid zeroing the file
-            if (!(format instanceof PhotoFormat))
-                targetStreams[i] = new FileOutputStream(targets[i]);
-        }
-        write(route, NavigationFormatRegistry.widen(format), duplicateFirstPosition, ignoreMaximumPositionCount, parserCallback, targetStreams);
+        NavigationFormat<BaseRoute<?, ?>> anyFormat = NavigationFormatRegistry.widen(format);
+        // PhotoFormat modifies target in place since it needs the image date
+        if (format instanceof PhotoFormat)
+            write(route, anyFormat, duplicateFirstPosition, ignoreMaximumPositionCount, parserCallback, new OutputStream[targets.length]);
+        else
+            writeToFiles(targets, streams ->
+                    write(route, anyFormat, duplicateFirstPosition, ignoreMaximumPositionCount, parserCallback, streams));
         for (File target : targets)
             log.info("Wrote '" + target.getAbsolutePath() + "'");
     }
@@ -689,9 +718,43 @@ public class NavigationFormatParser {
             postProcessRoute(routeToWrite, anyFormat, false);
         }
 
-        try (OutputStream outputStream = new FileOutputStream(target)) {
-            anyFormat.write(routesToWrite, outputStream);
-            log.info("Wrote '" + target.getAbsolutePath() + "'");
+        writeToFiles(new File[]{target}, streams -> anyFormat.write(routesToWrite, streams[0]));
+        log.info("Wrote '" + target.getAbsolutePath() + "'");
+    }
+
+    private interface StreamsWriter {
+        void write(OutputStream[] streams) throws IOException;
+    }
+
+    /**
+     * Writes to temporary files first and copies them to the targets only after everything has been
+     * written: a format that fails halfway must not leave an existing target empty. Copying instead of
+     * moving keeps the permissions of the targets and follows symbolic links.
+     */
+    private static void writeToFiles(File[] targets, StreamsWriter writer) throws IOException {
+        File[] temporaryFiles = new File[targets.length];
+        OutputStream[] streams = new OutputStream[targets.length];
+        try {
+            try {
+                for (int i = 0; i < targets.length; i++) {
+                    temporaryFiles[i] = createTempFile("write", ".tmp", getTemporaryDirectory());
+                    streams[i] = new FileOutputStream(temporaryFiles[i]);
+                }
+                writer.write(streams);
+            } finally {
+                for (OutputStream stream : streams)
+                    if (stream != null)
+                        stream.close();
+            }
+            for (int i = 0; i < targets.length; i++) {
+                try (OutputStream outputStream = new FileOutputStream(targets[i])) {
+                    Files.copy(temporaryFiles[i].toPath(), outputStream);
+                }
+            }
+        } finally {
+            for (File temporaryFile : temporaryFiles)
+                if (temporaryFile != null && !temporaryFile.delete())
+                    log.warning("Cannot delete temporary file " + temporaryFile);
         }
     }
 }

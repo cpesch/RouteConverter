@@ -33,11 +33,13 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.Charset;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -809,5 +811,49 @@ public class FlightRecorderDataFormatTest {
         assertEquals(LATITUDE, routes.get(0).getPosition(0).getLatitude(), 1e-6);
         assertEquals(1050.0, routes.get(0).getPosition(0).getElevation(), 0.0);
         assertEquals(original.get(1).getPosition(1).getTime(), routes.get(0).getPosition(1).getTime());
+    }
+
+    private static final String[] TASK = {"C280919093000280919000101Zürich", "C4807123N01116123EStart Å", "C4807123N01116123EStart",
+            "C4808123N01117123EWende \u20ac", "C4809123N01118123EZiel", "C4809123N01118123ELandung"};
+
+    private List<GpxRoute> read(String content, Charset charset) throws IOException {
+        ParserContextImpl<GpxRoute> context = new ParserContextImpl<>();
+        format.read(new ByteArrayInputStream(content.getBytes(charset)), context);
+        return context.getRoutes();
+    }
+
+    private static List<String> withTask(String... lines) {
+        List<String> result = new ArrayList<>(asList(A_RECORD, "HFDTE280919", "HFPLTPILOT:Jürgen Ångström"));
+        result.addAll(asList(TASK));
+        result.addAll(asList(lines));
+        return result;
+    }
+
+    @Test
+    public void readsTextAsUtf8OrWindows1252() throws IOException {
+        for (Charset charset : asList(UTF_8, Charset.forName("windows-1252"))) {
+            List<GpxRoute> routes = read(igc(withTask(FIX_10, FIX_11).toArray(new String[0])), charset);
+            assertEquals(3, routes.size(), charset.toString());
+            GpxRoute task = routes.get(0);
+            assertTrue(String.join("", task.getDescription()).contains("Zürich"), task.getDescription().toString());
+            assertEquals(5, task.getPositionCount());
+            assertEquals("TAKEOFF; Start Å", task.getPosition(0).getDescription());
+            assertEquals("TURN01; Wende \u20ac", task.getPosition(2).getDescription());
+            assertTrue(String.join("", routes.get(1).getDescription()).contains("Jürgen Ångström"));
+        }
+    }
+
+    @Test
+    public void unicodeLineEndsInTextDoNotEndARecord() throws IOException {
+        // U+0085 and U+2028 are line ends for the dot of a regular expression, but not for an IGC file
+        List<String> lines = withTask("LPFC\u0085x", FIX_10 + "\u2028", FIX_11);
+        lines.set(2, "HFPLTPILOT:Max\u0085Muster");
+        lines.set(3, TASK[0] + "\u0085");
+        lines.set(4, TASK[1] + "\u2028");
+        List<GpxRoute> routes = read(igc(lines.toArray(new String[0])), UTF_8);
+        assertEquals(3, routes.size());
+        assertEquals(5, routes.get(0).getPositionCount());
+        assertEquals(2, routes.get(1).getPositionCount());
+        assertTrue(String.join("", routes.get(1).getDescription()).contains("PILOT:Max"));
     }
 }

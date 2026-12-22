@@ -40,6 +40,7 @@ import slash.navigation.datasources.Downloadable;
 import slash.navigation.download.Action;
 import slash.navigation.download.Download;
 import slash.navigation.download.DownloadManager;
+import slash.navigation.download.Checksum;
 import slash.navigation.download.FileAndChecksum;
 import slash.navigation.routing.*;
 import slash.navigation.routing.RoutingResult.Validity;
@@ -536,7 +537,7 @@ public class GraphHopper extends BaseRoutingService {
     // the served region rather than the whole, only partially served bounding box.
     @Override
     public boolean isRoutingDataAvailable(MapDescriptor mapDescriptor) {
-        List<GraphDescriptor> graphDescriptors = finder.getGraphDescriptorsFor(singletonList(mapDescriptor));
+        List<GraphDescriptor> graphDescriptors = finder.getGraphDescriptorsForMap(mapDescriptor);
         for (GraphDescriptor graphDescriptor : graphDescriptors) {
             if (graphDescriptor.getLocalFile() != null && graphDescriptor.hasGraphDirectory())
                 return true;
@@ -550,45 +551,33 @@ public class GraphHopper extends BaseRoutingService {
 
     public long calculateRemainingDownloadSize(List<MapDescriptor> mapDescriptors) {
         long total = 0L;
-        Set<Downloadable> alreadyCounted = new HashSet<>();
-        for (MapDescriptor mapDescriptor : mapDescriptors)
-            total += remainingDownloadSizeFor(mapDescriptor, alreadyCounted);
+        for (GraphDescriptor graphDescriptor : findMissingGraphDescriptors(mapDescriptors)) {
+            Checksum checksum = graphDescriptor.getRemoteFile().getLatestChecksum();
+            if (checksum != null && checksum.getContentLength() != null)
+                total += checksum.getContentLength();
+        }
         return total;
     }
 
-    private long remainingDownloadSizeFor(MapDescriptor mapDescriptor, Set<Downloadable> alreadyCounted) {
-        List<GraphDescriptor> graphDescriptors = finder.getGraphDescriptorsFor(singletonList(mapDescriptor));
-        long notExists = 0L;
-        for (GraphDescriptor graphDescriptor : graphDescriptors) {
-            Downloadable downloadable = graphDescriptor.getRemoteFile();
-            if (downloadable == null)
-                continue;
-
-            Long contentLength = downloadable.getLatestChecksum() != null ? downloadable.getLatestChecksum().getContentLength() : null;
-            if (contentLength == null)
-                continue;
-
-            java.io.File file = createFile(downloadable);
-            if (!file.exists()) {
-                // avoid counting multiple sizes when kurviger, mapsforge graphs and geofabrik PBFs are
-                // returned: the descriptors for one map are interchangeable sources for the same region,
-                // so only the first missing one is counted -- and a downloadable serving several maps of
-                // this call is still counted only once
-                if (alreadyCounted.add(downloadable))
-                    notExists += contentLength;
-                break;
-            }
-        }
-        return notExists;
+    public void downloadRoutingData(List<MapDescriptor> mapDescriptors) {
+        for (GraphDescriptor graphDescriptor : findMissingGraphDescriptors(mapDescriptors))
+            download(graphDescriptor);
     }
 
-    public void downloadRoutingData(List<MapDescriptor> mapDescriptors) {
-        List<GraphDescriptor> graphDescriptors = finder.getGraphDescriptorsFor(mapDescriptors);
-        for (GraphDescriptor graphDescriptor : graphDescriptors) {
-            download(graphDescriptor);
-            // avoid multiple downloads when kurviger, mapsforge graphs and geofabrik PBFs are returned
-            break;
+    // one graph per map, since kurviger, mapsforge graphs and geofabrik PBFs are interchangeable
+    // sources for the same region; a graph serving several maps is contained only once
+    private Set<GraphDescriptor> findMissingGraphDescriptors(List<MapDescriptor> mapDescriptors) {
+        Set<GraphDescriptor> result = new LinkedHashSet<>();
+        for (MapDescriptor mapDescriptor : mapDescriptors) {
+            GraphDescriptor graphDescriptor = finder.getMissingGraphDescriptorForMap(mapDescriptor, this::isPresent);
+            if (graphDescriptor != null)
+                result.add(graphDescriptor);
         }
+        return result;
+    }
+
+    private boolean isPresent(GraphDescriptor graphDescriptor) {
+        return graphDescriptor.getLocalFile() != null || createFile(graphDescriptor.getRemoteFile()).exists();
     }
 
     // GraphHopper's routing data is downloaded per map region (see downloadRoutingData()), not
@@ -606,10 +595,15 @@ public class GraphHopper extends BaseRoutingService {
         if (finder == null)
             return null;
 
-        Downloadable downloadable = finder.getGraphDescriptorsFor(singletonList(mapDescriptor)).stream()
+        List<Downloadable> downloadables = finder.getGraphDescriptorsForMap(mapDescriptor).stream()
                 .map(GraphDescriptor::getRemoteFile)
                 .filter(Objects::nonNull)
-                .findFirst().orElse(null);
+                .map(Downloadable.class::cast)
+                .toList();
+        // the best graph for the map may be missing while a neighbour that covers the map is present
+        Downloadable downloadable = downloadables.stream()
+                .filter(d -> createFile(d).exists())
+                .findFirst().orElse(downloadables.isEmpty() ? null : downloadables.get(0));
         if (downloadable == null || !downloadable.getUri().endsWith(PBF_SUFFIX))
             return null;
 

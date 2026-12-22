@@ -74,12 +74,14 @@ public class GsiElevationService implements ElevationService {
     private static final double JAPAN_NORTH = 46.0;
 
     // Best dataset first; the GSI servers answer with 404 for tiles a dataset does not cover.
+    // The ids are the paths of the PNG tiles, see https://maps.gsi.go.jp/development/ichiran.html#dem:
+    // without _png they name the text tiles, and dem_png is DEM10B.
     static final Dataset[] DATASETS = {
-            new Dataset("dem1a", 17),
-            new Dataset("dem5a", 15),
-            new Dataset("dem5b", 15),
-            new Dataset("dem5c", 15),
-            new Dataset("dem10b", 14)
+            new Dataset("dem1a_png", 17),
+            new Dataset("dem5a_png", 15),
+            new Dataset("dem5b_png", 15),
+            new Dataset("dem5c_png", 15),
+            new Dataset("dem_png", 14)
     };
 
     public String getName() {
@@ -214,7 +216,7 @@ public class GsiElevationService implements ElevationService {
     }
 
     private void downloadTile(Dataset dataset, int tileX, int tileY, File file) throws IOException {
-        String url = BASE_URL + dataset.id + "/" + dataset.zoom + "/" + tileX + "/" + tileY + ".png";
+        String url = createTileUrl(dataset, tileX, tileY);
         Get get = new Get(url);
         byte[] bytes = get.execute(response -> {
             HttpEntity entity = response.getEntity();
@@ -232,6 +234,10 @@ public class GsiElevationService implements ElevationService {
         try (FileOutputStream out = new FileOutputStream(file)) {
             out.write(bytes);
         }
+    }
+
+    static String createTileUrl(Dataset dataset, int tileX, int tileY) {
+        return BASE_URL + dataset.id + "/" + dataset.zoom + "/" + tileX + "/" + tileY + ".png";
     }
 
     File createTileFile(Dataset dataset, int tileX, int tileY) {

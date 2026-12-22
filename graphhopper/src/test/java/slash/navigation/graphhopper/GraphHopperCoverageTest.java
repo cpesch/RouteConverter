@@ -37,6 +37,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -134,6 +135,40 @@ public class GraphHopperCoverageTest {
         Polygon polygon = hopper.getRoutingCoverage(mapDescriptor, null);
 
         assertNotNull(polygon, "An on-disk .poly must be parsed without a download");
+        verify(downloadManager, never()).queueForDownload(anyString(), anyString(), any(), any(), any());
+    }
+
+    private slash.navigation.datasources.File remoteFile(DataSource dataSource, String uri, BoundingBox boundingBox) {
+        slash.navigation.datasources.File file = mock(slash.navigation.datasources.File.class);
+        when(file.getUri()).thenReturn(uri);
+        when(file.getBoundingBox()).thenReturn(boundingBox);
+        when(file.getDataSource()).thenReturn(dataSource);
+        return file;
+    }
+
+    @Test
+    public void getRoutingCoverageIsThatOfThePresentGraph() throws IOException {
+        DataSource dataSource = mock(DataSource.class);
+        when(dataSource.getDirectory()).thenReturn(dataSourceDirectoryName);
+        when(dataSource.getAction()).thenReturn(Action.Copy.name());
+        when(dataSource.getBaseUrl()).thenReturn(BASE_URL);
+        slash.navigation.datasources.File greenland = remoteFile(dataSource, "north-america/greenland-latest.osm.pbf",
+                new BoundingBox(-9.454384, 84.44358, -75.3894, 58.60788));
+        slash.navigation.datasources.File iceland = remoteFile(dataSource, "europe/iceland-latest.osm.pbf",
+                new BoundingBox(-12.41708, 67.50085, -25.74085, 62.84553));
+        when(dataSource.getFiles()).thenReturn(List.of(greenland, iceland));
+        File directory = getApplicationDirectory(dataSourceDirectoryName);
+        writePolygon(new File(directory, "north-america/greenland.poly"));
+        assertTrue(new File(directory, "north-america/greenland-latest.osm.pbf").createNewFile());
+        GraphHopper hopper = new GraphHopper(downloadManager);
+        hopper.setDataSources(mock(DataSource.class), mock(DataSource.class), dataSource);
+        MapDescriptor map = mock(MapDescriptor.class);
+        when(map.getIdentifier()).thenReturn("europe/Iceland.zip");
+        when(map.getBoundingBox()).thenReturn(new BoundingBox(-12.0, 67.5, -26.0, 63.0));
+
+        assertTrue(hopper.isRoutingDataAvailable(map));
+        assertNotNull(hopper.getRoutingCoverage(map, null),
+                "Only Greenland is present, thus the polygon of Iceland must not be shown as covered");
         verify(downloadManager, never()).queueForDownload(anyString(), anyString(), any(), any(), any());
     }
 

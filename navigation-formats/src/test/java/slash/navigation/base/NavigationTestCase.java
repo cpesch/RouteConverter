@@ -20,6 +20,7 @@
 
 package slash.navigation.base;
 
+import com.sun.net.httpserver.HttpServer;
 import slash.common.TestCase;
 import slash.common.helpers.JAXBHelper;
 import slash.common.type.CompactCalendar;
@@ -76,6 +77,10 @@ import slash.navigation.url.GoogleMapsUrlFormat;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -85,6 +90,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -166,6 +173,38 @@ public abstract class NavigationTestCase extends TestCase {
         return path.endsWith(separator) ? path : path + separator;
     }
 
+    private static HttpServer sampleServer;
+    private static final Map<String, Path> servedSamples = new ConcurrentHashMap<>();
+
+    /**
+     * Serves a file from this machine, since KML network links are followed for http and https only.
+     *
+     * @return the address of the file
+     */
+    public static synchronized String serveSample(File file) throws IOException {
+        if (sampleServer == null) {
+            sampleServer = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+            sampleServer.createContext("/", exchange -> {
+                Path path = servedSamples.get(exchange.getRequestURI().getPath());
+                byte[] bytes = path != null ? Files.readAllBytes(path) : new byte[0];
+                exchange.sendResponseHeaders(path != null ? 200 : 404, bytes.length > 0 ? bytes.length : -1);
+                if (bytes.length > 0)
+                    exchange.getResponseBody().write(bytes);
+                exchange.close();
+            });
+            // its thread is no daemon, but surefire and failsafe end the JVM after the tests
+            sampleServer.start();
+        }
+        String path = "/" + servedSamples.size() + "/" + file.getName();
+        servedSamples.put(path, file.toPath());
+        InetSocketAddress address = sampleServer.getAddress();
+        try {
+            return new URI("http", null, address.getAddress().getHostAddress(), address.getPort(), path, null, null).toASCIIString();
+        } catch (URISyntaxException e) {
+            throw new IOException(e);
+        }
+    }
+
     public static File createHermeticSampleFile(File file) throws IOException {
         String name = file.getName();
         if (!name.endsWith(".kml") && !name.endsWith(".url"))
@@ -185,7 +224,7 @@ public abstract class NavigationTestCase extends TestCase {
         StringBuffer buffer = new StringBuffer();
         do {
             File referenced = new File(ROUTE_PATH + matcher.group(1) + separator + matcher.group(2)).getCanonicalFile();
-            matcher.appendReplacement(buffer, Matcher.quoteReplacement(referenced.toURI().toString()));
+            matcher.appendReplacement(buffer, Matcher.quoteReplacement(name.endsWith(".kml") ? serveSample(referenced) : referenced.toURI().toString()));
         } while (matcher.find());
         matcher.appendTail(buffer);
 

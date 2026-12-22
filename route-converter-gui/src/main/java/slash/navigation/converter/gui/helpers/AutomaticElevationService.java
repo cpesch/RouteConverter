@@ -69,9 +69,14 @@ public class AutomaticElevationService implements ElevationService {
         // do not throw UnsupportedOperationException since #isDownload is true to omit (online) suffix in rendering
     }
 
+    public boolean hasHgtFiles() {
+        return true;
+    }
+
     public File getDirectory() {
         for (ElevationService service : sortByBestEffort(elevationServiceFacade.getElevationServices())) {
-            if (!service.isDownload())
+            // hill shading reads the directory, a tile cache of another kind must not hide the HGT files
+            if (!service.isDownload() || !service.hasHgtFiles())
                 continue;
 
             File directory = service.getDirectory();

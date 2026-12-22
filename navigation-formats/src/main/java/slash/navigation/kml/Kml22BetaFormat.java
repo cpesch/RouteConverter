@@ -61,7 +61,7 @@ public class Kml22BetaFormat extends KmlFormat {
     protected void process(KmlType kmlType, ParserContext<KmlRoute> context) throws IOException {
         if (kmlType == null || kmlType.getAbstractFeatureGroup() == null)
             return;
-        extractTracks(kmlType, context);
+        extractWithNetworkLinks(context, () -> extractTracks(kmlType, context));
     }
 
 
@@ -124,7 +124,7 @@ public class Kml22BetaFormat extends KmlFormat {
             Link link = networkLinkType.getValue().getLink();
             if (link != null) {
                 String url = link.getHref();
-                context.parse(url);
+                followNetworkLink(url, context);
             }
 
             List<JAXBElement<?>> rest = networkLinkType.getValue().getRest();
@@ -132,7 +132,7 @@ public class Kml22BetaFormat extends KmlFormat {
                 Object rValue = r.getValue();
                 if (rValue instanceof LinkType linkType) {
                     String url = linkType.getHref();
-                    context.parse(url);
+                    followNetworkLink(url, context);
                 }
             }
         }

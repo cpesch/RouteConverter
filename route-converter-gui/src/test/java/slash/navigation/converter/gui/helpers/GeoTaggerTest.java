@@ -22,8 +22,10 @@ package slash.navigation.converter.gui.helpers;
 import org.junit.jupiter.api.Test;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.converter.gui.models.PositionsModel;
+import slash.navigation.photo.PhotoPosition;
 
 import javax.swing.*;
+import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -31,11 +33,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static javax.swing.event.TableModelEvent.ALL_COLUMNS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static slash.navigation.converter.gui.helpers.GeoTagger.notifyPositionUpdatedOnEventDispatchThread;
+import static slash.navigation.converter.gui.helpers.TagStrategy.Create_Tagged_Photo_In_Subdirectory;
 
 public class GeoTaggerTest {
     @Test
@@ -76,5 +80,19 @@ public class GeoTaggerTest {
 
         org.mockito.Mockito.verify(positionsModel, org.mockito.Mockito.never())
                 .fireTableRowsUpdated(anyInt(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void updateMetaDataThrowsForPhotoWithoutOrigin() {
+        // a photo read from an archive (e.g. a ZIP or KMZ) has no file of its own
+        PhotoPosition position = new PhotoPosition(1.0, 2.0, null, null, null, "photo.jpg", null,
+                null, null, null, null, null, null, null, null, null, null);
+        NavigationPosition closestPositionForTagging = mock(NavigationPosition.class);
+        GeoTagger geoTagger = new GeoTagger(null, null, null);
+
+        IOException exception = assertThrows(IOException.class, () ->
+                geoTagger.updateMetaData(position, closestPositionForTagging, Create_Tagged_Photo_In_Subdirectory));
+
+        assertEquals("No file for photo photo.jpg", exception.getMessage());
     }
 }

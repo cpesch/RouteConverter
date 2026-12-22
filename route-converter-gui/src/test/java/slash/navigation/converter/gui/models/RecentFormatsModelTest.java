@@ -27,6 +27,7 @@ import slash.navigation.base.NavigationFormatRegistry;
 import slash.navigation.gpx.Gpx11Format;
 import slash.common.prefs.InMemoryPreferences;
 import slash.navigation.kml.Kml22Format;
+import slash.navigation.ozi.OziExplorerTrackFormat;
 import slash.navigation.tcx.Tcx2Format;
 
 import java.util.ArrayList;
@@ -44,13 +45,14 @@ public class RecentFormatsModelTest {
 
     private final NavigationFormatRegistry registry = new NavigationFormatRegistry();
     private RecentFormatsModel recentFormatsModel;
+    private Preferences preferences;
 
     @BeforeEach
     public void setUp() {
         // In-memory preferences isolate the test from the shared user store: parallel
         // surefire forks all write java.util.prefs through the same OS backing store,
         // which can clobber unflushed changes (e.g. "expected 4 but was 3" in testLimit).
-        Preferences preferences = new InMemoryPreferences();
+        preferences = new InMemoryPreferences();
         preferences.putInt(MAXIMUM_RECENT_FORMAT_COUNT_PREFERENCE, LIMIT);
         recentFormatsModel = new RecentFormatsModel(registry, preferences);
     }
@@ -106,5 +108,29 @@ public class RecentFormatsModelTest {
             assertEquals(expected.size(), actual.size());
             assertEquals(expected, actual);
         }
+    }
+
+    @Test
+    public void testFormatsThatMovedToAnotherPackage() {
+        // as remembered by 3.8
+        preferences.put("recentFormats", "ab");
+        preferences.put("recentFormata", "slash.navigation.babel.OziExplorerTrackFormat");
+        preferences.put("recentFormatb", Kml22Format.class.getName());
+        NavigationFormat<?> moved = new OziExplorerTrackFormat();
+        NavigationFormat<?> other = new Kml22Format();
+        assertEquals(asList(other, moved), recentFormatsModel.getFormats());
+
+        recentFormatsModel.addFormat(moved);
+        assertEquals(asList(moved, other), recentFormatsModel.getFormats());
+    }
+
+    @Test
+    public void testFormatRememberedUnderItsOldAndNewClassName() {
+        // as remembered by a prerelease that did not find the old class name
+        preferences.put("recentFormats", "abc");
+        preferences.put("recentFormata", "slash.navigation.babel.OziExplorerTrackFormat");
+        preferences.put("recentFormatb", Kml22Format.class.getName());
+        preferences.put("recentFormatc", OziExplorerTrackFormat.class.getName());
+        assertEquals(asList(new OziExplorerTrackFormat(), new Kml22Format()), recentFormatsModel.getFormats());
     }
 }

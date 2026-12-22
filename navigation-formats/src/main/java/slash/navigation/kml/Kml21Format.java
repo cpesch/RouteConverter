@@ -60,7 +60,7 @@ public class Kml21Format extends KmlFormat {
     protected void process(KmlType kmlType, ParserContext<KmlRoute> context) throws IOException {
         if (kmlType == null || kmlType.getFeature() == null)
             return;
-        extractTracks(kmlType, context);
+        extractWithNetworkLinks(context, () -> extractTracks(kmlType, context));
     }
 
     private void extractTracks(KmlType kmlType, ParserContext<KmlRoute> context) throws IOException {
@@ -122,7 +122,7 @@ public class Kml21Format extends KmlFormat {
             LinkType linkType = networkLinkType.getValue().getUrl();
             if (linkType != null) {
                 String url = linkType.getHref();
-                context.parse(url);
+                followNetworkLink(url, context);
             }
         }
     }

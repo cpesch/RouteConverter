@@ -55,6 +55,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -169,7 +170,7 @@ public class TourExchangeFormat extends GpxBackedNavigationFormat {
         // description WPT<nnn> (waypoint number, shared with their route copy), other route points RPT<nnn>
         String shortname = emptyToNull(item.shortname);
         if (shortname == null && (prefix.equals("WPT") ? emptyToNull(desc) == null : !item.via))
-            shortname = String.format("%s%03d", prefix, index);
+            shortname = String.format(Locale.ROOT, "%s%03d", prefix, index);
         // GPSBabel handed via items over as GPX <wpt> and route points as <rtept>; Gpx10Format reads the former
         // with asWayPointDescription() and the latter with asDescription()
         String text = wayPoint ? asWayPointDescription(shortname, emptyToNull(desc)) : asDescription(shortname, emptyToNull(desc));

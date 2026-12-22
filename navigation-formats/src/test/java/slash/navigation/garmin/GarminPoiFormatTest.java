@@ -39,6 +39,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -53,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
@@ -735,7 +737,7 @@ public class GarminPoiFormatTest {
                 position(10.5, 50.0, null), position(10.6, 50.0, "Euro € and Ł"));
         List<String> descriptions = readDescriptions(write(route, 0));
         // the description is the shortname before mkshort() made it unique and collapsed blanks
-        assertEquals(List.of("Dup", "Dup.1", "Euro € and ?", "Track 1; Track one", "WPT007", "a b  c; a  b   c", "dup.2"),
+        assertEquals(List.of("Dup", "Dup.1", "Euro € and ?", "Track one", "WPT007", "a b  c; a  b   c", "dup.2"),
                 descriptions);
     }
 
@@ -1141,5 +1143,38 @@ public class GarminPoiFormatTest {
         assertEquals("Igo8TrackFormat", formats.get(size - 2).getClass().getSimpleName());
         assertEquals(GarminPoiDbFormat.class, formats.get(size - 1).getClass());
         assertEquals("Garmin POI (*.gpi)", formats.get(size - 3).getName());
+    }
+
+    @Test
+    public void keepsNamesThatEndInANumberWord() throws IOException {
+        GpxRoute route = route("Camps", position(10.0, 50.0, "Camp Seven"), position(10.1, 50.0, "Camp seven; quiet"));
+        assertEquals(List.of("Camp Seven", "Camp seven.1; quiet"), readDescriptions(write(route, 0)));
+    }
+
+    @Test
+    public void namesAreUniqueByAsciiCaseAndNullTextIsLikeEmptyText() {
+        GarminPoiFormat.ShortNames shortNames = new GarminPoiFormat.ShortNames();
+        assertEquals("Übergang", shortNames.mkshort("Übergang"));
+        assertEquals("übergang", shortNames.mkshort("übergang"));
+        assertEquals("ÜBERGANG.1", shortNames.mkshort("ÜBERGANG"));
+        assertEquals("Foo.1", shortNames.mkshort("Foo.1"));
+        assertEquals("foo", shortNames.mkshort("foo"));
+        assertEquals("FOO.1.1", shortNames.mkshort("FOO"));
+
+        List<GarminPoiFormat.Wpt> wpts = new ArrayList<>(List.of(new GarminPoiFormat.Wpt(1.0, 2.0, "A", null, ""),
+                new GarminPoiFormat.Wpt(1.0, 2.0, "A", "", null), new GarminPoiFormat.Wpt(1.0, 2.0, "A", "", "x")));
+        byte[] expected = new GarminPoiFormat.Writer().write("H", "C", new ArrayList<>(List.of(
+                new GarminPoiFormat.Wpt(1.0, 2.0, "A", null, null), new GarminPoiFormat.Wpt(1.0, 2.0, "A", null, "x"))), 0);
+        assertArrayEquals(expected, new GarminPoiFormat.Writer().write("H", "C", wpts, 0));
+    }
+
+    @Test
+    public void writesManyPointsInLinearTime() {
+        List<GpxPosition> positions = new ArrayList<>();
+        for (int i = 0; i < 60000; i++)
+            positions.add(position(5 + i % 1000 / 100.0, 45 + i / 1000 / 10.0, "Point " + i));
+        GpxRoute route = route("Many", positions.toArray(new GpxPosition[0]));
+        // under a second; comparing every point with all others took more than half a minute
+        assertTimeout(Duration.ofSeconds(15), () -> write(route, 0));
     }
 }

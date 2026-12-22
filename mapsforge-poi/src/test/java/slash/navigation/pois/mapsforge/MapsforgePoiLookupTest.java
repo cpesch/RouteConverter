@@ -3,12 +3,14 @@ package slash.navigation.pois.mapsforge;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import slash.navigation.common.BoundingBox;
 import slash.navigation.common.MapDescriptor;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.common.SimpleNavigationPosition;
 import slash.navigation.datasources.DataSource;
 import slash.navigation.datasources.DataSourceManager;
+import slash.navigation.datasources.Downloadable;
 import slash.navigation.datasources.binding.DatasourceType;
 import slash.navigation.datasources.binding.FileType;
 import slash.navigation.datasources.binding.ObjectFactory;
@@ -35,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -553,19 +556,84 @@ public class MapsforgePoiLookupTest {
         assertEquals(0L, sizeForAntarctica);
     }
 
-    @Test
-    public void sumsOnlyMissingFilesAcrossMultipleRemotePoiFiles() throws Exception {
+    private static final BoundingBox FAROE_MAP = new BoundingBox(-6.0, 62.5, -8.0, 61.25);
+    private static final BoundingBox FAROE_POIS = new BoundingBox(-5.415148, 63.00523, -8.790197, 60.76632);
+    private static final BoundingBox NORWAY_POIS = new BoundingBox(34.0, 81.0, -12.0, 57.5);
+
+    private String poiDirectory() {
         String directory = "test-pois/" + UUID.randomUUID();
         applicationDirectoriesToDelete.add(getApplicationDirectory(directory));
-        DataSource dataSource = poiDataSource(directory,
-                poiFileType("missing.poi", MAP_BOUNDS, 500L),
-                poiFileType("present.poi", MAP_BOUNDS, 700L));
+        return directory;
+    }
+
+    private DataSource mapsforgePois(String id, String directory, long faroeSize) {
+        return poiDataSource(id, directory,
+                poiFileType("europe/norway.poi", NORWAY_POIS, 100000L),
+                poiFileType("europe/faroe-islands.poi", FAROE_POIS, faroeSize));
+    }
+
+    private DataSource openandromapsPois(String directory) {
+        return poiDataSource("openandromaps-pois", directory,
+                DataSourcesUtil.createFileType("locus_only/europe/FaroeIslands.LocusPoi.zip", List.of(), null),
+                DataSourcesUtil.createFileType("mapsforge/europe/FaroeIslands.Poi.zip", List.of(), null),
+                DataSourcesUtil.createFileType("mapsforge_old/europe/FaroeIslands.PoiOld.zip", List.of(), null));
+    }
+
+    private List<String> downloadedUris(List<MapDescriptor> maps, DataSource... dataSources) {
+        DataSourceManager dataSourceManager = dataSourceManagerWith(dataSources);
+        new MapsforgePoiLookup(dataSourceManager).downloadPoiData(maps);
+        ArgumentCaptor<Downloadable> captor = ArgumentCaptor.forClass(Downloadable.class);
+        verify(dataSourceManager, atLeast(0)).queueForDownload(any(), captor.capture());
+        return captor.getAllValues().stream().map(d -> d.getDataSource().getId() + ":" + d.getUri()).toList();
+    }
+
+    @Test
+    public void downloadsOnlyTheLatestPoiFileOfTheMapAndNoNeighbours() {
+        assertEquals(List.of("mapsforge-pois-4:europe/faroe-islands.poi"),
+                downloadedUris(List.of(mapDescriptor("europe/faroe-islands.map", FAROE_MAP)),
+                        mapsforgePois("mapsforge-pois", poiDirectory(), 2L),
+                        mapsforgePois("mapsforge-pois-4", poiDirectory(), 4L), openandromapsPois(poiDirectory())));
+    }
+
+    @Test
+    public void downloadsThePoiFileOfTheProviderOfTheMap() {
+        assertEquals(List.of("openandromaps-pois:mapsforge/europe/FaroeIslands.Poi.zip"),
+                downloadedUris(List.of(mapDescriptor("europe/FaroeIslands.zip", FAROE_MAP)),
+                        mapsforgePois("mapsforge-pois-4", poiDirectory(), 4L), openandromapsPois(poiDirectory())));
+    }
+
+    @Test
+    public void offersPoiFilesOfUnknownSize() {
+        MapsforgePoiLookup lookup = new MapsforgePoiLookup(dataSourceManagerWith(openandromapsPois(poiDirectory())));
+        List<MapDescriptor> maps = List.of(mapDescriptor("europe/FaroeIslands.zip", FAROE_MAP));
+
+        assertEquals(0L, lookup.calculateRemainingDownloadSize(maps));
+        assertTrue(lookup.hasRemainingDownload(maps));
+    }
+
+    @Test
+    public void downloadsNothingWhenAnyPoiFileOfTheMapIsPresent() throws Exception {
+        String directory = poiDirectory();
+        File extracted = new File(getApplicationDirectory(directory), "mapsforge/europe/FaroeIslands_oam.osm.poi");
+        assertTrue(extracted.getParentFile().mkdirs());
+        assertTrue(extracted.createNewFile());
+
+        assertEquals(List.of(),
+                downloadedUris(List.of(mapDescriptor("europe/FaroeIslands.zip", FAROE_MAP)),
+                        mapsforgePois("mapsforge-pois-4", poiDirectory(), 4L), openandromapsPois(directory)));
+    }
+
+    @Test
+    public void sumsMissingFilesOfSeveralMaps() throws Exception {
+        String directory = poiDirectory();
+        BoundingBox east = new BoundingBox(24.0, 53.0, 23.0, 52.0);
+        BoundingBox west = new BoundingBox(4.0, 53.0, 3.0, 52.0);
+        DataSource dataSource = poiDataSource(directory, poiFileType("missing.poi", MAP_BOUNDS, 500L),
+                poiFileType("east.poi", east, 600L), poiFileType("present.poi", west, 700L));
         markAsExistingLocally(directory, "present.poi");
         MapsforgePoiLookup lookup = new MapsforgePoiLookup(dataSourceManagerWith(dataSource));
 
-        long size = lookup.calculateRemainingDownloadSize(List.of(mapDescriptor(MAP_BOUNDS)));
-
-        assertEquals(500L, size);
+        assertEquals(1100L, lookup.calculateRemainingDownloadSize(List.of(mapDescriptor(MAP_BOUNDS), mapDescriptor(east), mapDescriptor(west))));
     }
 
     @Test
@@ -579,6 +647,18 @@ public class MapsforgePoiLookupTest {
         List<BoundingBox> coverage = lookup.findLocalPoiCoverage(MAP_BOUNDS);
 
         assertEquals(List.of(MAP_BOUNDS), coverage);
+    }
+
+    @Test
+    public void findsLocalPoiCoverageOfExtractedOpenandromapsFile() throws Exception {
+        String directory = poiDirectory();
+        File europe = new File(getApplicationDirectory(directory), "mapsforge/europe");
+        assertTrue(europe.mkdirs());
+        createLocalPoiFile(directory, "mapsforge/europe/FaroeIslands_oam.osm.poi", "61.25,-8.0,62.5,-6.0");
+        MapsforgePoiLookup lookup = new MapsforgePoiLookup(dataSourceManagerWith(openandromapsPois(directory)));
+
+        assertEquals(List.of(FAROE_MAP), lookup.findLocalPoiCoverage(FAROE_MAP));
+        assertTrue(lookup.findLocalPoiCoverage(MAP_BOUNDS).isEmpty());
     }
 
     @Test
@@ -807,9 +887,13 @@ public class MapsforgePoiLookupTest {
     }
 
     private DataSource poiDataSource(String directory, FileType... fileTypes) {
+        return poiDataSource("mapsforge-pois", directory, fileTypes);
+    }
+
+    private DataSource poiDataSource(String id, String directory, FileType... fileTypes) {
         ObjectFactory factory = new ObjectFactory();
         DatasourceType datasourceType = factory.createDatasourceType();
-        datasourceType.setId("mapsforge-pois");
+        datasourceType.setId(id);
         datasourceType.setDirectory(directory);
         for (FileType fileType : fileTypes)
             datasourceType.getFile().add(fileType);
@@ -826,9 +910,13 @@ public class MapsforgePoiLookupTest {
     }
 
     private MapDescriptor mapDescriptor(BoundingBox boundingBox) {
+        return mapDescriptor("test-map", boundingBox);
+    }
+
+    private MapDescriptor mapDescriptor(String identifier, BoundingBox boundingBox) {
         return new MapDescriptor() {
             public String getIdentifier() {
-                return "test-map";
+                return identifier;
             }
 
             public BoundingBox getBoundingBox() {
@@ -837,9 +925,9 @@ public class MapsforgePoiLookupTest {
         };
     }
 
-    private DataSourceManager dataSourceManagerWith(DataSource dataSource) {
+    private DataSourceManager dataSourceManagerWith(DataSource... dataSources) {
         DataSourceService dataSourceService = new DataSourceService();
-        dataSourceService.getDataSources().add(dataSource);
+        dataSourceService.getDataSources().addAll(List.of(dataSources));
         DataSourceManager dataSourceManager = mock(DataSourceManager.class);
         when(dataSourceManager.getDataSourceService()).thenReturn(dataSourceService);
         return dataSourceManager;

@@ -41,6 +41,7 @@ import java.util.List;
 
 import static java.math.RoundingMode.HALF_EVEN;
 import static java.util.Collections.emptyList;
+import static java.util.Locale.ROOT;
 import static slash.common.type.CompactCalendar.fromMillis;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
@@ -743,10 +744,10 @@ abstract class MtkBinaryFormat extends GpxBackedNavigationFormat {
             // RCR is a bitmask of possibly several log reasons, Holux devices use an event prefix for each waypoint
             if ((has(bitmask, RCR) && (item.rcr & 0x0008) != 0) || (trackEvent & MTK_EVT_WAYPT) != 0)
                 // button press -- create waypoint, start count at 1
-                wayPoints.add(createPosition(bitmask, item, String.format("WP%06d", wayPoints.size() + 1)));
+                wayPoints.add(createPosition(bitmask, item, String.format(ROOT, "WP%06d", wayPoints.size() + 1)));
 
             // the logger restarts the log session from the button press, so the waypoint is a track point, too
-            trackPositions.add(createPosition(bitmask, item, String.format("TP%06d", index)));
+            trackPositions.add(createPosition(bitmask, item, String.format(ROOT, "TP%06d", index)));
         }
 
         private static GpxPosition createPosition(int bitmask, DataItem item, String description) {

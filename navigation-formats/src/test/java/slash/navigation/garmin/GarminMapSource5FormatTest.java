@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
@@ -47,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.common.TestCase.runInLocale;
 import static org.junit.jupiter.api.Assertions.fail;
 import static slash.common.type.CompactCalendar.fromMillis;
 import static slash.navigation.base.RouteCharacteristics.Route;
@@ -718,5 +720,14 @@ public class GarminMapSource5FormatTest {
             position += 5 + length;
         }
         return result;
+    }
+
+    @Test
+    public void testSynthesizedNamesHaveLatinDigitsInEveryLocale() throws Throwable {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        runInLocale(Locale.forLanguageTag("ar-EG"), () -> {
+            testReadRoutePointNames();
+            testWriteHiddenRouteWaypoints();
+        });
     }
 }

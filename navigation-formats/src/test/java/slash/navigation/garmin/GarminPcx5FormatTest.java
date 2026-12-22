@@ -34,6 +34,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.TimeZone;
 import slash.navigation.base.NavigationFormat;
 import slash.navigation.base.NavigationFormatRegistry;
@@ -48,6 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.common.TestCase.runInLocale;
 import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
@@ -359,7 +361,7 @@ public class GarminPcx5FormatTest {
     public void skipsCoordinatesOutOfRange() throws IOException {
         String valid = "W  A N4700.00000 E01100.00000 19-NOV-98 12:34:56\n";
         for (String line : asList("W  B N9933.12345 E01100.00000 19-NOV-98 12:34:56", "W  B N4700.00000 E99958.12345 19-NOV-98 12:34:56",
-                "W  B N5399.12000 E01100.00000 19-NOV-98 12:34:56", "W  B N4700.00000 E01160.00000 19-NOV-98 12:34:56")) {
+                "W  B N5399.12000 E01100.00000 19-NOV-98 12:34:56", "W  B N4700.00000 E01160.00001 19-NOV-98 12:34:56")) {
             List<GpxRoute> routes = read(HEADER + valid + line + "\n");
             assertEquals(1, routes.get(0).getPositionCount(), line);
         }
@@ -673,5 +675,44 @@ public class GarminPcx5FormatTest {
         String abbreviated = GarminPcx5Format.abbreviateForLog(longLine);
         assertEquals(83, abbreviated.length());
         assertTrue(abbreviated.endsWith("..."));
+    }
+
+    @Test
+    public void writesTheTimeInLatinDigitsInEveryLocale() throws Throwable {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        runInLocale(Locale.forLanguageTag("ar-EG"), this::writesTheHeaderAndWaypoints);
+    }
+
+    @Test
+    public void minutesThatRoundTo60CarryOverToTheNextDegree() throws IOException {
+        String written = write(format.createRoute(Waypoints, null, asList(
+                position(8.99999995, 47.99999995, 1.0, T0, "A"), position(-179.99999995, -9.99999995, 1.0, T0, "B"),
+                position(8.9999998, 0.99999995, 1.0, T0, "C"))));
+        assertTrue(written.contains("W  A      N4800.00000 E00900.00000 "), written);
+        assertTrue(written.contains("W  B      S1000.00000 W18000.00000 "), written);
+        assertTrue(written.contains("W  C      N0100.00000 E00859.99999 "), written);
+        List<GpxPosition> positions = read(written).get(0).getPositions();
+        assertEquals(3, positions.size());
+        assertEquals(9.0, positions.get(0).getLongitude(), 1e-9);
+        assertEquals(-180.0, positions.get(1).getLongitude(), 1e-9);
+    }
+
+    @Test
+    public void readsMinutesRoundedTo60WithoutCarry() throws IOException {
+        // GPSBabel and RouteConverter up to 3.8 write 8.99999995 like this
+        List<GpxPosition> positions = read(HEADER + WAYPOINTS_HEADER +
+                "W  A      N4760.00000 E00860.00000 19-NOV-98 12:34:56   500 A\n" +
+                "W  B      S8960.00000 W17960.00000 19-NOV-98 12:34:56   500 B\n").get(0).getPositions();
+        assertEquals(2, positions.size());
+        assertEquals(48.0, positions.get(0).getLatitude(), 1e-9);
+        assertEquals(9.0, positions.get(0).getLongitude(), 1e-9);
+        assertEquals(-90.0, positions.get(1).getLatitude(), 1e-9);
+        assertEquals(-180.0, positions.get(1).getLongitude(), 1e-9);
+    }
+
+    @Test
+    public void readsTheFormatLineInTheTurkishLocale() throws Throwable {
+        // LATITUDE in lower case has dotless i there
+        runInLocale(Locale.forLanguageTag("tr-TR"), this::readsCoordinatesFromTheColumnsOfTheFormatLine);
     }
 }

@@ -42,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mapsforge.map.rendertheme.internal.MapsforgeThemes.HILLSHADING;
 import static slash.navigation.maps.mapsforge.MapsforgeMapManager.createBuiltinThemes;
+import static slash.navigation.maps.mapsforge.MapsforgeMapManager.isDeletable;
 import static slash.navigation.maps.mapsforge.MapsforgeMapManager.isMapsforgeMapFile;
 import static slash.navigation.maps.mapsforge.MapsforgeMapManager.isMissingOnlineMap;
 
@@ -128,6 +129,18 @@ public class MapsforgeMapManagerTest {
         }
         assertEquals(themes.size(), descriptions.size());
         assertEquals(themes.size(), urls.size());
+    }
+
+    @Test
+    public void testBuiltinThemesAreNotDeletable() {
+        for (VectorTheme theme : createBuiltinThemes())
+            assertFalse(isDeletable(theme), theme.description());
+    }
+
+    @Test
+    public void testThemeFromFileIsDeletable() {
+        File file = new File("themes/provider/Theme.xml");
+        assertTrue(isDeletable(new VectorTheme("provider/Theme.xml", file.toURI().toString(), null)));
     }
 
     @Test

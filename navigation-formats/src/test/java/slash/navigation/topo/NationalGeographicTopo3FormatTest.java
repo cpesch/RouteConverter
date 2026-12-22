@@ -35,6 +35,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
@@ -45,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.common.TestCase.runInLocale;
 import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.base.RouteCharacteristics.Track;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
@@ -714,5 +716,11 @@ public class NationalGeographicTopo3FormatTest {
         // GPSBabel warns about a jump of more than one degree; the points are kept (F8)
         GpxRoute track = readSingle(trackFile(defaultStyles(), track(1, "T", new Bytes().point(10.5, 47.25).u8(0x88).point(12.5, 47.25))));
         assertEquals(2, track.getPositionCount());
+    }
+
+    @Test
+    public void testSynthesizedNamesHaveLatinDigitsInEveryLocale() throws Throwable {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        runInLocale(Locale.forLanguageTag("ar-EG"), this::testStringsEndAtTheFirstNul);
     }
 }

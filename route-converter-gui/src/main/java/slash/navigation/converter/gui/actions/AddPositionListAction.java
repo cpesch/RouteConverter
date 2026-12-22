@@ -22,6 +22,7 @@ package slash.navigation.converter.gui.actions;
 
 import slash.navigation.base.BaseRoute;
 import slash.navigation.base.NavigationFormat;
+import slash.navigation.base.RouteCharacteristics;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.converter.gui.models.CharacteristicsModel;
 import slash.navigation.converter.gui.models.FormatAndRoutesModel;
@@ -32,6 +33,7 @@ import javax.swing.*;
 import java.util.ArrayList;
 
 import static java.text.MessageFormat.format;
+import static slash.navigation.base.RouteCharacteristics.Route;
 
 /**
  * {@link Action} that adds a new position list to the {@link PositionsModel}.
@@ -51,7 +53,9 @@ public class AddPositionListAction extends FrameAction {
     @SuppressWarnings("unchecked")
     public void run() {
         NavigationFormat<?> format = formatAndRoutesModel.getFormat();
-        BaseRoute<?, ?> route = format.createRoute(characteristicsModel.getSelectedCharacteristics(),
+        // without a position list there is no current type
+        RouteCharacteristics characteristics = characteristicsModel.getSelectedCharacteristics();
+        BaseRoute<?, ?> route = format.createRoute(characteristics != null ? characteristics : Route,
                 format(getBundle().getString("new-positionlist-name"), formatAndRoutesModel.getSize() + 1),
                 new ArrayList<NavigationPosition>());
         formatAndRoutesModel.addPositionList(formatAndRoutesModel.getSize(), route);

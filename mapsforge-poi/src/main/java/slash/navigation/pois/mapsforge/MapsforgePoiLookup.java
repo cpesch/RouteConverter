@@ -48,6 +48,8 @@ import static java.util.Collections.singletonList;
 import static slash.common.io.Directories.getApplicationDirectory;
 import static slash.common.io.Files.collectFiles;
 import static slash.common.io.Files.getExtension;
+import static slash.common.io.Files.removeExtension;
+import static slash.navigation.common.RegionMatcher.*;
 import static slash.navigation.pois.mapsforge.MapsforgeGeocodingHelper.*;
 import static slash.navigation.pois.mapsforge.MapsforgeTagMatcher.*;
 
@@ -67,6 +69,8 @@ public class MapsforgePoiLookup {
     static final int MAX_DATABASE_ROWS = 2000;
     static final int REVERSE_LOOKUP_RADIUS_METERS = 1000;
     static final String DOT_POI = ".poi";
+    private static final String OPENANDROMAPS_POI_PREFIX = "mapsforge/";
+    private static final String OPENANDROMAPS_POI_SUFFIX = ".Poi.zip";
 
     private static final String SELECT_COLUMNS_V4 =
             "SELECT poi_index.id, (poi_index.minLat + poi_index.maxLat) / 2 lat, " +
@@ -193,10 +197,8 @@ public class MapsforgePoiLookup {
     }
 
     // Bounding boxes of POI catalog entries already downloaded locally, for map-coverage display.
-    // calculateRemainingDownloadSize() is not usable for this: it sums every still-missing matching
-    // file across every POI provider/schema (v3, v4, legacy) for an area, so it stays non-zero as
-    // long as any one of several redundant datasets is missing, even once a usable local file
-    // exists. Deliberately NOT collectLocalPoiDescriptors() either: that walks every POI directory
+    // calculateRemainingDownloadSize() is not usable for this: it answers for maps, not for an area,
+    // and 0 also means that nothing is published. Deliberately NOT collectLocalPoiDescriptors() either: that walks every POI directory
     // on disk and opens a SQLite connection per file to read its embedded bounds -- fine for a
     // one-off file lookup, far too expensive to run on every coverage refresh (it froze the EDT).
     // This scans the catalog (already loaded in memory) once and does a plain File#exists() check.
@@ -204,6 +206,15 @@ public class MapsforgePoiLookup {
         List<BoundingBox> result = new ArrayList<>();
         for (DataSource dataSource : dataSourceManager.getDataSourceService().getDataSources()) {
             for (slash.navigation.datasources.File file : dataSource.getFiles()) {
+                if (isOpenandromapsPoiFile(file.getUri())) {
+                    // the catalog knows no bounding boxes for them, those of the few extracted files are cached
+                    for (File extracted : findExtractedPoiFiles(file)) {
+                        BoundingBox extractedBounds = readBounds(extracted);
+                        if (extractedBounds != null && viewport.intersect(extractedBounds) != null)
+                            result.add(extractedBounds);
+                    }
+                    continue;
+                }
                 if (!DOT_POI.equals(getExtension(file.getUri())))
                     continue;
                 BoundingBox fileBounds = file.getBoundingBox();
@@ -216,18 +227,89 @@ public class MapsforgePoiLookup {
         return result;
     }
 
+    /**
+     * Whether there is POI data to download; its size may be unknown and thus missing in
+     * {@link #calculateRemainingDownloadSize(List)}.
+     */
+    public boolean hasRemainingDownload(List<MapDescriptor> mapDescriptors) {
+        return !findRemotePoiFiles(mapDescriptors).isEmpty();
+    }
+
+    // one file per map: v3 and v4 files and those of different providers are interchangeable
+    // sources for the same region
     private Set<slash.navigation.datasources.File> findRemotePoiFiles(List<MapDescriptor> mapDescriptors) {
         Set<slash.navigation.datasources.File> result = new LinkedHashSet<>();
         for (MapDescriptor mapDescriptor : mapDescriptors) {
-            BoundingBox bounds = mapDescriptor.getBoundingBox();
-            for (DataSource dataSource : dataSourceManager.getDataSourceService().getDataSources()) {
-                for (slash.navigation.datasources.File file : dataSource.getFiles()) {
-                    if (DOT_POI.equals(getExtension(file.getUri())) && matches(file.getBoundingBox(), bounds) && !createFile(file).exists())
-                        result.add(file);
-                }
-            }
+            List<slash.navigation.datasources.File> alternatives = findRemotePoiFiles(mapDescriptor);
+            if (!alternatives.isEmpty() && alternatives.stream().noneMatch(this::existsPoiFile))
+                result.add(alternatives.get(0));
         }
         return result;
+    }
+
+    // a file for the region of the map wins over any file that merely covers the map, like the
+    // one of Norway covers the Faroe Islands
+    private List<slash.navigation.datasources.File> findRemotePoiFiles(MapDescriptor mapDescriptor) {
+        List<slash.navigation.datasources.File> forRegion = new ArrayList<>();
+        List<slash.navigation.datasources.File> covering = new ArrayList<>();
+        for (DataSource dataSource : dataSourceManager.getDataSourceService().getDataSources()) {
+            for (slash.navigation.datasources.File file : dataSource.getFiles()) {
+                if (!isPoiFile(file.getUri()))
+                    continue;
+                if (isSameRegion(mapDescriptor, file.getUri(), file.getBoundingBox()))
+                    forRegion.add(file);
+                else if (isCovering(mapDescriptor, file.getBoundingBox()))
+                    covering.add(file);
+            }
+        }
+
+        Comparator<slash.navigation.datasources.File> latestSpecVersionFirst = Comparator.comparingInt(file -> -getSpecVersion(file.getDataSource()));
+        if (!forRegion.isEmpty()) {
+            // prefer the provider of the map, which cuts and spells the region like the map
+            forRegion.sort(Comparator.comparing((slash.navigation.datasources.File file) -> !isSpelledLike(mapDescriptor, file))
+                    .thenComparing(latestSpecVersionFirst));
+            return forRegion;
+        }
+
+        int bestOverlap = covering.stream().mapToInt(file -> getOverlap(mapDescriptor, file.getBoundingBox())).max().orElse(0);
+        return covering.stream()
+                .filter(file -> getOverlap(mapDescriptor, file.getBoundingBox()) == bestOverlap)
+                .sorted(latestSpecVersionFirst)
+                .toList();
+    }
+
+    private static int getSpecVersion(DataSource dataSource) {
+        return DATASOURCE_SPEC_VERSIONS.getOrDefault(dataSource.getId(), DEFAULT_SPEC_VERSION);
+    }
+
+    // Openandromaps zips its POI files; locus_only and mapsforge_old hold formats for other programs
+    private static boolean isPoiFile(String uri) {
+        return DOT_POI.equals(getExtension(uri)) || isOpenandromapsPoiFile(uri);
+    }
+
+    private static boolean isOpenandromapsPoiFile(String uri) {
+        return uri.startsWith(OPENANDROMAPS_POI_PREFIX) && uri.endsWith(OPENANDROMAPS_POI_SUFFIX);
+    }
+
+    private static boolean isSpelledLike(MapDescriptor mapDescriptor, slash.navigation.datasources.File file) {
+        return removeExtension(mapDescriptor.getIdentifier()).endsWith(getRegionName(file.getUri()));
+    }
+
+    // Iceland for mapsforge/europe/Iceland.Poi.zip
+    private static String getRegionName(String uri) {
+        String name = uri.substring(uri.lastIndexOf('/') + 1);
+        return name.substring(0, name.indexOf('.'));
+    }
+
+    private boolean existsPoiFile(slash.navigation.datasources.File file) {
+        return isOpenandromapsPoiFile(file.getUri()) ? !findExtractedPoiFiles(file).isEmpty() : createFile(file).exists();
+    }
+
+    // Iceland.Poi.zip is extracted to Iceland_oam.osm.poi in the same directory
+    private List<File> findExtractedPoiFiles(slash.navigation.datasources.File file) {
+        String prefix = getRegionName(file.getUri()) + "_";
+        File[] extracted = createFile(file).getParentFile().listFiles((directory, name) -> name.startsWith(prefix) && name.endsWith(DOT_POI));
+        return extracted != null ? List.of(extracted) : List.of();
     }
 
     PoiFile findPoiFile(BoundingBox mapBoundingBox) {
@@ -271,7 +353,7 @@ public class MapsforgePoiLookup {
             for (slash.navigation.datasources.File file : dataSource.getFiles()) {
                 if (DOT_POI.equals(getExtension(file.getUri())) && matches(file.getBoundingBox(), bounds))
                     descriptors.add(new PoiDescriptor(null, file, file.getBoundingBox(),
-                            DATASOURCE_SPEC_VERSIONS.getOrDefault(dataSource.getId(), DEFAULT_SPEC_VERSION), dataSource.getName()));
+                            getSpecVersion(dataSource), dataSource.getName()));
             }
         }
         descriptors.sort(descriptorPreference());

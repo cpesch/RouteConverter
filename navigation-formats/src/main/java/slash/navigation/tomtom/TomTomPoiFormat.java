@@ -44,6 +44,7 @@ import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 
 import static java.util.Collections.singletonList;
+import static java.util.Locale.ROOT;
 import static slash.common.io.Transfer.trim;
 import static slash.common.io.Transfer.trimLineFeeds;
 import static slash.navigation.base.RouteCharacteristics.Waypoints;
@@ -131,7 +132,7 @@ public class TomTomPoiFormat extends GpxBackedNavigationFormat {
             String text = stripIllegalXmlCharacters(texts.get(i));
             // GPSBabel passes the text on as <name> and <desc> of the GPX waypoint; for an empty text
             // GPSBabel 1.5.4 (waypt_add) synthesizes the name WPT%03d from the ordinal of the waypoint
-            String description = trimLineFeeds(text.isEmpty() ? String.format("WPT%03d", i + 1) : text);
+            String description = trimLineFeeds(text.isEmpty() ? String.format(ROOT, "WPT%03d", i + 1) : text);
             positions.add(new GpxPosition(coordinates.get(i)[0], coordinates.get(i)[1], null, null, null, description));
         }
         return singletonList(new GpxRoute(new Gpx10Format(), Waypoints, null, null, positions));

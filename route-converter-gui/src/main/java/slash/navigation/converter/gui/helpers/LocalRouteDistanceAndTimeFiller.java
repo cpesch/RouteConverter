@@ -42,6 +42,7 @@ import java.util.function.Function;
 import java.util.logging.Logger;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static slash.common.io.Files.getExtension;
 import static slash.common.io.Files.toFile;
 import static slash.common.io.Files.toUrl;
 
@@ -157,14 +158,15 @@ public class LocalRouteDistanceAndTimeFiller {
         urlsUpdated.accept(batch);
     }
 
-    private static DistanceAndTime parseLocalRoute(String url) {
+    // visible for testing
+    static DistanceAndTime parseLocalRoute(String url) {
         try {
             File file = toFile(toUrl(url));
             if (file == null || !file.exists())
                 return null;
 
             NavigationFormatParser parser = new NavigationFormatParser(new NavigationFormatRegistry());
-            ParserResult result = parser.read(file);
+            ParserResult result = parser.read(file, parser.getNavigationFormatRegistry().getReadFormatsPreferredByExtension(getExtension(file)));
             if (!result.isSuccessful())
                 return null;
 

@@ -32,6 +32,8 @@ import slash.navigation.gpx.Gpx11Format;
 import slash.navigation.kml.Kml22Format;
 import slash.navigation.loc.GeoCachingFormat;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -41,6 +43,7 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.stream.Collectors.toList;
@@ -300,5 +303,147 @@ public class ZipFormatTest {
         ParserResult result = parser.read(outer);
         assertTrue(result.isSuccessful());
         assertEquals(Gpx10Format.class, result.getFormat().getClass());
+    }
+
+    @Test
+    public void reportsGpxForSeveralListsOfAFormatForOneList() throws IOException {
+        String csv = "timestamp,latitude,longitude,altitude\n2024-01-09T10:00:00Z,50.1,8.1,100\n2024-01-09T10:01:00Z,50.2,8.2,101\n";
+        ParserResult one = parser.read(zip("a.csv", csv));
+        assertEquals(1, one.getAllRoutes().size());
+        assertFalse(one.getFormat().isSupportsMultipleRoutes());
+        // saved as CSV, only the selected list would survive
+        ParserResult several = parser.read(zip("a.csv", csv, "b.csv", csv, "c.csv", csv));
+        assertEquals(3, several.getAllRoutes().size());
+        assertEquals(Gpx11Format.class, several.getFormat().getClass());
+    }
+
+    private static final int MEGABYTE = 1024 * 1024;
+
+    private static byte[] archive(Charset charset, Object... namesAndContents) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes, charset)) {
+            for (int i = 0; i < namesAndContents.length; i += 2) {
+                zip.putNextEntry(new ZipEntry((String) namesAndContents[i]));
+                Object content = namesAndContents[i + 1];
+                zip.write(content instanceof byte[] array ? array : ((String) content).getBytes(UTF_8));
+                zip.closeEntry();
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    private File file(byte[] bytes) throws IOException {
+        File file = File.createTempFile("zipformattest", ".zip");
+        files.add(file);
+        java.nio.file.Files.write(file.toPath(), bytes);
+        return file;
+    }
+
+    @Test
+    public void namesTheTooLargeEntryIfNothingElseCouldBeRead() throws IOException {
+        int before = ZipFormat.maximumEntrySize;
+        ZipFormat.maximumEntrySize = MEGABYTE;
+        try {
+            byte[] inner = archive(UTF_8, "Takeout/large.gpx", new byte[MEGABYTE + 1], "readme.txt", "nothing to see");
+            for (byte[] bytes : List.of(inner, archive(UTF_8, "inner.zip", inner))) {
+                ParserResult result = parser.read(file(bytes));
+                assertFalse(result.isSuccessful());
+                assertEquals("ZIP archive cannot be read: Takeout/large.gpx is larger than the limit of 1 MB", result.getFailure().getMessage());
+            }
+            // without the extension the garble-tolerant formats come before the ZIP format
+            ParserResult result = parser.read(new ByteArrayInputStream(inner));
+            assertFalse(result.isSuccessful());
+            assertEquals("ZIP archive cannot be read: Takeout/large.gpx is larger than the limit of 1 MB", result.getFailure().getMessage());
+        } finally {
+            ZipFormat.maximumEntrySize = before;
+        }
+    }
+
+    private static List<String> names(ParserResult result) {
+        return result.getAllRoutes().stream().map(BaseRoute::getName).sorted().collect(toList());
+    }
+
+    @Test
+    public void readsNamesInADosCodePage() throws IOException {
+        String gpx = largeGpx(2);
+        byte[] bytes = archive(Charset.forName("IBM850"), "a.gpx", gpx, "Fähre Süd.gpx", gpx, "Straße.gpx", gpx);
+        List<String> expected = asList("Fähre Süd", "Straße", "a");
+        // from the central directory, as a stream, and in another archive
+        assertEquals(expected, names(parser.read(file(bytes))));
+        assertEquals(expected, names(parser.read(withoutCentralDirectory(file(bytes)))));
+        assertEquals(expected, names(parser.read(file(archive(UTF_8, "inner.zip", bytes)))));
+    }
+
+    @Test
+    public void readsNamesInUtf8WithAndWithoutTheUtf8Flag() throws IOException {
+        String gpx = largeGpx(2);
+        // the flag is only written for the charset UTF-8
+        byte[] flagged = archive(UTF_8, "Fähre Süd.gpx", gpx, "Łódź 東京.gpx", gpx);
+        byte[] unflagged = archive(ISO_8859_1, new String("Fähre Süd.gpx".getBytes(UTF_8), ISO_8859_1), gpx,
+                new String("Łódź 東京.gpx".getBytes(UTF_8), ISO_8859_1), gpx);
+        List<String> expected = asList("Fähre Süd", "Łódź 東京");
+        for (byte[] bytes : List.of(flagged, unflagged)) {
+            assertEquals(expected, names(parser.read(file(bytes))));
+            assertEquals(expected, names(parser.read(withoutCentralDirectory(file(bytes)))));
+            assertEquals(expected, names(parser.read(file(archive(UTF_8, "inner.zip", bytes)))));
+        }
+    }
+
+    private static byte[] nest(byte[] bytes, int archives) throws IOException {
+        for (int i = 0; i < archives; i++)
+            bytes = archive(UTF_8, "inner.zip", bytes);
+        return bytes;
+    }
+
+    @Test
+    public void limitsTheDepthOfArchivesInArchives() throws IOException {
+        byte[] innermost = archive(UTF_8, "a.gpx", GPX10);
+        ParserResult deepest = parser.read(file(nest(innermost, ZipFormat.MAXIMUM_DEPTH - 1)));
+        assertTrue(deepest.isSuccessful());
+        assertEquals(2, deepest.getTheRoute().getPositionCount());
+
+        // thousands would overflow the stack
+        for (int archives : new int[]{ZipFormat.MAXIMUM_DEPTH, 200}) {
+            ParserResult result = parser.read(file(nest(innermost, archives)));
+            assertFalse(result.isSuccessful());
+            assertTrue(result.getFailure().getMessage().endsWith("is in more than 10 archives inside each other"), result.getFailure().getMessage());
+        }
+        // the state of the archive before is gone
+        assertTrue(parser.read(file(innermost)).isSuccessful());
+    }
+
+    @Test
+    public void limitsTheUnpackedSizeOfAnArchive() throws IOException {
+        long before = ZipFormat.maximumUnpackedSize;
+        ZipFormat.maximumUnpackedSize = 3 * MEGABYTE;
+        try {
+            byte[] zeros = new byte[MEGABYTE];
+            byte[] three = archive(UTF_8, "1.csv", zeros, "2.csv", zeros, "3.csv", zeros);
+            ParserResult below = parser.read(file(archive(UTF_8, "1.csv", zeros, "2.csv", zeros, "last.gpx", GPX10)));
+            assertTrue(below.isSuccessful());
+            // the limit is for the archive and all archives in it
+            ParserResult above = parser.read(file(archive(UTF_8, "inner.zip", three, "last.gpx", GPX10)));
+            assertFalse(above.isSuccessful());
+            assertTrue(above.getFailure().getMessage().contains("exceed the limit"), above.getFailure().getMessage());
+            // what was read before the limit is kept
+            ParserResult first = parser.read(file(archive(UTF_8, "first.gpx", GPX10, "inner.zip", three, "last.gpx", GPX10)));
+            assertTrue(first.isSuccessful());
+            assertEquals(1, first.getAllRoutes().size());
+        } finally {
+            ZipFormat.maximumUnpackedSize = before;
+        }
+    }
+
+    @Test
+    public void theUnpackedSizeGrowsWithTheSizeOfTheArchive() throws IOException {
+        long before = ZipFormat.maximumUnpackedSize;
+        ZipFormat.maximumUnpackedSize = 1024;
+        try {
+            // text of a real export hardly shrinks to less than a tenth
+            ParserResult result = parser.read(zip("a.gpx", largeGpx(1000), "b.gpx", largeGpx(500), "c.kml", KML22));
+            assertEquals(asList(2, 500, 1000), result.getAllRoutes().stream().map(BaseRoute::getPositionCount).sorted().collect(toList()));
+        } finally {
+            ZipFormat.maximumUnpackedSize = before;
+        }
     }
 }

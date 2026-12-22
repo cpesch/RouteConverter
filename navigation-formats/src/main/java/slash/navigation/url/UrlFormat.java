@@ -90,6 +90,14 @@ public class UrlFormat extends BaseUrlFormat {
         processURL(url, encoding, context);
     }
 
+    /**
+     * @return true for the only addresses that are followed while reading a file: anything but http and
+     * https would let a file make RouteConverter read local files or contact a network share
+     */
+    public static boolean isFollowedUrl(String url) {
+        return url != null && FOLLOWED_URL_PATTERN.matcher(url).matches();
+    }
+
     protected String findURL(String text) {
         boolean inShortcutSection = false;
         for (String line : text.split("\\R")) {
@@ -105,7 +113,7 @@ public class UrlFormat extends BaseUrlFormat {
             Matcher urlMatcher = URL_LINE_PATTERN.matcher(line);
             if (urlMatcher.matches()) {
                 String url = trim(urlMatcher.group(1));
-                return url != null && FOLLOWED_URL_PATTERN.matcher(url).matches() ? url : null;
+                return isFollowedUrl(url) ? url : null;
             }
         }
         return null;

@@ -23,10 +23,16 @@ package slash.navigation.base;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import slash.common.type.CompactCalendar;
 import slash.navigation.bcr.MTP0809Format;
 import slash.navigation.columbus.ColumbusGpsType1Format;
 import slash.navigation.gpx.Gpx11Format;
+import slash.navigation.gpx.GpxPosition;
 import slash.navigation.gpx.GpxRoute;
+import slash.navigation.igc.FlightRecorderDataFormat;
+import slash.navigation.photo.PhotoFormat;
+import slash.navigation.photo.PhotoPosition;
+import slash.navigation.photo.TagState;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -44,6 +50,7 @@ import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -368,5 +375,48 @@ public class NavigationFormatParserTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    private static GpxRoute route(CompactCalendar... times) {
+        List<GpxPosition> positions = new ArrayList<>();
+        for (CompactCalendar time : times)
+            positions.add(new GpxPosition(8.0, 50.0 + positions.size(), 100.0, null, time, "p" + positions.size()));
+        return new GpxRoute(new Gpx11Format(), RouteCharacteristics.Track, "track", null, positions);
+    }
+
+    @Test
+    public void testAFailedWriteKeepsTheExistingFile() throws IOException {
+        File target = temporaryFile(".igc", "old flight".getBytes(UTF_8));
+        // the format declines positions without a time
+        assertThrows(IOException.class, () ->
+                parser.write(route(CompactCalendar.fromMillis(1700000000000L), null), new FlightRecorderDataFormat(), target));
+        assertEquals("old flight", Files.readString(target.toPath()));
+    }
+
+    @Test
+    public void testAFailedWriteOfSeveralListsKeepsTheExistingFile() throws IOException {
+        File target = temporaryFile(".gpx", "old routes".getBytes(UTF_8));
+        Gpx11Format failing = new Gpx11Format() {
+            public void write(List<GpxRoute> routes, OutputStream target) throws IOException {
+                target.write(42);
+                throw new IOException("Disk is on fire");
+            }
+        };
+        List<BaseRoute<?, ?>> routes = new ArrayList<>();
+        routes.add(route((CompactCalendar) null));
+        assertThrows(IOException.class, () -> parser.write(routes, failing, target));
+        assertEquals("old routes", Files.readString(target.toPath()));
+    }
+
+    @Test
+    public void testAFailedWriteOfAPhotoKeepsItsFile() throws IOException {
+        File photo = temporaryFile(".jpg", "not an image".getBytes(UTF_8));
+        PhotoPosition position = new PhotoPosition(TagState.Taggable, null, "photo", null);
+        position.setOrigin(photo);
+        PhotoFormat format = new PhotoFormat();
+        assertThrows(IOException.class, () -> format.write(
+                format.createRoute(RouteCharacteristics.Waypoints, "photo", new ArrayList<>(List.of(position))), (OutputStream) null, 0, 1));
+        assertEquals("not an image", Files.readString(photo.toPath()));
+        assertFalse(new File(photo.getPath() + ".bak").exists());
     }
 }

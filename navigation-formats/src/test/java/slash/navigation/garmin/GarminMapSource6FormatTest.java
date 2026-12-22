@@ -43,6 +43,7 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
@@ -54,6 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.common.TestCase.runInLocale;
 import static slash.common.type.CompactCalendar.fromMillis;
 import static slash.navigation.base.RouteCharacteristics.Route;
 import static slash.navigation.base.RouteCharacteristics.Track;
@@ -463,14 +465,14 @@ public class GarminMapSource6FormatTest {
     }
 
     @Test
-    public void testDropsRoutePointsWithoutCoordinatesOrFarFromTheirWaypoint() throws IOException {
+    public void testDropsRoutePointsWithoutCoordinates() throws IOException {
         Builder sleeping = header(3);
         Builder route = new Builder(3).str("R").bytes(0).bytes(1).i32(1);
         routePoint(route, 3, "Nowhere", 0, new double[][]{});
         sleeping.record('R', route.i32(0).i32(14).bytes(0).str(""));
         assertEquals("Garmin GDB file is damaged: dropped the route point Nowhere without coordinates", unreadable(end(sleeping)));
 
-        // GPSBabel stops at the mismatch; the route keeps its other points (D19)
+        // GPSBabel stops at the mismatch; the link tells where the route point lies
         Builder mismatch = header(3);
         mismatch.record('W', waypoint(3, "A", 0, 10.0, 20.0, null, null, "", null));
         Builder far = new Builder(3).str("R").bytes(0).bytes(1).i32(3);
@@ -483,15 +485,17 @@ public class GarminMapSource6FormatTest {
         assertEquals(2, routes.size());
         assertEquals(2, routes.get(0).getPositionCount());
         GpxRoute salvaged = routes.get(1);
-        assertEquals(2, salvaged.getPositionCount());
+        assertEquals(3, salvaged.getPositionCount());
         assertEquals("B", salvaged.getPosition(0).getDescription());
-        assertEquals("C", salvaged.getPosition(1).getDescription());
+        assertEquals("A", salvaged.getPosition(1).getDescription());
+        assertEquals(10.01, salvaged.getPosition(1).getLatitude(), 0.0000001);
+        assertEquals("C", salvaged.getPosition(2).getDescription());
 
         // a route that loses every point is gone
         Builder lost = header(3);
         lost.record('W', waypoint(3, "A", 0, 10.0, 20.0, null, null, "", null));
         Builder only = new Builder(3).str("R").bytes(0).bytes(1).i32(1);
-        routePoint(only, 3, "A", 0, new double[][]{{10.01, 20.0}});
+        routePoint(only, 3, "Nowhere", 0, new double[][]{});
         lost.record('R', only.i32(0).i32(14).bytes(0).str(""));
         assertEquals(1, read(end(lost)).size());
     }
@@ -1120,7 +1124,8 @@ public class GarminMapSource6FormatTest {
         assertEquals("A", shortNames.mkshort("A"));
         assertEquals("a.1", shortNames.mkshort("a"));
         assertEquals("A.2", shortNames.mkshort("A"));
-        assertEquals("Walk 1", shortNames.mkshort("Walk one"));
+        assertEquals("Walk one", shortNames.mkshort("Walk one"));
+        assertEquals("Camp Seven", shortNames.mkshort("Camp Seven"));
         assertEquals("Tab", shortNames.mkshort("\tTab\r\n"));
         assertEquals("WPT", shortNames.mkshort(" "));
         assertEquals("WPT.1", shortNames.mkshort(""));
@@ -1135,5 +1140,95 @@ public class GarminMapSource6FormatTest {
         assertTrue(GarminMapSource6Format.isGdb("MsRcf\0".getBytes(ISO_8859_1)));
         assertTrue(!GarminMapSource6Format.isGdb("MsRcf".getBytes(ISO_8859_1)));
         assertTrue(!GarminMapSource6Format.isGdb("MsRcfX".getBytes(ISO_8859_1)));
+    }
+
+    @Test
+    public void testSynthesizedNamesHaveLatinDigitsInEveryLocale() throws Throwable {
+        // String.format() writes Arabic digits here, which a file in an 8 bit code page turns into question marks
+        runInLocale(Locale.forLanguageTag("ar-EG"), () -> {
+            testReadsLatin1InVersion2();
+            testWritesUnnamedPositionsAsHiddenRouteWaypoints();
+        });
+    }
+
+    private static void assertRoute(GpxRoute route, Object[]... expected) {
+        assertEquals(Route, route.getCharacteristics());
+        assertEquals(expected.length, route.getPositionCount());
+        for (int i = 0; i < expected.length; i++) {
+            GpxPosition position = route.getPosition(i);
+            assertEquals(expected[i][0], position.getDescription(), "position " + i);
+            assertEquals((double) expected[i][1], position.getLatitude(), 0.0000001, "position " + i);
+            assertEquals((double) expected[i][2], position.getLongitude(), 0.0000001, "position " + i);
+        }
+    }
+
+    // a route point as GPSBabel writes it: a link from its own position to the next one, none for the last one
+    private static void routePoints(Builder route, Object[]... points) {
+        for (int i = 0; i < points.length; i++)
+            routePoint(route, 3, (String) points[i][0], 0, i == points.length - 1 ? new double[][]{} : new double[][]{
+                    {(double) points[i][1], (double) points[i][2]}, {(double) points[i + 1][1], (double) points[i + 1][2]}});
+    }
+
+    @Test
+    public void testReadsRoutesWithRepeatedPlainNamesOfGpsBabel() throws IOException {
+        Builder file = header(3);
+        file.record('W', waypoint(3, "Dup", 0, 50.0, 10.0, null, "first", "", null));
+        file.record('W', waypoint(3, "X", 0, 51.0, 11.0, null, null, "", null));
+        file.record('W', waypoint(3, "Dup.1", 0, 52.0, 12.0, 77.0, "second", "", T1));
+        file.record('W', waypoint(3, "Y", 0, 53.0, 13.0, null, null, "", null));
+        file.record('W', waypoint(3, "Dup.2", 0, 54.0, 14.0, null, "third", "", null));
+        Builder route = new Builder(3).str("R").bytes(0).bytes(1).i32(5);
+        routePoints(route, new Object[]{"Dup", 50.0, 10.0}, new Object[]{"X", 51.0, 11.0}, new Object[]{"Dup", 52.0, 12.0},
+                new Object[]{"Y", 53.0, 13.0}, new Object[]{"Dup", 54.0, 14.0});
+        file.record('R', route.i32(0).i32(14).bytes(0).str(""));
+
+        List<GpxRoute> routes = read(end(file));
+        assertEquals(2, routes.size());
+        assertEquals(5, routes.get(0).getPositionCount());
+        assertRoute(routes.get(1), new Object[]{"Dup; first", 50.0, 10.0}, new Object[]{"X", 51.0, 11.0},
+                new Object[]{"Dup; second", 52.0, 12.0}, new Object[]{"Y", 53.0, 13.0}, new Object[]{"Dup; third", 54.0, 14.0});
+        assertEquals(77.0, routes.get(1).getPosition(2).getElevation(), 0.0);
+        assertEquals(T1 * 1000, routes.get(1).getPosition(2).getTime().getTimeInMillis());
+    }
+
+    @Test
+    public void testReadsTheLastRoutePointWithoutWaypointFromThePreviousLink() throws IOException {
+        // GPSBabel writes Camp 7 into the waypoint record and Camp Seven into the route record
+        Builder file = header(3);
+        file.record('W', waypoint(3, "Camp 6", 0, 50.0, 10.0, null, null, "", null));
+        file.record('W', waypoint(3, "Camp 7", 0, 51.0, 11.0, null, null, "", null));
+        Builder route = new Builder(3).str("R").bytes(0).bytes(1).i32(2);
+        routePoints(route, new Object[]{"Camp Six", 50.0, 10.0}, new Object[]{"Camp Seven", 51.0, 11.0});
+        file.record('R', route.i32(0).i32(14).bytes(0).str(""));
+        assertRoute(read(end(file)).get(1), new Object[]{"Camp Six", 50.0, 10.0}, new Object[]{"Camp Seven", 51.0, 11.0});
+    }
+
+    @Test
+    public void testTheLastRoutePointIsTheWaypointAwayFromTheRoad() throws IOException {
+        // the links of a calculated route follow the road and need not end at the waypoint
+        Builder file = header(3);
+        file.record('W', waypoint(3, "Start", 0, 50.0, 10.0, null, null, "", null));
+        file.record('W', waypoint(3, "Hut", 0, 51.0, 11.0, null, null, "", null));
+        Builder route = new Builder(3).str("R").bytes(0).bytes(1).i32(2);
+        routePoints(route, new Object[]{"Start", 50.0, 10.0}, new Object[]{"Hut", 51.01, 11.0});
+        file.record('R', route.i32(0).i32(14).bytes(0).str(""));
+        assertRoute(read(end(file)).get(1), new Object[]{"Start", 50.0, 10.0}, new Object[]{"Hut", 51.0, 11.0});
+    }
+
+    @Test
+    public void testNamesThatDifferInTheCaseOfAnUmlautKeepTheirPositions() throws IOException {
+        List<GpxRoute> routes = read(write(route("Tour", new GpxPosition(10.0, 50.0, null, null, null, "Übergang"),
+                new GpxPosition(11.0, 51.0, null, null, null, "Mitte"), new GpxPosition(12.0, 52.0, null, null, null, "übergang"))));
+        assertRoute(routes.get(0), new Object[]{"Übergang", 50.0, 10.0}, new Object[]{"Mitte", 51.0, 11.0}, new Object[]{"übergang", 52.0, 12.0});
+
+        // without a link that ends at the last point only its name tells its waypoint
+        Builder file = header(3);
+        file.record('W', waypoint(3, "Übergang", 0, 50.0, 10.0, null, null, "", null));
+        file.record('W', waypoint(3, "übergang", 0, 52.0, 12.0, null, null, "", null));
+        Builder route = new Builder(3).str("R").bytes(0).bytes(1).i32(2);
+        routePoint(route, 3, "Übergang", 0, new double[][]{});
+        routePoint(route, 3, "übergang", 0, new double[][]{});
+        file.record('R', route.i32(0).i32(14).bytes(0).str(""));
+        assertRoute(read(end(file)).get(1), new Object[]{"Übergang", 50.0, 10.0}, new Object[]{"übergang", 52.0, 12.0});
     }
 }
