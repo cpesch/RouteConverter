@@ -61,6 +61,7 @@
 
 ### Fixes
 
+- On Windows, map and elevation data files already downloaded to disk were no longer recognized as downloaded at the next start, and the download queue filled up with them again
 - The map and theme lists next to the map open wide enough for the longest name; on macOS long names were cut off
 - On HiDPI and Retina displays the map could stop drawing until the next start, because the tiles kept in memory used it up; their number now depends on their size and the available memory
 - Switching the map or removing an overlay while online map tiles were still loading over a slow connection could freeze RouteConverter for good
