@@ -242,8 +242,8 @@ public class GarminPcx5Format extends GpxBackedNavigationFormat {
             lon = parseNumber(longitude.substring(1));
             if (Double.isNaN(lat) || Double.isNaN(lon))
                 return null;
-            // the minutes of DDMM.mmmmm
-            if (Math.abs(lat) % 100.0 >= 60.0 || Math.abs(lon) % 100.0 >= 60.0)
+            // the minutes of DDMM.mmmmm: 60.00000 is what rounding makes of 59.999997 without a carry
+            if (Math.abs(lat) % 100.0 > 60.0 || Math.abs(lon) % 100.0 > 60.0)
                 return null;
             if (latitudeHemisphere == 'S')
                 lat = -lat;
@@ -537,6 +537,14 @@ public class GarminPcx5Format extends GpxBackedNavigationFormat {
     }
 
     /**
+     * The absolute value of a DDMM.mmmmm coordinate. Minutes that round to 60 carry over to the next degree.
+     */
+    private static String formatMinutes(double ddmm, int width) {
+        double rounded = new BigDecimal(Math.abs(ddmm)).setScale(5, RoundingMode.HALF_EVEN).doubleValue();
+        return formatFixed(rounded % 100.0 >= 60.0 ? rounded + 40.0 : rounded, width, 5, true);
+    }
+
+    /**
      * C's printf("%e") for 0.0, the proximity that is always written.
      */
     static String formatProximity() {
@@ -571,8 +579,8 @@ public class GarminPcx5Format extends GpxBackedNavigationFormat {
         double lon = degrees2ddmm(longitude);
         double lat = degrees2ddmm(latitude);
         return "W  " + cutAndPad(shortName, NAME_WIDTH) + " " +
-                (lat < 0.0 ? 'S' : 'N') + formatFixed(Math.abs(lat), 10, 5, true) + " " +
-                (lon < 0.0 ? 'W' : 'E') + formatFixed(Math.abs(lon), 11, 5, true) + " " +
+                (lat < 0.0 ? 'S' : 'N') + formatMinutes(lat, 10) + " " +
+                (lon < 0.0 ? 'W' : 'E') + formatMinutes(lon, 11) + " " +
                 formatTime(time) + " " +
                 formatFixed(elevation == null ? UNKNOWN_ELEVATION : elevation, 5, 0, false) + " " +
                 cutAndPad(description, 40) + " " + formatProximity() + "  " + symbol + "\n";
