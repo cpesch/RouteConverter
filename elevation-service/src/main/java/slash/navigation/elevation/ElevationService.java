@@ -43,6 +43,13 @@ public interface ElevationService {
     void setPath(String path);
     File getDirectory();
 
+    /**
+     * @return whether the directory contains the HGT files that hill shading reads
+     */
+    default boolean hasHgtFiles() {
+        return false;
+    }
+
     Double getElevationFor(double longitude, double latitude) throws IOException;
 
     void downloadElevationDataFor(List<LongitudeAndLatitude> longitudeAndLatitudes, boolean waitForDownload);
