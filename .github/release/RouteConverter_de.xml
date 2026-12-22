@@ -47,7 +47,7 @@
 		<Program_Install_Support>Install and Uninstall</Program_Install_Support>
 		<Program_OS_Support>WinOther,Mac OS X,Linux,Java</Program_OS_Support>
 		<Program_Language>Arabic,Catalan,Chinese,Croatian,Czech,Danish,Dutch,English,Finnish,French,German,Hungarian,Italian,Japanese,Korean,Latvian,Marathi,Polish,Portuguese,Russian,Serbian,Slovak,Spanish,Tamil,Turkish,Ukrainian</Program_Language>
-		<Program_Change_Info>Code-signierte Windows-Installer und eigenstaendige Java-Artefakte ueber SignPath, Laufzeit auf Java 21 umgestellt (gebuendelte JRE und Mindestanforderung), Stabilisierungs- und Validierungs-Korrekturen</Program_Change_Info>
+		<Program_Change_Info>Laufzeit auf Java 25 umgestellt (gebuendelte JRE und Mindestanforderung), mehr Formate ohne GPSBabel lesen und schreiben, neue Online-Karten und Kartenstile, viele Korrekturen</Program_Change_Info>
 		<Program_Specific_Category>Business</Program_Specific_Category>
 		<Program_Category_Class>Business::Calculators &amp; Converters</Program_Category_Class>
 		<Program_System_Requirements>Java 25</Program_System_Requirements>

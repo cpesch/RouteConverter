@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 import java.util.prefs.Preferences;
+import java.util.regex.Pattern;
 
 import static slash.common.io.Transfer.parseInteger;
 import static slash.common.io.Transfer.removeQueryParameter;
@@ -53,6 +54,7 @@ import static slash.common.io.Transfer.trim;
  */
 
 public class GeoNamesService extends BaseGeocodingService implements ElevationService {
+    private static final Pattern REJECTED_USER = Pattern.compile("<status [^>]*value=\"10\"");
     private static final Preferences preferences = Preferences.userNodeForPackage(GeoNamesService.class);
     private static final Logger log = Logger.getLogger(GeoNamesService.class.getName());
     private static final String GEONAMES_URL_PREFERENCE = "geonamesUrl";
@@ -112,10 +114,17 @@ public class GeoNamesService extends BaseGeocodingService implements ElevationSe
             throw new ServiceUnavailableException(getClass().getSimpleName(), urlWithoutUserName, result);
         }
 
-        if(result.contains("user does not exist")) {
-            log.warning("geonames API reports user does not exist, url: " + urlWithoutUserName);
+        if (isUserRejected(result)) {
+            log.warning("geonames API rejects the user, url: " + urlWithoutUserName);
             throw new ServiceUnavailableException(getClass().getSimpleName(), urlWithoutUserName, result);
         }
+    }
+
+    // error 10 with changing messages: unknown user, invalid user, web services not enabled for the user;
+    // as an XML element or, from the elevation services, as plain text ERR:10:message
+    static boolean isUserRejected(String result) {
+        return result.contains("user does not exist") || result.startsWith("ERR:10:") ||
+                REJECTED_USER.matcher(result).find();
     }
 
     Integer getAsterGDEMElevationFor(double longitude, double latitude) throws IOException {
