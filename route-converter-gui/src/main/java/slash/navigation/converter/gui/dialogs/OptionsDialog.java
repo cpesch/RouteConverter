@@ -665,8 +665,7 @@ public class OptionsDialog extends SimpleDialog {
             protected void done() {
                 String currentKey = trimApiKey(keyField.getText());
                 testButton.setEnabled(currentKey != null);
-                // the result belongs to a key that has been changed in the meantime
-                if (!key.equals(currentKey))
+                if (isApiKeyTestResultStale(key, currentKey))
                     return;
                 try {
                     showStatus(statusLabel, get());
@@ -736,9 +735,14 @@ public class OptionsDialog extends SimpleDialog {
         keyField.requestFocusInWindow();
     }
 
-    private String trimApiKey(String string) {
+    private static String trimApiKey(String string) {
         string = trim(string);
         return string != null ? string.replaceAll("\\s+", "") : null;
+    }
+
+    // the result belongs to a key that has been changed in the meantime
+    static boolean isApiKeyTestResultStale(String testedKey, String currentKey) {
+        return !testedKey.equals(currentKey);
     }
 
     // keys are saved on every keystroke, so a key that is not a plain token is marked, not rejected
