@@ -1233,10 +1233,6 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
      * length 1024, bad characters CR, LF and TAB, mixed case, whitespace allowed, unique names, UTF-8.
      */
     static class ShortNames {
-        private static final String[][] REPLACEMENTS = {
-                {"zero", "0"}, {"one", "1"}, {"two", "2"}, {"three", "3"}, {"four", "4"},
-                {"five", "5"}, {"six", "6"}, {"seven", "7"}, {"eight", "8"}, {"nine", "9"}
-        };
         private static final String BAD_CHARACTERS = "\r\n\t";
 
         private final String defaultName;
@@ -1265,18 +1261,6 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
             return new String(chars);
         }
 
-        static String replaceConstants(String string) {
-            int length = string.length();
-            for (String[] replacement : REPLACEMENTS) {
-                int replacementLength = replacement[0].length();
-                if (length - replacementLength > 1 &&
-                        string.substring(length - replacementLength).toLowerCase(Locale.ROOT).equals(replacement[0]) &&
-                        string.charAt(length - replacementLength - 1) == ' ')
-                    return string.substring(0, length - replacementLength) + replacement[1];
-            }
-            return string;
-        }
-
         String mkshort(String input) {
             String string = input;
 
@@ -1290,7 +1274,7 @@ public class GarminMapSource6Format extends GpxBackedNavigationFormat implements
                 start++;
             string = string.substring(start);
 
-            string = replaceConstants(string);
+            // no replace_constants(): a name ending in a number word, such as Camp Seven, keeps it
 
             // eliminate characters on the blacklist
             StringBuilder builder = new StringBuilder(string.length());

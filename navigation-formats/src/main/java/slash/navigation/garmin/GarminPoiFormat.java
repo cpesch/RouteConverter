@@ -774,10 +774,6 @@ public class GarminPoiFormat extends GpxBackedNavigationFormat {
     static class ShortNames {
         private static final int TARGET_LENGTH = 1024;
         private static final String BAD_CHARACTERS = "\r\n";
-        private static final String[][] REPLACEMENTS = {
-                {"zero", "0"}, {"one", "1"}, {"two", "2"}, {"three", "3"}, {"four", "4"},
-                {"five", "5"}, {"six", "6"}, {"seven", "7"}, {"eight", "8"}, {"nine", "9"}
-        };
 
         // the conflict counter of every name, keyed by the name with ASCII case folded
         private final Map<String, int[]> conflictCounters = new HashMap<>();
@@ -798,19 +794,6 @@ public class GarminPoiFormat extends GpxBackedNavigationFormat {
                 if (chars[i] >= 'a' && chars[i] <= 'z')
                     chars[i] = (char) (chars[i] - 'a' + 'A');
             return new String(chars);
-        }
-
-        // replace_constants(): a trailing number word preceded by a blank becomes a digit
-        static String replaceConstants(String string) {
-            int length = string.length();
-            for (String[] replacement : REPLACEMENTS) {
-                int replacementLength = replacement[0].length();
-                if (length - replacementLength > 1 &&
-                        string.substring(length - replacementLength).toLowerCase(Locale.ROOT).equals(replacement[0]) &&
-                        string.charAt(length - replacementLength - 1) == ' ')
-                    return string.substring(0, length - replacementLength) + replacement[1];
-            }
-            return string;
         }
 
         // the in-place loop of mkshort() that removes the first of two blanks and moves on
@@ -836,7 +819,7 @@ public class GarminPoiFormat extends GpxBackedNavigationFormat {
                 start++;
             string = string.substring(start);
 
-            string = replaceConstants(string);
+            // no replace_constants(): a name ending in a number word, such as Camp Seven, keeps it
 
             // eliminate characters on the blacklist
             StringBuilder builder = new StringBuilder(string.length());

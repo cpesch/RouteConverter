@@ -1123,7 +1123,8 @@ public class GarminMapSource6FormatTest {
         assertEquals("A", shortNames.mkshort("A"));
         assertEquals("a.1", shortNames.mkshort("a"));
         assertEquals("A.2", shortNames.mkshort("A"));
-        assertEquals("Walk 1", shortNames.mkshort("Walk one"));
+        assertEquals("Walk one", shortNames.mkshort("Walk one"));
+        assertEquals("Camp Seven", shortNames.mkshort("Camp Seven"));
         assertEquals("Tab", shortNames.mkshort("\tTab\r\n"));
         assertEquals("WPT", shortNames.mkshort(" "));
         assertEquals("WPT.1", shortNames.mkshort(""));

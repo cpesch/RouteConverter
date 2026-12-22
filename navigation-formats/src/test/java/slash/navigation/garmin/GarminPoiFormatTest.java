@@ -737,7 +737,7 @@ public class GarminPoiFormatTest {
                 position(10.5, 50.0, null), position(10.6, 50.0, "Euro € and Ł"));
         List<String> descriptions = readDescriptions(write(route, 0));
         // the description is the shortname before mkshort() made it unique and collapsed blanks
-        assertEquals(List.of("Dup", "Dup.1", "Euro € and ?", "Track 1; Track one", "WPT007", "a b  c; a  b   c", "dup.2"),
+        assertEquals(List.of("Dup", "Dup.1", "Euro € and ?", "Track one", "WPT007", "a b  c; a  b   c", "dup.2"),
                 descriptions);
     }
 
@@ -1143,6 +1143,12 @@ public class GarminPoiFormatTest {
         assertEquals("Igo8TrackFormat", formats.get(size - 2).getClass().getSimpleName());
         assertEquals(GarminPoiDbFormat.class, formats.get(size - 1).getClass());
         assertEquals("Garmin POI (*.gpi)", formats.get(size - 3).getName());
+    }
+
+    @Test
+    public void keepsNamesThatEndInANumberWord() throws IOException {
+        GpxRoute route = route("Camps", position(10.0, 50.0, "Camp Seven"), position(10.1, 50.0, "Camp seven; quiet"));
+        assertEquals(List.of("Camp Seven", "Camp seven.1; quiet"), readDescriptions(write(route, 0)));
     }
 
     @Test
