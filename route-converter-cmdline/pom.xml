@@ -12,7 +12,7 @@
 
     <properties>
         <!-- keep in sync with brouter/pom.xml -->
-        <brouter.version>1.7.10</brouter.version>
+        <brouter.version>1.7.11</brouter.version>
     </properties>
 
     <dependencies>

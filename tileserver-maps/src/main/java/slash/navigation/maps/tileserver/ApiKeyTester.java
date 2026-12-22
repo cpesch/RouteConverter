@@ -58,9 +58,13 @@ public final class ApiKeyTester {
     public enum Status {OK, REJECTED, NOT_ACCEPTED, OVER_QUOTA, NETWORK_ERROR, ERROR}
 
     /**
-     * @param statusCode the HTTP status, or -1 for a network error
+     * @param statusCode the HTTP status or the error code of the service, or -1 for a network error
+     * @param message    the reason the service gives, or null
      */
-    public record Result(Status status, int statusCode) {
+    public record Result(Status status, int statusCode, String message) {
+        public Result(Status status, int statusCode) {
+            this(status, statusCode, null);
+        }
     }
 
     /**
@@ -103,10 +107,14 @@ public final class ApiKeyTester {
             Thread.currentThread().interrupt();
             result = new Result(Status.NETWORK_ERROR, -1);
         }
-        // name the provider and the outcome only: the key, the URL and the exception message may carry the key
-        log.info("Tested API key of provider '" + provider.id() + "': " + result.status() +
-                (result.status() == Status.ERROR ? " " + result.statusCode() : ""));
+        logResult(provider.id(), result);
         return result;
+    }
+
+    // name the provider and the outcome only: the key, the URL and the messages may carry the key
+    static void logResult(String providerId, Result result) {
+        log.info("Tested API key of provider '" + providerId + "': " + result.status() +
+                (result.status() == Status.ERROR ? " " + result.statusCode() : ""));
     }
 
     /**
@@ -166,7 +174,7 @@ public final class ApiKeyTester {
         };
     }
 
-    private static class HttpFetcher implements Fetcher {
+    static class HttpFetcher implements Fetcher {
         private final HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(TIMEOUT)
                 .followRedirects(HttpClient.Redirect.NORMAL)

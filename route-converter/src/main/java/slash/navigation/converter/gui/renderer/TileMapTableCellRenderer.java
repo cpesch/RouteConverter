@@ -20,11 +20,13 @@
 
 package slash.navigation.converter.gui.renderer;
 
+import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 
 import javax.swing.*;
 import java.awt.*;
 
+import static slash.navigation.mapview.mapsforge.renderer.LocalMapListCellRenderer.keyStateSuffix;
 import static slash.navigation.maps.mapsforge.models.TileMapTableModel.DESCRIPTION_COLUMN;
 
 /**
@@ -40,7 +42,7 @@ public class TileMapTableCellRenderer extends AlternatingColorTableCellRenderer 
             case DESCRIPTION_COLUMN -> {
                 TileDownloadMap map = (TileDownloadMap) value;
                 JLabel label = (JLabel) component;
-                label.setText(map.description());
+                label.setText(map.description() + keyStateSuffix(map.getKeyState(), BaseRouteConverter.getBundle()));
                 label.setToolTipText(map.getUrl());
             }
             default -> {
