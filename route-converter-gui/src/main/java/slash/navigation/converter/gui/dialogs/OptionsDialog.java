@@ -622,7 +622,7 @@ public class OptionsDialog extends SimpleDialog {
         JLabel statusLabel = new JLabel();
         providersPanel.add(statusLabel, new GridConstraints(row, 4, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
                 GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        testButton.addActionListener(e -> testApiKey(tester, trimApiKey(keyField.getText()), testButton, statusLabel));
+        testButton.addActionListener(e -> testApiKey(tester, keyField, testButton, statusLabel));
         Runnable updateTest = () -> {
             testButton.setEnabled(tester != null && trimApiKey(keyField.getText()) != null);
             clearStatus(statusLabel);
@@ -651,7 +651,8 @@ public class OptionsDialog extends SimpleDialog {
         });
     }
 
-    private void testApiKey(Function<String, ApiKeyTester.Result> tester, String key, JButton testButton, JLabel statusLabel) {
+    private void testApiKey(Function<String, ApiKeyTester.Result> tester, JTextField keyField, JButton testButton, JLabel statusLabel) {
+        String key = trimApiKey(keyField.getText());
         if (key == null)
             return;
         testButton.setEnabled(false);
@@ -662,7 +663,11 @@ public class OptionsDialog extends SimpleDialog {
             }
 
             protected void done() {
-                testButton.setEnabled(true);
+                String currentKey = trimApiKey(keyField.getText());
+                testButton.setEnabled(currentKey != null);
+                // the result belongs to a key that has been changed in the meantime
+                if (!key.equals(currentKey))
+                    return;
                 try {
                     showStatus(statusLabel, get());
                 } catch (InterruptedException | ExecutionException e) {

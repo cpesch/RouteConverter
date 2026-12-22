@@ -68,17 +68,23 @@ public final class ApiKeyResolver {
 
     /**
      * @return the provider whose key a tile server uses: its catalog provider, else the built-in Thunderforest or
-     * Mapbox provider matched by copyright, else null when it needs no key
+     * Mapbox provider matched by copyright, else null when it needs no key or its URL has one
      */
     static ApiKeyProvider provider(TileServer server) {
         if (server.apiKeyProvider() != null)
             return server.apiKeyProvider();
         String copyright = server.copyright() != null ? server.copyright().toLowerCase(ROOT) : "";
-        if (copyright.contains(ApiKeyProviders.THUNDERFOREST_ID))
-            return ApiKeyProviders.THUNDERFOREST;
-        if (copyright.contains(ApiKeyProviders.MAPBOX_ID))
-            return ApiKeyProviders.MAPBOX;
-        return null;
+        ApiKeyProvider provider = copyright.contains(ApiKeyProviders.THUNDERFOREST_ID) ? ApiKeyProviders.THUNDERFOREST :
+                copyright.contains(ApiKeyProviders.MAPBOX_ID) ? ApiKeyProviders.MAPBOX : null;
+        return provider != null && !hasParameter(server.urlPattern(), provider.parameter()) ? provider : null;
+    }
+
+    // rows of a custom catalog may carry the user's own key in the URL
+    private static boolean hasParameter(String url, String parameter) {
+        if (url == null)
+            return false;
+        String lowerCaseUrl = url.toLowerCase(ROOT);
+        return lowerCaseUrl.contains("?" + parameter + "=") || lowerCaseUrl.contains("&" + parameter + "=");
     }
 
     /**
@@ -106,26 +112,14 @@ public final class ApiKeyResolver {
      * @return the key and how to send it, or null when the tile server needs no key or none is stored
      */
     public static ResolvedKey resolve(TileServer server, Function<String, String> keyLookup) {
-        ApiKeyProvider provider = server.apiKeyProvider();
-        if (provider != null) {
-            String key = trim(keyLookup.apply(provider.id()));
-            if (key == null)
-                return null;
-            String placement = trim(provider.placement());
-            return new ResolvedKey(key, provider.parameter(), placement != null ? placement : PLACEMENT_QUERY, provider.headerPrefix());
-        }
-
-        String copyright = server.copyright() != null ? server.copyright().toLowerCase(ROOT) : "";
-        if (copyright.contains("thunderforest"))
-            return resolveLegacy(keyLookup, "thunderforest", "apikey");
-        if (copyright.contains("mapbox"))
-            return resolveLegacy(keyLookup, "mapbox", "access_token");
-        return null;
-    }
-
-    private static ResolvedKey resolveLegacy(Function<String, String> keyLookup, String providerId, String parameter) {
-        String key = trim(keyLookup.apply(providerId));
-        return key != null ? new ResolvedKey(key, parameter, PLACEMENT_QUERY, null) : null;
+        ApiKeyProvider provider = provider(server);
+        if (provider == null)
+            return null;
+        String key = trim(keyLookup.apply(provider.id()));
+        if (key == null)
+            return null;
+        String placement = trim(provider.placement());
+        return new ResolvedKey(key, provider.parameter(), placement != null ? placement : PLACEMENT_QUERY, provider.headerPrefix());
     }
 
     public static String appendApiKey(String url, String apiKey, String parameter) {

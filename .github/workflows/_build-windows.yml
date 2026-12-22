@@ -329,6 +329,9 @@ jobs:
           $tree = "RouteConverterPortable\target\classes\RouteConverterPortable"
           $jre  = "$tree\App\RouteConverter\jre"
           Copy-Item -Recurse "RouteConverterWindows\jre-$env:JRE_VERSION" $jre
+          # the stripped JRE has only java.exe, which would open a console window;
+          # take javaw.exe from the build JDK of the same version (setup-java above)
+          Copy-Item "$env:JAVA_HOME\bin\javaw.exe" "$jre\bin"
           $ini = Get-Content "$tree\App\AppInfo\Launcher\RouteConverterPortable.ini" -Raw
           if ($ini -notmatch '(?m)^ProgramExecutable=(\S+)') {
             throw "no ProgramExecutable found in launcher ini"

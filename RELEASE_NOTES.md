@@ -27,7 +27,7 @@
 
 ### Changes
 
-- Map keys are now looked up per map provider from the map catalog. RouteConverter no longer ships built-in Thunderforest or Mapbox keys: enter your own free key in Options → API Keys
+- Map keys are now looked up per map provider from the map catalog. RouteConverter no longer ships built-in Thunderforest or Mapbox keys: enter your own free key in Options → API Keys. A Thunderforest or Mapbox row of your own map catalog that already has the key in its URL keeps using that one
 - Only Internet Shortcuts (.url files with an [InternetShortcut] section) are followed to the web address they point to, and only http and https ones; links in emails, README files and other texts are no longer followed, so reading or probing a file does not access the network any more. Followed addresses, as in KML network links, time out after 10 s to connect and 30 s without data, and are not read beyond 64 MB
 - After reading a ZIP archive, the log lists the files and formats that took longest to read, to find out what makes large archives such as Google Takeout exports slow
 - Reading a large ZIP archive such as a Google Takeout export is faster: the CSV formats give up after the header line when it names no position columns, instead of parsing every row of every health-data CSV
