@@ -29,6 +29,7 @@ import slash.navigation.maps.item.Item;
 import slash.navigation.maps.item.ItemModel;
 import slash.navigation.maps.item.ItemTableModel;
 import slash.navigation.maps.mapsforge.helpers.ActiveTileMapPredicate;
+import slash.navigation.maps.mapsforge.helpers.ThemeFiles;
 import slash.navigation.maps.mapsforge.helpers.ThemeForMapMediator;
 import slash.navigation.maps.mapsforge.helpers.TileServerToTileMapMediator;
 import slash.navigation.maps.mapsforge.impl.*;
@@ -40,6 +41,7 @@ import slash.navigation.maps.tileserver.TileServerMapManager;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -453,5 +455,43 @@ public class MapsforgeMapManager {
         if (!availableOfflineMapsModel.contains(displayed)) {
             invokeInAwtEventQueue(() -> displayedMapModel.setItem(OPEN_STREET_MAP));
         }
+    }
+
+    /**
+     * Built-in themes are part of the program, only themes from the themes directory can be deleted.
+     */
+    public static boolean isDeletable(LocalTheme theme) {
+        return theme.getUrl().startsWith("file:");
+    }
+
+    public void deleteThemes(List<? extends LocalTheme> themes) throws IOException {
+        for (LocalTheme theme : themes) {
+            if (!isDeletable(theme))
+                throw new IllegalArgumentException("Cannot delete built-in theme " + theme);
+        }
+
+        // switch before the files disappear, since the map is still drawn with them
+        LocalTheme applied = appliedThemeModel.getItem();
+        if (applied != null && themes.stream().anyMatch(theme -> theme.getUrl().equals(applied.getUrl())))
+            invokeInAwtEventQueue(() -> appliedThemeModel.setItem(availableThemesModel.getItemByUrl(OSMARENDER_URL)));
+
+        for (LocalTheme theme : themes) {
+            File themeFile = new File(URI.create(theme.getUrl()));
+            List<File> files = ThemeFiles.collectFilesToDelete(getThemesDirectory(), themeFile);
+
+            recursiveDelete(themeFile);
+            invokeInAwtEventQueue(() -> removeTheme(theme.getUrl()));
+
+            for (File file : files)
+                recursiveDelete(file);
+            log.info(format("Deleted theme %s with files %s", theme.description(), asLogString(files)));
+        }
+    }
+
+    private void removeTheme(String url) {
+        // a scan may have replaced the item in the meantime
+        LocalTheme theme = availableThemesModel.getItemByUrl(url);
+        if (theme != null)
+            availableThemesModel.removeItem(theme);
     }
 }
