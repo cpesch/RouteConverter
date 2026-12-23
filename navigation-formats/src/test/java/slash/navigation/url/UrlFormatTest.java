@@ -256,7 +256,9 @@ public class UrlFormatTest {
 
         assertNotRead(result);
         assertEquals(1, requests.get());
-        assertTrue(millis < 2000, "took " + millis + " ms");
+        // the silent server never answers, so only a read timeout ends this; the limit has to stay
+        // below the 30 s default and far above the 300 ms configured here, as CI runners stall
+        assertTrue(millis < 10_000, "took " + millis + " ms");
     }
 
     @Test
