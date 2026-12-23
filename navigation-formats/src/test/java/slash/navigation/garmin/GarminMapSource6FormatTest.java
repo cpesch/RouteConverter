@@ -1065,12 +1065,27 @@ public class GarminMapSource6FormatTest {
     // the fastest of a few runs, measured as this thread's own CPU time: a build that runs modules in parallel
     // (-T 1C) or compacts (a GC STW pause suspends every thread) steals wall-clock time without this thread ever
     // running, which inflated the ratio below on a shared runner even at the fastest of several wall-clock runs.
-    // repeats batches that many calls into one measured window and divides the total by it: Windows quantizes
-    // GetThreadTimes (what the JVM reports as thread CPU time) to ~15.6 ms ticks, so a single call that finishes
-    // well under one tick is reported as 0 ns on every repetition; batching pushes the measured window safely
-    // past the tick so the per-call average is meaningful instead of a true-but-unmeasurable near-zero
-    private static long fastest(Timed timed, int repeats) throws IOException {
+    // Windows quantizes GetThreadTimes (what the JVM reports as thread CPU time) to ~15.6 ms ticks, so a single
+    // call that finishes well under one tick is reported as 0 ns; a fixed batch size assumed a per-call cost that
+    // does not hold for every size and runner, and still rounded to 0 ns when the assumption was too slow (#593).
+    // Doubling the batch until its own measured window clears MINIMUM_MEASURED_NANOS keeps the per-call average
+    // meaningful regardless of how fast the call or the runner turns out to be.
+    private static final long MINIMUM_MEASURED_NANOS = 50_000_000L; // a few 15.6 ms Windows ticks of margin
+
+    private static long fastest(Timed timed) throws IOException {
         ThreadMXBean threadMXBean = ManagementFactory.getThreadMXBean();
+
+        int repeats = 1;
+        while (true) {
+            long start = threadMXBean.getCurrentThreadCpuTime();
+            for (int j = 0; j < repeats; j++)
+                timed.run();
+            long elapsed = threadMXBean.getCurrentThreadCpuTime() - start;
+            if (elapsed >= MINIMUM_MEASURED_NANOS || repeats >= 1 << 20)
+                break;
+            repeats *= 2;
+        }
+
         long fastest = Long.MAX_VALUE;
         for (int i = 0; i < 5; i++) {
             long start = threadMXBean.getCurrentThreadCpuTime();
@@ -1106,10 +1121,10 @@ public class GarminMapSource6FormatTest {
         read(smallBytes);
         read(bigBytes);
 
-        // the small size finishes fast enough that a single call can round down to 0 ns of measured CPU
-        // time (see fastest()); the big size is well above that already, so only the small size needs batching
-        long smallWrite = fastest(() -> write(small), 100), bigWrite = fastest(() -> write(big), 1);
-        long smallRead = fastest(() -> read(smallBytes), 100), bigRead = fastest(() -> read(bigBytes), 1);
+        // fastest() calibrates its own batch size per call, so a size that finishes fast enough to round down
+        // to 0 ns of measured CPU time unbatched (see fastest()) still gets a meaningful per-call average
+        long smallWrite = fastest(() -> write(small)), bigWrite = fastest(() -> write(big));
+        long smallRead = fastest(() -> read(smallBytes)), bigRead = fastest(() -> read(bigBytes));
 
         assertTrue(bigWrite < 12 * smallWrite, "write took " + bigWrite / 1000000 + " ms for 40000 positions, " + smallWrite / 1000000 + " ms for 10000");
         assertTrue(bigRead < 12 * smallRead, "read took " + bigRead / 1000000 + " ms for 40000 positions, " + smallRead / 1000000 + " ms for 10000");
