@@ -22,12 +22,16 @@ package slash.navigation.converter.gui.helpers;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import slash.common.type.CompactCalendar;
 import slash.navigation.base.BaseRoute;
 import slash.navigation.base.Wgs84Position;
+import slash.navigation.common.NavigationPosition;
 import slash.navigation.converter.gui.models.PositionsModelImpl;
 import slash.navigation.gpx.Gpx11Format;
 import slash.navigation.gpx.GpxPosition;
 import slash.navigation.gpx.GpxRoute;
+
+import java.util.Map;
 
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -96,6 +100,94 @@ public class PositionAugmenterTest {
         assertEquals(3, augmenter.findSuccessorWithTime(model, 2));
         assertEquals(3, augmenter.findSuccessorWithTime(model, 3));
         assertEquals(-1, augmenter.findSuccessorWithTime(model, 4));
+    }
+
+    private void setLongitudes(double... longitudes) {
+        for (int i = 0; i < longitudes.length; i++) {
+            model.getPosition(i).setLongitude(longitudes[i]);
+            model.getPosition(i).setLatitude(0.0);
+        }
+    }
+
+    private void assertTime(CompactCalendar expected, CompactCalendar actual) {
+        assertEquals(expected.getTimeInMillis(), actual.getTimeInMillis(), 10);
+    }
+
+    @Test
+    public void testInterpolateTimesOfInsertedPositionsBetweenNearestTimes() {
+        // legs of different length: c is at a quarter of the distance but at half of the time
+        setLongitudes(0.0, 0.05, 0.1, 0.25, 0.4);
+        a.setTime(calendar(2017, 8, 15, 10, 0, 0));
+        c.setTime(calendar(2017, 8, 15, 11, 0, 0));
+        e.setTime(calendar(2017, 8, 15, 12, 0, 0));
+
+        Map<NavigationPosition, CompactCalendar> times = augmenter.interpolateTimes(model, new int[]{1, 3});
+
+        assertEquals(2, times.size());
+        assertTime(calendar(2017, 8, 15, 10, 30, 0), times.get(b));
+        assertTime(calendar(2017, 8, 15, 11, 30, 0), times.get(d));
+    }
+
+    @Test
+    public void testInterpolateTimesKeepsExistingTimes() {
+        setLongitudes(0.0, 0.05, 0.1, 0.25, 0.4);
+        a.setTime(calendar(2017, 8, 15, 10, 0, 0));
+        c.setTime(calendar(2017, 8, 15, 11, 0, 0));
+        e.setTime(calendar(2017, 8, 15, 12, 0, 0));
+
+        Map<NavigationPosition, CompactCalendar> times = augmenter.interpolateTimes(model, new int[]{0, 1, 2, 3, 4});
+
+        assertEquals(2, times.size());
+        assertTime(calendar(2017, 8, 15, 10, 30, 0), times.get(b));
+        assertTime(calendar(2017, 8, 15, 11, 30, 0), times.get(d));
+    }
+
+    @Test
+    public void testInterpolateTimesIsProportionalToDistance() {
+        setLongitudes(0.0, 0.1, 0.2, 0.3, 0.4);
+        a.setTime(calendar(2017, 8, 15, 10, 0, 0));
+        e.setTime(calendar(2017, 8, 15, 12, 0, 0));
+
+        Map<NavigationPosition, CompactCalendar> times = augmenter.interpolateTimes(model, new int[]{1, 2, 3});
+
+        assertTime(calendar(2017, 8, 15, 10, 30, 0), times.get(b));
+        assertTime(calendar(2017, 8, 15, 11, 0, 0), times.get(c));
+        assertTime(calendar(2017, 8, 15, 11, 30, 0), times.get(d));
+    }
+
+    @Test
+    public void testInterpolateTimesAtSamePlaceAsNeighbours() {
+        // routing results start and end at the positions they connect
+        setLongitudes(0.0, 0.0, 0.2, 0.4, 0.4);
+        a.setTime(calendar(2017, 8, 15, 10, 0, 0));
+        e.setTime(calendar(2017, 8, 15, 12, 0, 0));
+
+        Map<NavigationPosition, CompactCalendar> times = augmenter.interpolateTimes(model, new int[]{1, 2, 3});
+
+        assertTime(calendar(2017, 8, 15, 10, 0, 0), times.get(b));
+        assertTime(calendar(2017, 8, 15, 11, 0, 0), times.get(c));
+        assertTime(calendar(2017, 8, 15, 12, 0, 0), times.get(d));
+    }
+
+    @Test
+    public void testInterpolateTimesWithoutDistance() {
+        setLongitudes(0.1, 0.1, 0.1, 0.1, 0.1);
+        a.setTime(calendar(2017, 8, 15, 10, 0, 0));
+        e.setTime(calendar(2017, 8, 15, 12, 0, 0));
+
+        assertTime(calendar(2017, 8, 15, 10, 0, 0), augmenter.interpolateTimes(model, new int[]{2}).get(c));
+    }
+
+    @Test
+    public void testInterpolateTimesSkipsPositionsWithoutTimeOnBothSides() {
+        setLongitudes(0.0, 0.1, 0.2, 0.3, 0.4);
+        b.setTime(calendar(2017, 8, 15, 10, 0, 0));
+        d.setTime(calendar(2017, 8, 15, 12, 0, 0));
+
+        Map<NavigationPosition, CompactCalendar> times = augmenter.interpolateTimes(model, new int[]{0, 1, 2, 3, 4});
+
+        assertEquals(1, times.size());
+        assertTime(calendar(2017, 8, 15, 11, 0, 0), times.get(c));
     }
 
     @Test

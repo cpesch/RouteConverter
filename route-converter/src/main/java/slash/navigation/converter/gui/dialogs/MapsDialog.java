@@ -46,6 +46,7 @@ import slash.navigation.pois.mapsforge.MapsforgePoiLookup;
 import slash.navigation.routing.RoutingService;
 
 import javax.swing.*;
+import javax.swing.event.ChangeListener;
 import javax.swing.table.*;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
@@ -91,6 +92,7 @@ public class MapsDialog extends SimpleDialog {
     private JCheckBox checkBoxDownloadElevationData;
     private JCheckBox checkBoxDownloadRoutingData;
     private JCheckBox checkBoxDownloadPoiData;
+    private final ChangeListener routingPreferencesListener = e -> updateLabel();
 
     public MapsDialog() {
         super(BaseRouteConverter.getInstance().getFrame(), "maps");
@@ -220,7 +222,7 @@ public class MapsDialog extends SimpleDialog {
             updateLabel();
         });
 
-        r.getRoutingServiceFacade().getRoutingPreferencesModel().addChangeListener(e -> updateLabel());
+        r.getRoutingServiceFacade().getRoutingPreferencesModel().addChangeListener(routingPreferencesListener);
         updateLabel();
 
         final ActionManager actionManager = r.getContext().getActionManager();
@@ -317,6 +319,7 @@ public class MapsDialog extends SimpleDialog {
     private void close() {
         BaseRouteConverter r = BaseRouteConverter.getInstance();
         r.showMapBorder(null);
+        r.getRoutingServiceFacade().getRoutingPreferencesModel().removeChangeListener(routingPreferencesListener);
 
         ActionManager actionManager = r.getContext().getActionManager();
         actionManager.unregister("display-online-map");

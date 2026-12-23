@@ -37,6 +37,7 @@ import java.util.List;
 public class ParserContextImpl<R extends BaseRoute<?, ?>> implements ParserContext<R> {
     private final List<R> routes = new ArrayList<>();
     private final List<NavigationFormat<R>> formats = new ArrayList<>();
+    private final List<String> warnings = new ArrayList<>();
     private final File file;
     private CompactCalendar startDate;
 
@@ -75,6 +76,19 @@ public class ParserContextImpl<R extends BaseRoute<?, ?>> implements ParserConte
 
     public List<NavigationFormat<R>> getFormats() {
         return formats;
+    }
+
+    public void addWarning(String warning) {
+        this.warnings.add(warning);
+    }
+
+    public List<String> getWarnings() {
+        return warnings;
+    }
+
+    public boolean isKnownExtension(String extension) {
+        // without a format registry nothing can be ruled out: rather warn too often than hide a skipped file
+        return true;
     }
 
     public File getFile() {

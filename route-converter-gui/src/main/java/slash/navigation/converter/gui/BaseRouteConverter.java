@@ -77,6 +77,7 @@ import static com.intellij.uiDesigner.core.GridConstraints.*;
 import static java.awt.event.KeyEvent.VK_HELP;
 import static java.lang.Integer.MAX_VALUE;
 import static java.lang.Math.abs;
+import static java.lang.Math.min;
 import static java.lang.String.format;
 import static java.util.Collections.singletonList;
 import static java.util.Locale.*;
@@ -154,6 +155,7 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
     public abstract String getEditionId();
 
     // asks the catalog for the rows whose key the user enters (spec 00088); older clients don't get them
+    private static final int MAXIMUM_REASONS = 5;
     private static final String FEATURES_APIKEY = "&features=apikey";
     private static final String MAP_DIVIDER_LOCATION_PREFERENCE = "mapDividerLocation";
     private static final String MAP_DIVIDER_RATIO_PREFERENCE = "mapDividerRatio";
@@ -670,6 +672,19 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
             showWarning(frame,
                     MessageFormat.format(getBundle().getString("unsupported-format"), shortenPath(path, 60)));
         });
+    }
+
+    public void handleIncompleteFile(final String path, final List<String> reasons) {
+        invokeLater(() -> {
+            log.warning("Read incompletely: " + path + ": " + reasons);
+            showWarning(frame,
+                    MessageFormat.format(getBundle().getString("incomplete-file"), shortenPath(path, 60), asLines(reasons)));
+        });
+    }
+
+    static String asLines(List<String> reasons) {
+        String lines = String.join("\n", reasons.subList(0, min(reasons.size(), MAXIMUM_REASONS)));
+        return reasons.size() > MAXIMUM_REASONS ? lines + "\n..." : lines;
     }
 
     public void handleFileNotFound(final String path) {

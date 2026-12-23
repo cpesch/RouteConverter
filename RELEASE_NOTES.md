@@ -2,6 +2,28 @@
 
 ## Next release
 
+### Highlights (EN)
+
+RouteConverter 3.9 handles all of its file formats itself and no longer needs GPSBabel. It opens more of what Google exports: Google Takeout archives and location histories, saved and shared lists of places, and Google Maps directions links with all their stops. Position list > Manage… reorders, renames and deletes the routes and tracks of a file in one place. Online maps that offer high-resolution tiles are sharp on HiDPI and Retina displays, and Options > API Keys lists every map provider that needs a key, with a link to get one and a Test button. The portable version for Windows now brings its own Java.
+
+Most important fixes:
+
+- Switching the map over a slow connection no longer freezes RouteConverter
+- ZIP archives such as Google Takeout exports: files larger than 8 KB inside them are read, too
+- When saving fails, the existing file keeps its content
+- GraphHopper no longer asks again for routing data you have already downloaded
+
+### Was ist neu (DE)
+
+RouteConverter 3.9 verarbeitet alle seine Dateiformate selbst und braucht GPSBabel nicht mehr. Es öffnet mehr von dem, was Google exportiert: Google-Takeout-Archive und Standortverläufe, gespeicherte und geteilte Ortslisten sowie Google-Maps-Routenlinks mit allen Zwischenzielen. Unter Positionsliste > Verwalten… lassen sich die Routen und Tracks einer Datei an einer Stelle sortieren, umbenennen und löschen. Online-Karten mit hochauflösenden Kacheln sind auf HiDPI- und Retina-Bildschirmen scharf, und Optionen > API-Schlüssel zeigt alle Kartenanbieter, die einen Schlüssel brauchen, mit einem Link zum Schlüssel und einem Test. Die portable Version für Windows bringt jetzt ihr eigenes Java mit.
+
+Die wichtigsten Fehlerbehebungen:
+
+- RouteConverter friert beim Kartenwechsel über eine langsame Verbindung nicht mehr ein
+- ZIP-Archive wie Google-Takeout-Exporte: Auch enthaltene Dateien über 8 KB werden gelesen
+- Schlägt das Speichern fehl, behält die vorhandene Datei ihren Inhalt
+- GraphHopper fragt nicht mehr erneut nach Routingdaten, die schon heruntergeladen sind
+
 ### New features
 
 - Online maps and overlays that need a key are marked 'needs key'; choosing one opens Options → API Keys with that provider's field. Maps that work without a key but show a watermark, such as Thunderforest's, are marked 'watermark' and still switch. The Maps dialog shows the same marks (#500)
@@ -59,9 +81,12 @@
 - A Google Takeout Records.json export of several hundred MB to a few GB now opens without running out of memory (unpack it from the Takeout ZIP archive first, since files larger than 64 MB inside a ZIP archive are skipped), skips inaccurate Wi-Fi/cell fixes, keeps speed and heading, and splits into one track per day and phone instead of merging several phones into one zig-zag track; a Semantic Location History export now gets one named track per trip, for example "2021-01-05 10:12 CYCLING", instead of merging a whole day into one track, and a visit without a name now falls back to its address (#441)
 - The log names every location search with the service used, the number of results and how long it took, and which service failed
 - BRouter is updated to 1.7.11: calculated routes no longer have gaps bridged by a straight line where a road crosses the border between two cells of the routing data
+- View > POIs… and Position list > Manage… have a ? button that opens their help page; the POIs dialog now has 'Show on map' and the status text below the categories
 
 ### Fixes
 
+- Inserting positions from the route planning or at a fixed distance, and Position > Complete… > Time, now calculate times between the nearest positions that have a time. Before, only the first and last time of the selection counted, so the track jumped back and forth in time at the positions in between. Complete… > Time no longer replaces times that are already there; delete them first to have them calculated again
+- GraphHopper no longer asks at every new position to download routing data that was downloaded since RouteConverter was started, for example britain-and-ireland; before, only a restart helped
 - Downloading a map with its routing and POI data now fetches the files of that region only; before, GraphHopper often got a neighbour or a whole continent, for example Greenland for Iceland and Norway for the Faroe Islands, and POI data came for all neighbours and twice. Maps from Openandromaps get the POI data of Openandromaps, and with several maps selected every one gets its routing data
 - The POI coverage shown on the map now includes POI data downloaded from Openandromaps, and the routing coverage shows the area of the graph that is present, not that of a missing one
 - The map and theme lists next to the map open wide enough for the longest name; on macOS long names were cut off
@@ -95,6 +120,12 @@
 - ZIP archives written as a stream, such as Google Takeout exports, now open completely: files larger than 8 KB inside them were skipped; a damaged file inside a ZIP archive no longer ends reading the others, a partly downloaded archive is read up to where it breaks off, and files larger than 64 MB inside are skipped; if nothing else in the archive can be read, the error names the skipped file. Archives whose file names have umlauts in a DOS code page, as Windows Explorer writes them, open as well, and an archive with thousands of archives inside each other or with gigabytes of empty data no longer crashes or blocks RouteConverter
 - Photos in a Google Takeout ZIP archive are now placed from the JSON file Google writes next to each photo (IMG_1.jpg.json), since Google removes the GPS data from most photos; photos without any location no longer show up as position lists without coordinates
 - Clicking on the map no longer fails with an error while a position marker has no place on the screen yet
+- Windows: offline maps, themes and elevation data on the disk that are missing in the list of downloads are added to it at startup and checked for updates, as on macOS and Linux
+- Exporting a single position list no longer marks the opened file as saved: closing RouteConverter or opening another file asks again whether to save the changes
+- Saving position lists opened from a ZIP archive asks before it overwrites a file of the same name next to the archive, and goes on with that file afterwards
+- When files inside a ZIP archive are skipped because they are too large, RouteConverter says so after opening the rest
+- Position lists with the same content can be chosen one by one in the position list selector, which always showed and selected the first of them
+- The tiles kept on disk for online maps are limited to 512 MB in total, the oldest are deleted first; tiles for another display scale are deleted once they are older than 7 days
 - Downloaded offline maps and themes that are unpacked into a folder, for example from RouteConverter Themes or OpenAndroMaps, no longer show as Outdated after RouteConverter restarts, and restarting such a download no longer ends in a file error
 - The Downloads dialog shows the size and date of downloads that are unpacked into a folder, such as themes and elevation data, instead of question marks
 - A map or theme that was removed from the server no longer stays in the list of downloadable maps and themes until the next start
@@ -120,9 +151,9 @@
 - Dragging positions to another row of the positions table no longer mixes up the order of the positions in between (#401)
 - Switching a map overlay on or off while the map is redrawing no longer stops the map from drawing
 - Map overlays keep loading their tiles after the map or theme has been changed, and a downloaded overlay tile shows up at once instead of with the next movement of the map
-- Online maps and overlays no longer show up twice in Karten > Online when a leftover file sits next to the downloaded map catalog (#395)
+- Online maps and overlays no longer show up twice in View > Maps > Online when a leftover file sits next to the downloaded map catalog (#395)
 - RouteConverter started from the Debian package now shows the startup splash screen, like the Linux jar does (#394)
-- The map selector and Karten > Online now show the name of each online map instead of its id and list the online maps alphabetically, also those from your own userservers.xml. Once after the update, the displayed online map falls back to OpenStreetMap and the Active ticks in Karten > Online return to their defaults (#417)
+- The map selector and View > Maps > Online now show the name of each online map instead of its id and list the online maps alphabetically, also those from your own userservers.xml. Once after the update, the displayed online map falls back to OpenStreetMap and the Active ticks in View > Maps > Online return to their defaults (#417)
 - Show Map Overlays no longer offers overlays that the map catalog marks as inactive, such as the discontinued OpenStreetMap Hillshading (#426)
 - Debian: dates, times and numbers follow the language of the system, and files in Japanese, Chinese, Hebrew, Thai and other character sets show the right characters; the bundled Java lacked the data for both
 - Google Timeline (.json) files are read again when the Android export's first segment is a trip memory, when the file starts with a byte-order mark, and Google Takeout "Location History" exports (Records.json and Semantic Location History) are now read as well (#429)

@@ -1230,7 +1230,7 @@ public class ConvertPanel implements PanelInTab {
 
     private void createUIComponents() {
         comboBoxRouteCharacteristics = new JComboBox<>();
-        comboBoxPositionLists = new JComboBox<BaseRoute<?, ?>>() {
+        comboBoxPositionLists = new PositionListComboBox() {
             public Dimension getPreferredSize() {
                 Dimension preferredSize = super.getPreferredSize();
                 preferredSize.width = convertPanel.getPreferredSize().width - 400;

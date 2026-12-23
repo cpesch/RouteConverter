@@ -34,6 +34,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -128,6 +129,7 @@ class FileOperations {
                         panel.formatAndRoutesModel.setRoutes(FormatAndRoutes.of(result.getFormat(), result.getAllRoutes()));
                         panel.urlModel.setString(path);
                         panel.recentUrlsModel.addUrl(url);
+                        handleWarnings(result, path);
 
                         if (urls.size() > 1) {
                             List<URL> append = new ArrayList<>(urls);
@@ -157,6 +159,11 @@ class FileOperations {
         });
     }
 
+    private static void handleWarnings(ParserResult result, String path) {
+        if (!result.getWarnings().isEmpty())
+            BaseRouteConverter.getInstance().handleIncompleteFile(path, result.getWarnings());
+    }
+
     // a format that recognized the file but cannot read it says why, which beats "unsupported format"
     private static void handleUnreadable(ParserResult result, String path) {
         BaseRouteConverter r = BaseRouteConverter.getInstance();
@@ -166,7 +173,7 @@ class FileOperations {
             r.handleUnsupportedFormat(path);
     }
 
-        void saveFile(File file, NavigationFormat<?> format,
+    void saveFile(File file, NavigationFormat<?> format,
                   boolean exportSelectedRoute, boolean confirmOverwrite, boolean openAfterSave) {
         BaseRouteConverter r = BaseRouteConverter.getInstance();
         if (file.getParent() != null)
@@ -200,22 +207,38 @@ class FileOperations {
         }
 
         File[] targets = createTargetFiles(file, fileCount, format.getExtension(), 255, panel.getNavigationFormatRegistry().getExtensions());
-        if (confirmOverwrite) {
-            for (File target : targets) {
-                if (target.exists()) {
-                    String path = createReadablePath(target);
-                    if (panel.confirmOverwrite(path))
-                        return;
-                    break;
-                }
-            }
-        }
+        // Save writes to the opened file, but the position lists of a ZIP archive go to a file next to it
+        boolean savesOpenedFile = !confirmOverwrite && targets.length == 1 && isSameFile(targets[0], file);
+        File overwritten = savesOpenedFile ? null : findExistingFile(targets);
+        if (overwritten != null && panel.confirmOverwrite(createReadablePath(overwritten)))
+            return;
 
-        saveFiles(targets, format, route, exportSelectedRoute, confirmOverwrite, openAfterSave);
+        // from then on the file next to the ZIP archive is the opened one
+        boolean targetBecomesOpenedFile = confirmOverwrite || !savesOpenedFile && targets.length == 1;
+        saveFiles(targets, format, route, exportSelectedRoute, targetBecomesOpenedFile, openAfterSave);
+    }
+
+    static File findExistingFile(File[] files) {
+        for (File file : files) {
+            if (file.exists())
+                return file;
+        }
+        return null;
+    }
+
+    // the extension of the opened file may differ in case, which matters on some file systems only
+    static boolean isSameFile(File first, File second) {
+        if (first.getAbsoluteFile().equals(second.getAbsoluteFile()))
+            return true;
+        try {
+            return first.exists() && second.exists() && Files.isSameFile(first.toPath(), second.toPath());
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private void saveFiles(File[] files, NavigationFormat<?> format, BaseRoute<?, ?> route,
-                           boolean exportSelectedRoute, boolean confirmOverwrite, boolean openAfterSave) {
+                           boolean exportSelectedRoute, boolean targetBecomesOpenedFile, boolean openAfterSave) {
         final BaseRouteConverter r = BaseRouteConverter.getInstance();
         String targetsAsString = asDialogString(asList(files), true);
         startWaitCursor(r.getFrame().getRootPane());
@@ -235,7 +258,9 @@ class FileOperations {
                 };
                 new NavigationFormatParser(panel.getNavigationFormatRegistry()).write(route, format, duplicateFirstPosition, true, parserCallback, files);
             }
-            panel.formatAndRoutesModel.setModified(false);
+            // an export leaves the opened file as it is: its changes are not saved yet
+            if (!exportSelectedRoute)
+                panel.formatAndRoutesModel.setModified(false);
             panel.recentFormatsModel.addFormat(format);
             panel.countWrite(format);
             log.info(format("Saved: %s", targetsAsString));
@@ -245,7 +270,7 @@ class FileOperations {
                     openPositionList(toUrls(files), panel.getNavigationFormatRegistry().getReadFormatsWithPreferredFormat(format));
                     log.info(format("Open after save: %s", files[0]));
                 }
-                if (confirmOverwrite) {
+                if (targetBecomesOpenedFile) {
                     URL url = files[0].toURI().toURL();
                     String path = createReadablePath(url);
                     panel.urlModel.setString(path);
@@ -316,6 +341,7 @@ class FileOperations {
                                 }
                             }
                         });
+                        handleWarnings(result, path);
 
                     } else {
                         handleUnreadable(result, path);
