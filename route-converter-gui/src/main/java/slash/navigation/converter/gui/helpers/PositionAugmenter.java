@@ -578,7 +578,8 @@ public class PositionAugmenter {
                     }
 
                     public boolean run(int index, NavigationPosition position) {
-                        CompactCalendar nextTime = interpolatedTimes.get(position);
+                        // might have got a time since the calculation, e.g. during an elevation download
+                        CompactCalendar nextTime = position.hasTime() ? null : interpolatedTimes.get(position);
                         boolean changed = nextTime != null;
                         if (changed)
                             positionsModel.edit(index, new PositionColumnValues(DATE_TIME_COLUMN_INDEX, nextTime), false, true);
@@ -781,7 +782,8 @@ public class PositionAugmenter {
                         }
 
                         if (complementTime) {
-                            CompactCalendar nextTime = interpolatedTimes.get(position);
+                            // might have got a time since the calculation, e.g. during an elevation download
+                            CompactCalendar nextTime = position.hasTime() ? null : interpolatedTimes.get(position);
                             if (nextTime != null) {
                                 columnIndices.add(DATE_TIME_COLUMN_INDEX);
                                 columnValues.add(nextTime);
