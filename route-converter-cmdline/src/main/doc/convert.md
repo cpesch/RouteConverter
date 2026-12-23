@@ -10,9 +10,8 @@ It is the same artifact as the `analyze` jar; nothing else is needed on the clas
 
 Formats are the simple class names (`Gpx11Format`, `Kml22Format`, `FitFormat`, ...).
 
-- `--from` limits reading to the listed formats. Without it every read format is probed
-  (including the GPSBabel-backed ones, which start an external program) — **always pass it for
-  untrusted input**.
+- `--from` limits reading to the listed formats. Without it every read format is probed:
+  **always pass it for untrusted input**.
 - The target is written to exactly `<target file>`, which must not exist. A route that does not
   fit one file of the target format is refused (exit 26), not split.
 - The sponsor-gated write formats (`SponsorGatedFormats`) are refused (exit 17).
