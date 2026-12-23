@@ -39,7 +39,9 @@ import java.io.IOException;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.logging.Logger;
 
@@ -513,27 +515,46 @@ public class PositionAugmenter {
         return -1;
     }
 
-    private CompactCalendar interpolateTime(PositionsModel positionsModel, int positionIndex,
-                                            int predecessorIndex, int successorIndex) {
-        NavigationPosition predecessor = positionsModel.getPosition(predecessorIndex);
-        if (!predecessor.hasTime())
-            return null;
-        NavigationPosition successor = positionsModel.getPosition(successorIndex);
-        if (!successor.hasTime())
-            return null;
+    /**
+     * Calculates times for those of the given rows that have none, proportional to the distance
+     * along the route between the nearest positions with a time before and after each row.
+     * Existing times are never replaced. Everything is calculated up front, so that a calculated
+     * time does not become the anchor for the next one, and keyed by position, so that a
+     * concurrent change of the model does not assign a time to another position.
+     *
+     * @param rows the row indices in ascending order
+     */
+    Map<NavigationPosition, CompactCalendar> interpolateTimes(PositionsModel positionsModel, int[] rows) {
+        Map<NavigationPosition, CompactCalendar> result = new IdentityHashMap<>();
+        double[] distances = null;
+        int predecessorIndex = -1, successorIndex = -1;
+        for (int row : rows) {
+            if (row >= positionsModel.getRowCount())
+                break;
+            NavigationPosition position = positionsModel.getPosition(row);
+            if (position.hasTime())
+                continue;
 
-        long timeDelta = abs(predecessor.calculateTime(successor));
-        if (timeDelta == 0)
-            return null;
+            // rows between the same two times share the search result
+            if (row > successorIndex) {
+                predecessorIndex = findPredecessorWithTime(positionsModel, row);
+                successorIndex = findSuccessorWithTime(positionsModel, row);
+                if (successorIndex == -1)
+                    break;
+            }
+            if (predecessorIndex == -1)
+                continue;
 
-        double distanceToPredecessor = positionsModel.getRoute().getDistance(predecessorIndex, positionIndex);
-        double distanceToSuccessor = positionsModel.getRoute().getDistance(positionIndex, successorIndex);
-        if (distanceToPredecessor == 0.0)
-            return null;
-        double distanceRatio = distanceToPredecessor / (distanceToPredecessor + distanceToSuccessor);
+            if (distances == null)
+                distances = positionsModel.getRoute().getDistancesFromStart(0, positionsModel.getRowCount() - 1);
+            double distance = distances[successorIndex] - distances[predecessorIndex];
+            double distanceRatio = distance > 0.0 ? (distances[row] - distances[predecessorIndex]) / distance : 0.0;
 
-        long time = (long) (predecessor.getTime().getTimeInMillis() + (double) timeDelta * distanceRatio);
-        return fromMillis(time);
+            long predecessorTime = positionsModel.getPosition(predecessorIndex).getTime().getTimeInMillis();
+            long successorTime = positionsModel.getPosition(successorIndex).getTime().getTimeInMillis();
+            result.put(position, fromMillis(predecessorTime + (long) ((successorTime - predecessorTime) * distanceRatio)));
+        }
+        return result;
     }
 
     private void processTimes(final JTable positionsTable,
@@ -542,7 +563,7 @@ public class PositionAugmenter {
                               final OverwritePredicate predicate) {
         executeOperation(positionsTable, positionsModel, rows, false, predicate,
                 new Operation() {
-                    private volatile int predecessorIndex, successorIndex;
+                    private volatile Map<NavigationPosition, CompactCalendar> interpolatedTimes;
 
                     public String getName() {
                         return "TimePositionAugmenter";
@@ -553,20 +574,15 @@ public class PositionAugmenter {
                     }
 
                     public void performOnStart() {
-                        predecessorIndex = findPredecessorWithTime(positionsModel, rows[0]);
-                        successorIndex = findSuccessorWithTime(positionsModel, rows[rows.length-1]);
+                        interpolatedTimes = interpolateTimes(positionsModel, rows);
                     }
 
                     public boolean run(int index, NavigationPosition position) {
-                        if (predecessorIndex != -1 && successorIndex != -1) {
-                            CompactCalendar previousTime = position.getTime();
-                            CompactCalendar nextTime = interpolateTime(positionsModel, index, predecessorIndex, successorIndex);
-                            boolean changed = nextTime != null && !nextTime.equals(previousTime);
-                            if (changed)
-                                positionsModel.edit(index, new PositionColumnValues(DATE_TIME_COLUMN_INDEX, nextTime), false, true);
-                            return changed;
-                        }
-                        return false;
+                        CompactCalendar nextTime = interpolatedTimes.get(position);
+                        boolean changed = nextTime != null;
+                        if (changed)
+                            positionsModel.edit(index, new PositionColumnValues(DATE_TIME_COLUMN_INDEX, nextTime), false, true);
+                        return changed;
                     }
 
                     public String getMessagePrefix() {
@@ -712,7 +728,7 @@ public class PositionAugmenter {
                          final boolean trackUndo) {
         executeOperation(positionsTable, positionsModel, rows, true, predicate,
                 new Operation() {
-                    private volatile int predecessorIndex, successorIndex;
+                    private volatile Map<NavigationPosition, CompactCalendar> interpolatedTimes;
                     private final SkipTracker skipTracker = new SkipTracker();
 
                     public String getName() {
@@ -730,8 +746,8 @@ public class PositionAugmenter {
                     }
 
                     public void performOnStart() {
-                        predecessorIndex = findPredecessorWithTime(positionsModel, rows[0]);
-                        successorIndex = findSuccessorWithTime(positionsModel, rows[rows.length-1]);
+                        if (complementTime)
+                            interpolatedTimes = interpolateTimes(positionsModel, rows);
                         downloadElevationData(rows, waitForDownload);
                     }
 
@@ -765,14 +781,10 @@ public class PositionAugmenter {
                         }
 
                         if (complementTime) {
-                            if (predecessorIndex != -1 && successorIndex != -1) {
-                                CompactCalendar previousTime = position.getTime();
-                                CompactCalendar nextTime = interpolateTime(positionsModel, index, predecessorIndex, successorIndex);
-                                boolean changed = nextTime != null && !nextTime.equals(previousTime);
-                                if (changed) {
-                                    columnIndices.add(DATE_TIME_COLUMN_INDEX);
-                                    columnValues.add(nextTime);
-                                }
+                            CompactCalendar nextTime = interpolatedTimes.get(position);
+                            if (nextTime != null) {
+                                columnIndices.add(DATE_TIME_COLUMN_INDEX);
+                                columnValues.add(nextTime);
                             }
                         }
 
