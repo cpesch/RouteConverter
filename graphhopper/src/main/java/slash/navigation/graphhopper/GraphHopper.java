@@ -397,6 +397,9 @@ public class GraphHopper extends BaseRoutingService {
         }
 
         List<GraphDescriptor> graphDescriptors = finder.getGraphDescriptorsFor(mapDescriptors);
+        // the local graphs are collected at the start only: one downloaded since then is known as a remote
+        // graph, but still preferred over those that would have to be downloaded first (rc#494)
+        graphDescriptors.sort(Comparator.comparing(graphDescriptor -> !isPresentForRouting(graphDescriptor)));
         return new DownloadFutureImpl(graphDescriptors, longitudeAndLatitudes);
     }
 
@@ -417,6 +420,11 @@ public class GraphHopper extends BaseRoutingService {
         return true;
     }
 
+    private boolean isPresentForRouting(GraphDescriptor graphDescriptor) {
+        File file = createFile(graphDescriptor);
+        return existsFile(file) || existsGraphDirectory(file);
+    }
+
     private class DownloadFutureImpl implements DownloadFuture {
         private final List<GraphDescriptor> graphDescriptors;
         private final List<LongitudeAndLatitude> longitudeAndLatitudes;
@@ -435,8 +443,7 @@ public class GraphHopper extends BaseRoutingService {
                 // route: that stale singleton state otherwise stays "satisfied" forever and next is
                 // silently discarded, so the wrong graph keeps being used (rc#105)
                 File file = createFile(next);
-                boolean requiresDownload = !existsFile(file) && !existsGraphDirectory(file);
-                if (requiresDownload) {
+                if (!isPresentForRouting(next)) {
                     log.fine("existsGraphDirectory(next)=" + existsGraphDirectory(file) + " getGraphDirectory(next)=" + getGraphDirectory(file) +
                             " existsFile(next)=" + existsFile(file) + " next=" + file +
                             " graphDescriptors=" + graphDescriptors);
@@ -477,7 +484,10 @@ public class GraphHopper extends BaseRoutingService {
                         "GraphHopper", YES_NO_OPTION);
                 if (confirm == YES_OPTION)
                     return true;
-                this.next = !graphDescriptors.isEmpty() ? graphDescriptors.remove(0) : null;
+                this.next = graphDescriptors.remove(0);
+                // may have been downloaded in the meantime: there is no need to ask for it
+                if (isPresentForRouting(next))
+                    break;
             }
             if (next != null)
                 setOsmPbfFile(createFile(next));

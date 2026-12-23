@@ -64,6 +64,7 @@
 ### Fixes
 
 - Inserting positions from the route planning or at a fixed distance, and Position > Complete… > Time, now calculate times between the nearest positions that have a time. Before, only the first and last time of the selection counted, so the track jumped back and forth in time at the positions in between. Complete… > Time no longer replaces times that are already there; delete them first to have them calculated again
+- GraphHopper no longer asks at every new position to download routing data that was downloaded since RouteConverter was started, for example britain-and-ireland; before, only a restart helped
 - Downloading a map with its routing and POI data now fetches the files of that region only; before, GraphHopper often got a neighbour or a whole continent, for example Greenland for Iceland and Norway for the Faroe Islands, and POI data came for all neighbours and twice. Maps from Openandromaps get the POI data of Openandromaps, and with several maps selected every one gets its routing data
 - The POI coverage shown on the map now includes POI data downloaded from Openandromaps, and the routing coverage shows the area of the graph that is present, not that of a missing one
 - The map and theme lists next to the map open wide enough for the longest name; on macOS long names were cut off

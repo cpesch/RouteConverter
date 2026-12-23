@@ -25,6 +25,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 import slash.navigation.common.BoundingBox;
 import slash.navigation.common.LongitudeAndLatitude;
 import slash.navigation.common.MapDescriptor;
@@ -34,10 +35,14 @@ import slash.navigation.download.Checksum;
 import slash.navigation.download.DownloadManager;
 import slash.navigation.routing.DownloadFuture;
 
+import javax.swing.*;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static java.util.Arrays.asList;
@@ -49,7 +54,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 import static slash.common.io.Directories.ensureDirectory;
 import static slash.common.io.Directories.getApplicationDirectory;
@@ -58,6 +65,10 @@ import static slash.common.io.Files.recursiveDelete;
 public class GraphHopperTest {
     private static final String MALA_FATRA_URI = "europe/slovakia/mala-fatra-latest.osm.pbf";
     private static final String DK_SH_URI = "europe/dk+sh-latest.osm.pbf";
+    private static final String GREAT_BRITAIN_URI = "europe/great-britain-latest.osm.pbf";
+    private static final String BRITAIN_AND_IRELAND_URI = "europe/britain-and-ireland-latest.osm.pbf";
+    private static final List<LongitudeAndLatitude> INVERNESS = asList(
+            new LongitudeAndLatitude(-4.2247, 57.4778), new LongitudeAndLatitude(-4.0247, 57.5778));
     private static final String HAMBURG_URI = "europe/germany/hamburg-latest.osm.pbf";
 
     @TempDir
@@ -76,9 +87,13 @@ public class GraphHopperTest {
 
     @AfterEach
     public void tearDown() throws IOException {
-        File directory = new File(getApplicationDirectory(), dataSourceDirectoryName);
-        if (directory.exists())
-            recursiveDelete(directory);
+        GraphHopper.TEST_MODE = true;
+
+        // dataSource() appends the name of the data source
+        File[] directories = getApplicationDirectory().listFiles((parent, name) -> name.startsWith(dataSourceDirectoryName));
+        if (directories != null)
+            for (File directory : directories)
+                recursiveDelete(directory);
     }
 
     private slash.navigation.datasources.File downloadable(String uri, BoundingBox boundingBox, Long contentLength) {
@@ -290,6 +305,63 @@ public class GraphHopperTest {
     // rc#178: calculateRemainingDownloadSize(...) == 0 used to double as "covered", but it is also
     // 0 when GraphHopper has nothing published for the region at all -- the headline regression,
     // green-on-nothing. isRoutingDataAvailable() must tell the two apart.
+    // rc#494: the graphs of Great Britain and of Britain and Ireland both contain Scotland, the smaller is preferred
+    private DataSource britishGraphs() {
+        return dataSource("routing",
+                downloadable(GREAT_BRITAIN_URI, new BoundingBox(2.25, 61.92858, -9.667832, 48.79409), 2150123770L),
+                downloadable(BRITAIN_AND_IRELAND_URI, new BoundingBox(3.454774, 61.13564, -15.056252, 49.0), 2557730780L),
+                downloadable("europe-latest.osm.pbf", new BoundingBox(46.75, 81.47, -34.49, 29.63), 30000000000L));
+    }
+
+    // declines every download, returns the graphs that were asked for
+    private List<String> declineDownloads(DownloadFuture future, Runnable whileAsking) {
+        GraphHopper.TEST_MODE = false;
+        List<String> asked = new ArrayList<>();
+        try (MockedStatic<JOptionPane> optionPane = mockStatic(JOptionPane.class)) {
+            optionPane.when(() -> JOptionPane.showConfirmDialog(any(), any(), any(), anyInt())).thenAnswer(invocation -> {
+                asked.add(invocation.getArgument(1).toString().split("\n")[1]);
+                whileAsking.run();
+                return JOptionPane.NO_OPTION;
+            });
+            assertFalse(future.isRequiresDownload());
+        }
+        return asked;
+    }
+
+    @Test
+    public void doesNotAskForDownloadsWhenAGraphWasDownloadedSinceTheStart() throws IOException {
+        DataSource dataSource = britishGraphs();
+        GraphHopper hopper = hopperWith(null, null, dataSource);
+        File local = createLocalFile(dataSource, BRITAIN_AND_IRELAND_URI);
+
+        assertEquals(List.of(), declineDownloads(hopper.downloadRoutingDataFor("test-map", INVERNESS), () -> {}));
+        assertEquals(local, hopper.getOsmPbfFile());
+    }
+
+    @Test
+    public void doesNotAskForAGraphThatWasDownloadedWhileAskingForAnother() throws IOException {
+        DataSource dataSource = britishGraphs();
+        GraphHopper hopper = hopperWith(null, null, dataSource);
+        File local = new File(getApplicationDirectory(dataSource.getDirectory()), BRITAIN_AND_IRELAND_URI);
+
+        assertEquals(List.of(GREAT_BRITAIN_URI), declineDownloads(hopper.downloadRoutingDataFor("test-map", INVERNESS), () -> {
+            try {
+                createLocalFile(dataSource, BRITAIN_AND_IRELAND_URI);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }));
+        assertEquals(local, hopper.getOsmPbfFile());
+    }
+
+    @Test
+    public void asksForTheGraphsOneByOneWhenNoneIsPresent() throws IOException {
+        GraphHopper hopper = hopperWith(null, null, britishGraphs());
+
+        assertEquals(List.of(GREAT_BRITAIN_URI, BRITAIN_AND_IRELAND_URI),
+                declineDownloads(hopper.downloadRoutingDataFor("test-map", INVERNESS), () -> {}));
+    }
+
     @Test
     public void isRoutingDataAvailableIsFalseWhenNoGraphIsPublishedForTheRegion() throws IOException {
         DataSource graphHopperDataSource = mock(DataSource.class);
