@@ -87,6 +87,7 @@ public class ParserContextImpl<R extends BaseRoute<?, ?>> implements ParserConte
     }
 
     public boolean isKnownExtension(String extension) {
+        // without a format registry nothing can be ruled out: rather warn too often than hide a skipped file
         return true;
     }
 
