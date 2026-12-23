@@ -340,6 +340,26 @@ public class ZipFormatTest {
     }
 
     @Test
+    public void warnsAboutTooLargeEntriesNextToThoseRead() throws IOException {
+        int before = ZipFormat.maximumEntrySize;
+        ZipFormat.maximumEntrySize = MEGABYTE;
+        try {
+            byte[] large = new byte[MEGABYTE + 1];
+            byte[] inner = archive(UTF_8, "video.mp4", large, "large.gpx", large, "small.gpx", GPX10);
+            for (byte[] bytes : List.of(inner, archive(UTF_8, "inner.zip", inner))) {
+                ParserResult result = parser.read(file(bytes));
+                assertTrue(result.isSuccessful());
+                assertEquals(List.of("large.gpx is larger than the limit of 1 MB"), result.getWarnings());
+            }
+            ParserResult complete = parser.read(file(archive(UTF_8, "video.mp4", large, "small.gpx", GPX10)));
+            assertTrue(complete.isSuccessful());
+            assertEquals(List.of(), complete.getWarnings());
+        } finally {
+            ZipFormat.maximumEntrySize = before;
+        }
+    }
+
+    @Test
     public void namesTheTooLargeEntryIfNothingElseCouldBeRead() throws IOException {
         int before = ZipFormat.maximumEntrySize;
         ZipFormat.maximumEntrySize = MEGABYTE;

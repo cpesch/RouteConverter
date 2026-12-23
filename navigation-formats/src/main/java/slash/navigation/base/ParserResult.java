@@ -31,14 +31,20 @@ import java.util.List;
 public class ParserResult {
     private final FormatAndRoutes<?, ?, ?> formatAndRoutes;
     private final UnreadableFileException failure;
+    private final List<String> warnings;
 
     public ParserResult(FormatAndRoutes<?, ?, ?> formatAndRoutes) {
-        this(formatAndRoutes, null);
+        this(formatAndRoutes, List.of());
     }
 
-    private ParserResult(FormatAndRoutes<?, ?, ?> formatAndRoutes, UnreadableFileException failure) {
+    public ParserResult(FormatAndRoutes<?, ?, ?> formatAndRoutes, List<String> warnings) {
+        this(formatAndRoutes, null, warnings);
+    }
+
+    private ParserResult(FormatAndRoutes<?, ?, ?> formatAndRoutes, UnreadableFileException failure, List<String> warnings) {
         this.formatAndRoutes = formatAndRoutes;
         this.failure = failure;
+        this.warnings = List.copyOf(warnings);
     }
 
     /**
@@ -46,7 +52,7 @@ public class ParserResult {
      * @return an unsuccessful result that carries the reason
      */
     public static ParserResult failed(UnreadableFileException failure) {
-        return new ParserResult(null, failure);
+        return new ParserResult(null, failure, List.of());
     }
 
     public boolean isSuccessful() {
@@ -59,6 +65,13 @@ public class ParserResult {
      */
     public UnreadableFileException getFailure() {
         return failure;
+    }
+
+    /**
+     * @return for a successful result: why parts of the source have not been read, empty if all have
+     */
+    public List<String> getWarnings() {
+        return warnings;
     }
 
     // Callers (NavigationFormatParser.write, getNumberOfFilesToWriteFor) need this format

@@ -44,6 +44,17 @@ public interface ParserContext<R extends BaseRoute<?, ?>> {
     void addFormat(NavigationFormat<R> format);
     List<NavigationFormat<R>> getFormats();
 
+    /**
+     * @param warning why the source has been read, but not completely
+     */
+    void addWarning(String warning);
+    List<String> getWarnings();
+
+    /**
+     * @return false if no format is known to use the extension, for example that of a video
+     */
+    boolean isKnownExtension(String extension);
+
     CompactCalendar getStartDate();
     File getFile();
 

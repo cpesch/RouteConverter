@@ -97,6 +97,11 @@
 - Photos in a Google Takeout ZIP archive are now placed from the JSON file Google writes next to each photo (IMG_1.jpg.json), since Google removes the GPS data from most photos; photos without any location no longer show up as position lists without coordinates
 - Clicking on the map no longer fails with an error while a position marker has no place on the screen yet
 - Windows: offline maps, themes and elevation data on the disk that are missing in the list of downloads are added to it at startup and checked for updates, as on macOS and Linux
+- Exporting a single position list no longer marks the opened file as saved: closing RouteConverter or opening another file asks again whether to save the changes
+- Saving position lists opened from a ZIP archive asks before it overwrites a file of the same name next to the archive, and goes on with that file afterwards
+- When files inside a ZIP archive are skipped because they are too large, RouteConverter says so after opening the rest
+- Position lists with the same content can be chosen one by one in the position list selector, which always showed and selected the first of them
+- The tiles kept on disk for online maps are limited to 512 MB in total, the oldest are deleted first; tiles for another display scale are deleted once they are older than 7 days
 - Downloaded offline maps and themes that are unpacked into a folder, for example from RouteConverter Themes or OpenAndroMaps, no longer show as Outdated after RouteConverter restarts, and restarting such a download no longer ends in a file error
 - The Downloads dialog shows the size and date of downloads that are unpacked into a folder, such as themes and elevation data, instead of question marks
 - A map or theme that was removed from the server no longer stays in the list of downloadable maps and themes until the next start
@@ -122,9 +127,9 @@
 - Dragging positions to another row of the positions table no longer mixes up the order of the positions in between (#401)
 - Switching a map overlay on or off while the map is redrawing no longer stops the map from drawing
 - Map overlays keep loading their tiles after the map or theme has been changed, and a downloaded overlay tile shows up at once instead of with the next movement of the map
-- Online maps and overlays no longer show up twice in Karten > Online when a leftover file sits next to the downloaded map catalog (#395)
+- Online maps and overlays no longer show up twice in View > Maps > Online when a leftover file sits next to the downloaded map catalog (#395)
 - RouteConverter started from the Debian package now shows the startup splash screen, like the Linux jar does (#394)
-- The map selector and Karten > Online now show the name of each online map instead of its id and list the online maps alphabetically, also those from your own userservers.xml. Once after the update, the displayed online map falls back to OpenStreetMap and the Active ticks in Karten > Online return to their defaults (#417)
+- The map selector and View > Maps > Online now show the name of each online map instead of its id and list the online maps alphabetically, also those from your own userservers.xml. Once after the update, the displayed online map falls back to OpenStreetMap and the Active ticks in View > Maps > Online return to their defaults (#417)
 - Show Map Overlays no longer offers overlays that the map catalog marks as inactive, such as the discontinued OpenStreetMap Hillshading (#426)
 - Debian: dates, times and numbers follow the language of the system, and files in Japanese, Chinese, Hebrew, Thai and other character sets show the right characters; the bundled Java lacked the data for both
 - Google Timeline (.json) files are read again when the Android export's first segment is a trip memory, when the file starts with a byte-order mark, and Google Takeout "Location History" exports (Records.json and Semantic Location History) are now read as well (#429)
