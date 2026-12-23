@@ -2,6 +2,28 @@
 
 ## Next release
 
+### Highlights (EN)
+
+RouteConverter 3.9 handles all of its file formats itself and no longer needs GPSBabel. It opens more of what Google exports: Google Takeout archives and location histories, saved and shared lists of places, and Google Maps directions links with all their stops. Position list > Manage… reorders, renames and deletes the routes and tracks of a file in one place. Online maps that offer high-resolution tiles are sharp on HiDPI and Retina displays, and Options > API Keys lists every map provider that needs a key, with a link to get one and a Test button. The portable version for Windows now brings its own Java.
+
+Most important fixes:
+
+- Switching the map over a slow connection no longer freezes RouteConverter
+- ZIP archives such as Google Takeout exports: files larger than 8 KB inside them are read, too
+- When saving fails, the existing file keeps its content
+- GraphHopper no longer asks again for routing data you have already downloaded
+
+### Was ist neu (DE)
+
+RouteConverter 3.9 verarbeitet alle seine Dateiformate selbst und braucht GPSBabel nicht mehr. Es öffnet mehr von dem, was Google exportiert: Google-Takeout-Archive und Standortverläufe, gespeicherte und geteilte Ortslisten sowie Google-Maps-Routenlinks mit allen Zwischenzielen. Unter Positionsliste > Verwalten… lassen sich die Routen und Tracks einer Datei an einer Stelle sortieren, umbenennen und löschen. Online-Karten mit hochauflösenden Kacheln sind auf HiDPI- und Retina-Bildschirmen scharf, und Optionen > API-Schlüssel zeigt alle Kartenanbieter, die einen Schlüssel brauchen, mit einem Link zum Schlüssel und einem Test. Die portable Version für Windows bringt jetzt ihr eigenes Java mit.
+
+Die wichtigsten Fehlerbehebungen:
+
+- RouteConverter friert beim Kartenwechsel über eine langsame Verbindung nicht mehr ein
+- ZIP-Archive wie Google-Takeout-Exporte: Auch enthaltene Dateien über 8 KB werden gelesen
+- Schlägt das Speichern fehl, behält die vorhandene Datei ihren Inhalt
+- GraphHopper fragt nicht mehr erneut nach Routingdaten, die schon heruntergeladen sind
+
 ### New features
 
 - Online maps and overlays that need a key are marked 'needs key'; choosing one opens Options → API Keys with that provider's field. Maps that work without a key but show a watermark, such as Thunderforest's, are marked 'watermark' and still switch. The Maps dialog shows the same marks (#500)
