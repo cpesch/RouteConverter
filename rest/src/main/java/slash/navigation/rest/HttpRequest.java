@@ -66,6 +66,9 @@ public abstract class HttpRequest {
     private ClassicHttpResponse response;
     private final RequestConfig.Builder requestConfigBuilder = RequestConfig.custom();
 
+    // httpclient5 5.7 deprecated DefaultHttpRequestRetryStrategy and HttpClientBuilder#setRetryStrategy
+    // without providing a replacement for disabling retries entirely; no retries is the deliberate behaviour here
+    @SuppressWarnings("deprecation")
     HttpRequest(HttpUriRequestBase method) {
         this.log = Logger.getLogger(getClass().getName());
         requestConfigBuilder.setConnectionRequestTimeout(15, SECONDS);
@@ -195,6 +198,9 @@ public abstract class HttpRequest {
         return null;
     }
 
+    // httpclient5 5.7 deprecated EntityUtils#toString(HttpEntity) in favor of charset-aware overloads;
+    // the response body here has no charset guarantee beyond the entity's own content type, so keep the default
+    @SuppressWarnings("deprecation")
     public String executeAsString() throws IOException {
         String body = execute(response -> {
             try {
