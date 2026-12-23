@@ -27,11 +27,14 @@ import slash.navigation.base.ParserResult;
 import slash.navigation.gpx.Gpx11Format;
 import slash.navigation.nmea.NmeaFormat;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class FileOperationsTest {
@@ -54,6 +57,25 @@ public class FileOperationsTest {
         Path file = temporary.resolve(name);
         Files.writeString(file, content);
         return FileOperations.readPreferredByExtension(new NavigationFormatParser(new NavigationFormatRegistry()), file.toUri().toURL());
+    }
+
+    @Test
+    public void findsTheFirstExistingFile() throws IOException {
+        Path existing = Files.createFile(temporary.resolve("route2.gpx"));
+        File missing = temporary.resolve("route1.gpx").toFile();
+
+        assertNull(FileOperations.findExistingFile(new File[]{missing}));
+        assertEquals(existing.toFile(), FileOperations.findExistingFile(new File[]{missing, existing.toFile()}));
+    }
+
+    @Test
+    public void aFileNextToTheZipArchiveIsNotTheOpenedFile() throws IOException {
+        File archive = Files.createFile(temporary.resolve("route.zip")).toFile();
+        File route = Files.createFile(temporary.resolve("route.gpx")).toFile();
+
+        assertFalse(FileOperations.isSameFile(route, archive));
+        assertTrue(FileOperations.isSameFile(route, new File(route.getPath())));
+        assertFalse(FileOperations.isSameFile(route, temporary.resolve("missing.gpx").toFile()));
     }
 
     @Test

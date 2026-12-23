@@ -47,11 +47,14 @@ import slash.navigation.maps.tileserver.TileServerPreferences;
 import slash.navigation.mapview.mapsforge.MapsforgeMapView;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 
 import static java.io.File.separator;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
+import static java.lang.System.currentTimeMillis;
 import static java.util.concurrent.TimeUnit.DAYS;
 import static org.mapsforge.map.rendertheme.internal.MapsforgeThemes.OSMARENDER;
 import static slash.common.io.Directories.getApplicationDirectory;
@@ -66,10 +69,12 @@ import static slash.navigation.maps.tileserver.TileServerPreferences.useHiDpiPat
  */
 
 public class DefaultTileLayerFactory implements TileLayerFactory {
+    private static final Logger log = Logger.getLogger(DefaultTileLayerFactory.class.getName());
     private static final Preferences preferences = Preferences.userNodeForPackage(MapsforgeMapView.class);
     private static final String FIRST_LEVEL_TILE_CACHE_SIZE_PREFERENCE = "firstLevelTileCacheSize";
     private static final String SECOND_LEVEL_TILE_CACHE_SIZE_PREFERENCE = "secondLevelTileCacheSize";
     private static final String PERSISTENT_TILE_CACHE_SIZE_PREFERENCE = "persistentTileCacheSize";
+    private static final String PERSISTENT_TILE_CACHE_MEGABYTES_PREFERENCE = "persistentTileCacheMegabytes";
     /**
      * OpenStreetMap's tile usage policy: honour the HTTP caching headers or, if a client can't, keep
      * every tile for at least 7 days. mapsforge doesn't keep the headers with a cached tile.
@@ -131,6 +136,24 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
     static int getPersistentTileCount(int tileSize) {
         long tileCount = 4096L * 256 * 256 / ((long) tileSize * tileSize);
         return (int) max(1024, min(4096, tileCount));
+    }
+
+    /**
+     * Limits the disk space of the persistent tiles of all maps in the background.
+     */
+    public void cleanPersistentTileCaches() {
+        long maximumBytes = preferences.getInt(PERSISTENT_TILE_CACHE_MEGABYTES_PREFERENCE, 512) * 1024L * 1024L;
+        PersistentTileCacheCleaner cleaner = new PersistentTileCacheCleaner(getPersistentTileCacheDirectory(), tileSize,
+                maximumBytes, PERSISTENT_TILE_MAXIMUM_AGE);
+        Thread thread = new Thread(() -> {
+            try {
+                cleaner.clean(currentTimeMillis());
+            } catch (IOException | RuntimeException e) {
+                log.warning("Cannot clean the cached tiles: " + e);
+            }
+        }, "PersistentTileCacheCleaner");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     // visible for testing
