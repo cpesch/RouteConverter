@@ -324,7 +324,7 @@ public class NavigationFormatParser {
             if (destination.isEmpty())
                 destination.add(format.createRoute(RouteCharacteristics.Route, null, new ArrayList<>()));
             commentRoutes(destination);
-            return new ParserResult(FormatAndRoutes.of(format, destination));
+            return new ParserResult(FormatAndRoutes.of(format, destination), context.getWarnings());
         } else if (failure != null) {
             log.info("Cannot read: " + failure.getMessage());
             return ParserResult.failed(failure);
@@ -340,6 +340,10 @@ public class NavigationFormatParser {
 
         InternalParserContext(File file, CompactCalendar startDate) {
             super(file, startDate);
+        }
+
+        public boolean isKnownExtension(String extension) {
+            return getNavigationFormatRegistry().getExtensions().contains(extension);
         }
 
         public void parse(InputStream inputStream, CompactCalendar startDate, String preferredExtension) throws IOException {

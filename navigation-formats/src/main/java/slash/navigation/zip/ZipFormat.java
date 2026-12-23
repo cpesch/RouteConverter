@@ -40,6 +40,7 @@ import java.io.OutputStream;
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
+import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.logging.Logger;
@@ -81,12 +82,18 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
         System.setProperty("sun.zip.encoding", "default");
     }
 
+    /**
+     * @param entryName the only entry that has not been read or null if the ones after it are missing, too
+     * @param reason    why not everything has been read
+     */
+    private record Problem(String entryName, String reason) {
+    }
+
     private static class ArchiveState {
         private final long maximumUnpackedSize;
         private int depth;
         private long unpackedSize;
-        // the first reason why not everything has been read
-        private String problem;
+        private final List<Problem> problems = new ArrayList<>();
 
         private ArchiveState(long maximumUnpackedSize) {
             this.maximumUnpackedSize = maximumUnpackedSize;
@@ -101,13 +108,12 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
                 return;
             unpackedSize += size;
             if (isExhausted())
-                skipped(entryName + " and what follows exceed the limit of " + maximumUnpackedSize / MEGABYTE + " MB for all unpacked entries");
+                skipped(null, entryName + " and what follows exceed the limit of " + maximumUnpackedSize / MEGABYTE + " MB for all unpacked entries");
         }
 
-        private void skipped(String reason) {
+        private void skipped(String entryName, String reason) {
             log.warning("Skipping zip entry " + reason);
-            if (problem == null)
-                problem = reason;
+            problems.add(new Problem(entryName, reason));
         }
     }
 
@@ -171,19 +177,29 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
 
             if (context.getRoutes().size() == archiveRouteCountBefore) {
                 // archives in an archive leave the reason to the outermost one
-                if (archive && outerArchive == null && state.problem != null)
-                    throw new UnreadableFileException("ZIP archive cannot be read: " + state.problem);
+                if (archive && outerArchive == null && !state.problems.isEmpty())
+                    throw new UnreadableFileException("ZIP archive cannot be read: " + state.problems.get(0).reason());
                 // a ZIP archive without routes is reported as unrecognized instead of an empty list
                 if (archive)
                     throw new ContainerWithoutRoutesException("No routes in ZIP archive " + source);
                 throw new IllegalArgumentException("Not a ZIP archive " + source);
             }
+            if (outerArchive == null)
+                addWarnings(state, context);
         } finally {
             if (measuring)
                 ProbeTimings.finish();
             state.depth--;
             if (outerArchive == null)
                 currentArchive.remove();
+        }
+    }
+
+    // the videos between the photos of an archive are too large as well, but nobody misses them
+    private static void addWarnings(ArchiveState state, ParserContext<BaseRoute<?, ?>> context) {
+        for (Problem problem : state.problems) {
+            if (problem.entryName() == null || context.isKnownExtension(Files.getExtension(problem.entryName())))
+                context.addWarning(problem.reason());
         }
     }
 
@@ -243,7 +259,7 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
                 entries = true;
                 String entryName = asUnicodeName(entry.getName());
                 if (state.depth > MAXIMUM_DEPTH) {
-                    state.skipped(entryName + " is in more than " + MAXIMUM_DEPTH + " archives inside each other");
+                    state.skipped(null, entryName + " is in more than " + MAXIMUM_DEPTH + " archives inside each other");
                     break;
                 }
                 if (entry.isDirectory())
@@ -281,14 +297,14 @@ public class ZipFormat extends BaseNavigationFormat<BaseRoute<?, ?>> {
         try {
             bytes = inputStream.readNBytes(maximumEntrySize + 1);
         } catch (OutOfMemoryError e) {
-            state.skipped(entryName + " needs more memory than available");
+            state.skipped(entryName, entryName + " needs more memory than available");
             return;
         }
         state.unpacked(entryName, bytes.length);
         if (state.isExhausted())
             return;
         if (bytes.length > maximumEntrySize) {
-            state.skipped(entryName + " is larger than the limit of " + maximumEntrySize / MEGABYTE + " MB");
+            state.skipped(entryName, entryName + " is larger than the limit of " + maximumEntrySize / MEGABYTE + " MB");
             return;
         }
 
