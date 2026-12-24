@@ -25,6 +25,7 @@ import com.fasterxml.jackson.dataformat.csv.CsvMapper;
 import com.fasterxml.jackson.dataformat.csv.CsvSchema;
 import slash.navigation.base.*;
 import slash.navigation.common.NavigationPosition;
+import slash.navigation.url.GoogleMapsPlace;
 
 import java.io.*;
 import java.util.*;
@@ -237,7 +238,8 @@ public class GoogleSavedListFormat extends SimpleFormat<Wgs84Route> {
         String description = address != null ? asDescription(title, address) :
                 coordinates != null ? asDescription(title, note) : title;
         return new Wgs84Position(coordinates != null ? coordinates[0] : null,
-                coordinates != null ? coordinates[1] : null, null, null, null, description);
+                coordinates != null ? coordinates[1] : null, null, null, null, description,
+                coordinates == null ? GoogleMapsPlace.fromUrl(url) : null);
     }
 
     /**

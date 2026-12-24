@@ -367,6 +367,17 @@ public class GoogleMapsUrlFormatTest {
         assertDoubleEquals(13.404954, position.getLongitude());
     }
 
+    @Test
+    public void testParsePlaceWithoutCoordinatesKeepsThePlace() {
+        String link = "https://www.google.com/maps/place/Cafe+Alpha/data=!4m2!3m1!1s0x47a84e373f035901:0x42120465b5e3b70";
+        Wgs84Position position = format.parsePlacePosition(format.findURL(link).substring(7));
+        assertEquals("Cafe Alpha", position.getDescription());
+        assertNull(position.getLongitude());
+        assertEquals(new GoogleMapsPlace("0x47a84e373f035901:0x42120465b5e3b70"), position.getOrigin());
+
+        assertNull(format.parsePlacePosition(format.findURL(INPUT11_PLACE_2026).substring(7)).getOrigin());
+    }
+
     private String travelModeOf(String text) {
         String url = format.findURL(text);
         return format.parseTravelMode(url.substring(5));

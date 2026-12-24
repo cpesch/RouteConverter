@@ -183,7 +183,10 @@ public class GoogleMapsUrlFormat extends BaseUrlParsingFormat {
             latitude = parseDouble(matcher.group(1));
             longitude = parseDouble(matcher.group(2));
         }
-        return asWgs84Position(longitude, latitude, name);
+        Wgs84Position position = asWgs84Position(longitude, latitude, name);
+        if (!position.hasCoordinates())
+            position.setOrigin(GoogleMapsPlace.fromUrl(url));
+        return position;
     }
 
     List<Wgs84Position> parsePositions(String url) {

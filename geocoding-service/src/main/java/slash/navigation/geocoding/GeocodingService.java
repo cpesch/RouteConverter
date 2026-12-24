@@ -55,6 +55,16 @@ public interface GeocodingService {
     List<GeocodingResult> getPositionsFor(String address) throws IOException, ServiceUnavailableException;
 
     /**
+     * Retrieves the {@link NavigationPosition} of a place in Google Maps.
+     * @param identifier the identifier from a Google Maps link, for example 0x47a84e373f035901:0x421b15a26b4a0b0
+     * @return the {@link NavigationPosition} of the place or null if the service does not know it or cannot look up places
+     * @throws IOException if the request fails
+     */
+    default NavigationPosition getPositionForPlace(String identifier) throws IOException {
+        return null;
+    }
+
+    /**
      * Retrieves an address for a given {@link NavigationPosition}.
      * @param position the {@link NavigationPosition} to reverse geocode the address
      * @return an address for the given {@link NavigationPosition}

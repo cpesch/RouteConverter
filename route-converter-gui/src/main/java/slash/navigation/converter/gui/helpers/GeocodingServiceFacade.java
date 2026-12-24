@@ -23,6 +23,7 @@ package slash.navigation.converter.gui.helpers;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.geocoding.GeocodingResult;
 import slash.navigation.geocoding.GeocodingService;
+import slash.navigation.url.GoogleMapsPlace;
 
 import javax.naming.ServiceUnavailableException;
 import java.io.IOException;
@@ -124,5 +125,23 @@ public class GeocodingServiceFacade {
     public NavigationPosition getPositionFor(String address) throws IOException, ServiceUnavailableException {
         List<GeocodingResult> results = getPositionsFor(address);
         return results != null && !results.isEmpty() ? results.get(0).getPosition() : null;
+    }
+
+    /**
+     * Looks up a place from a Google Maps link, whichever geocoding service is selected.
+     *
+     * @return the position, or null if no service knows the place, so that the caller can search for its name
+     */
+    public NavigationPosition getPositionForPlace(GoogleMapsPlace place) {
+        for (GeocodingService service : getGeocodingServices()) {
+            try {
+                NavigationPosition position = service.getPositionForPlace(place.identifier());
+                if (position != null)
+                    return position;
+            } catch (IOException e) {
+                log.warning(format("Looking up place %s with %s failed: %s", place.identifier(), service.getName(), getMessageWithCauses(e)));
+            }
+        }
+        return null;
     }
 }

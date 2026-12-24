@@ -33,6 +33,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -42,7 +43,8 @@ public class GooglePlacesServiceTest {
     private GooglePlacesService service(boolean hasApiKey) {
         GooglePlacesClient placesClient = new GooglePlacesClient(new GoogleJsonClient((url, apiKey, fieldMask, body) -> {
             urls.add(url);
-            return new Response(200, "{\"places\": [{\"displayName\": {\"text\": \"Cafe Alpha\"}, \"location\": {\"latitude\": 52.5, \"longitude\": 13.25}}]}");
+            return new Response(200, "{\"places\": [{\"displayName\": {\"text\": \"Cafe Alpha\"}, \"location\": {\"latitude\": 52.5, \"longitude\": 13.25}}],"
+                    + " \"location\": {\"latitude\": 48.5, \"longitude\": 2.25}}");
         }, apiType -> "invented"));
         return new GooglePlacesService(new GoogleApiClient(() -> hasApiKey), placesClient, new BaseGeocodingService() {
             public String getName() {
@@ -79,6 +81,21 @@ public class GooglePlacesServiceTest {
     public void nothingIsRequestedWithoutTextOrKey() throws Exception {
         assertTrue(service(true).getPositionsFor("  ").isEmpty());
         assertThrows(ServiceUnavailableException.class, () -> service(false).getPositionsFor("cafe"));
+        assertEquals(List.of(), urls);
+    }
+
+    @Test
+    public void placeOfALinkIsLookedUpByItsPlaceId() throws Exception {
+        NavigationPosition position = service(true).getPositionForPlace("0x6b12ae37b47f5b37:0x8eaddfcd1b32ca52");
+        assertEquals(2.25, position.getLongitude());
+        assertEquals(48.5, position.getLatitude());
+        assertEquals(List.of("https://places.googleapis.com/v1/places/ChIJN1t_tDeuEmsRUsoyG83frY4"), urls);
+    }
+
+    @Test
+    public void placeIsNotLookedUpWithoutKeyOrIdentifier() throws Exception {
+        assertNull(service(false).getPositionForPlace("0x6b12ae37b47f5b37:0x8eaddfcd1b32ca52"));
+        assertNull(service(true).getPositionForPlace("Cafe Alpha"));
         assertEquals(List.of(), urls);
     }
 
