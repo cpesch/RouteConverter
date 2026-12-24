@@ -54,7 +54,7 @@ public final class ApiKeyTester {
     private static final int TIMEOUT = 15 * 1000;
     private static final String APIKEY_PLACEHOLDER = "#{apikey}";
     private static final String AUTHORIZATION_HEADER = "Authorization";
-    // the header Google's Routes and Roads APIs take the key as, see GoogleJsonClient
+    // the header Google's Routes, Roads and Places APIs take the key as, see GoogleJsonClient
     private static final String GOOGLE_API_KEY_HEADER = "X-Goog-Api-Key";
 
     public enum Status {OK, REJECTED, NOT_ACCEPTED, OVER_QUOTA, NETWORK_ERROR, ERROR}
