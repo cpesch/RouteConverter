@@ -35,6 +35,7 @@ import slash.navigation.datasources.DataSource;
 import slash.navigation.geonames.GeoNamesService;
 import slash.navigation.googlemaps.GoogleElevationService;
 import slash.navigation.googlemaps.GoogleGeocodingService;
+import slash.navigation.googlemaps.GooglePlacesService;
 import slash.navigation.googlemaps.GoogleRoutingService;
 import slash.navigation.graphhopper.GraphHopper;
 import slash.navigation.gsi.GsiElevationService;
@@ -214,6 +215,7 @@ public class RouteConverter extends BaseRouteConverter {
         getGeocodingServiceFacade().addGeocodingService(new NominatimService());
         getGeocodingServiceFacade().addGeocodingService(new PhotonService());
         getGeocodingServiceFacade().addGeocodingService(new GoogleGeocodingService());
+        getGeocodingServiceFacade().addGeocodingService(new GooglePlacesService(this::getMapBoundingBox));
     }
 
     protected void initializeRoutingServices() {

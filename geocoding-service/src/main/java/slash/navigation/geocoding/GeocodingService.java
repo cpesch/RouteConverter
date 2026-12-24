@@ -39,6 +39,13 @@ public interface GeocodingService {
     boolean isOverQueryLimit();
 
     /**
+     * @return false if the service is only used when the user selects it, for example since each request costs money
+     */
+    default boolean isUsedByAutomatic() {
+        return true;
+    }
+
+    /**
      * Retrieves a list of {@link GeocodingResult}s for a given address.
      * @param address the address to geocode
      * @return a list of {@link GeocodingResult}s for the given address

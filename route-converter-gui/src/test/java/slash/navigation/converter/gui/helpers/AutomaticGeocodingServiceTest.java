@@ -35,6 +35,7 @@ import java.util.prefs.Preferences;
 
 import static java.util.Collections.emptyList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -62,6 +63,30 @@ public class AutomaticGeocodingServiceTest {
         assertEquals("Mapsforge Map", results.get(1).getGeocodingServiceName());
         assertEquals("Nominatim", results.get(2).getGeocodingServiceName());
         assertEquals("GeoNames", results.get(3).getGeocodingServiceName());
+    }
+
+    @Test
+    public void neverAsksAServiceThatIsNotUsedByAutomatic() throws Exception {
+        GeocodingServiceFacade facade = new GeocodingServiceFacade(new InMemoryPreferences());
+        AutomaticGeocodingService automatic = new AutomaticGeocodingService(facade);
+        facade.addGeocodingService(automatic);
+        facade.addGeocodingService(new TestGeocodingService("Nominatim", singletonPositions("online")));
+        facade.addGeocodingService(new TestGeocodingService("Google Places", singletonPositions("paid")) {
+            public boolean isUsedByAutomatic() {
+                return false;
+            }
+
+            public List<GeocodingResult> getPositionsFor(String address) {
+                throw new AssertionError("must not be asked");
+            }
+
+            public String getAddressFor(NavigationPosition position) {
+                throw new AssertionError("must not be asked");
+            }
+        });
+
+        assertEquals(1, automatic.getPositionsFor("Berlin").size());
+        assertNull(automatic.getAddressFor(new SimpleCategorizedNavigationPosition(1.0, 2.0, null, null, null)));
     }
 
     @Test

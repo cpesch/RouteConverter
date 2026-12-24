@@ -21,7 +21,9 @@
 package slash.navigation.googlemaps;
 
 import org.junit.jupiter.api.Test;
+import slash.navigation.common.BoundingBox;
 import slash.navigation.common.NavigationPosition;
+import slash.navigation.geocoding.SimpleCategorizedNavigationPosition;
 import slash.navigation.googlemaps.GoogleJsonClient.Response;
 import slash.navigation.rest.exception.ServiceUnavailableException;
 
@@ -29,11 +31,13 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class GooglePlacesClientTest {
     private static final String KEY = "secret-api-key";
@@ -72,6 +76,50 @@ public class GooglePlacesClientTest {
     public void placeIdCannotChangeTheRequest() throws IOException {
         client(200, "{}").getPosition("a/../b?key=1");
         assertEquals("https://places.googleapis.com/v1/places/a%2F..%2Fb%3Fkey%3D1", requests.get(0));
+    }
+
+    @Test
+    public void searchedPlacesHaveNameAddressAndCategory() throws IOException {
+        assertEquals(List.of(
+                new SimpleCategorizedNavigationPosition(13.25, 52.5, null, "Cafe Alpha; Beispielweg 1, Berlin", "cafe"),
+                new SimpleCategorizedNavigationPosition(13.5, 0.0, null, "Berlin, Germany", null)),
+                client(200, "{\"places\": [" +
+                        "{\"displayName\": {\"text\": \"Cafe Alpha\", \"languageCode\": \"de\"}, \"formattedAddress\": \"Beispielweg 1, Berlin\"," +
+                        " \"location\": {\"latitude\": 52.5, \"longitude\": 13.25}, \"primaryType\": \"cafe\"}," +
+                        "{\"displayName\": {\"text\": \"Berlin\"}, \"formattedAddress\": \"Berlin, Germany\", \"location\": {\"longitude\": 13.5}}," +
+                        "{\"displayName\": {\"text\": \"Without location\"}}]}").searchPlaces("cafe", null));
+        assertEquals(Arrays.asList("https://places.googleapis.com/v1/places:searchText", KEY,
+                "places.displayName,places.formattedAddress,places.location,places.primaryType"), requests.subList(0, 3));
+        assertTrue(requests.get(3).startsWith("{\"textQuery\":\"cafe\",\"pageSize\":10"), requests.get(3));
+        assertFalse(requests.get(3).contains("locationBias"));
+    }
+
+    @Test
+    public void searchWithoutMatchesIsEmpty() throws IOException {
+        assertTrue(client(200, "{}").searchPlaces("nothing", null).isEmpty());
+    }
+
+    private String locationBias(BoundingBox near) throws IOException {
+        requests.clear();
+        client(200, "{}").searchPlaces("cafe", near);
+        String body = requests.get(3);
+        int index = body.indexOf("\"locationBias\"");
+        return index != -1 ? body.substring(index, body.length() - 1) : null;
+    }
+
+    @Test
+    public void searchPrefersTheVisibleMap() throws IOException {
+        assertEquals("\"locationBias\":{\"rectangle\":{\"low\":{\"latitude\":52.0,\"longitude\":13.0},\"high\":{\"latitude\":53.0,\"longitude\":14.0}}}",
+                locationBias(new BoundingBox(14.0, 53.0, 13.0, 52.0)));
+        assertEquals("\"locationBias\":{\"rectangle\":{\"low\":{\"latitude\":52.0,\"longitude\":170.0},\"high\":{\"latitude\":90.0,\"longitude\":180.0}}}",
+                locationBias(new BoundingBox(190.0, 95.0, 170.0, 52.0)));
+        assertNull(locationBias(new BoundingBox(180.0, 85.0, -180.0, -85.0)));
+    }
+
+    @Test
+    public void norwegianIsNamedAsGoogleKnowsIt() {
+        assertEquals("no", GooglePlacesClient.getLanguage(Locale.of("nb", "NO")));
+        assertEquals("de", GooglePlacesClient.getLanguage(Locale.GERMANY));
     }
 
     @Test

@@ -21,14 +21,25 @@
 package slash.navigation.googlemaps;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import slash.navigation.common.BoundingBox;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.common.SimpleNavigationPosition;
+import slash.navigation.geocoding.CategorizedNavigationPosition;
+import slash.navigation.geocoding.SimpleCategorizedNavigationPosition;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
+import static java.lang.Math.max;
+import static java.lang.Math.min;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static slash.common.io.Transfer.trim;
 
 /**
  * Encapsulates REST access to the Google Places API (New).
@@ -38,6 +49,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 class GooglePlacesClient {
     private static final String PLACES_URL = "https://places.googleapis.com/v1/places/";
+    private static final String SEARCH_TEXT_URL = "https://places.googleapis.com/v1/places:searchText";
+    private static final String SEARCH_FIELD_MASK = "places.displayName,places.formattedAddress,places.location,places.primaryType";
+    private static final int MAXIMUM_SEARCH_RESULTS = 10;
     // names would put the request into a more expensive price category
     private static final String LOCATION_FIELD_MASK = "location";
 
@@ -62,9 +76,71 @@ class GooglePlacesClient {
         } catch (FileNotFoundException e) {
             return null;
         }
-        if (!location.isObject())
-            return null;
-        // Google omits fields that are 0
-        return new SimpleNavigationPosition(location.path("longitude").asDouble(0.0), location.path("latitude").asDouble(0.0));
+        return location.isObject() ? new SimpleNavigationPosition(getLongitude(location), getLatitude(location)) : null;
+    }
+
+    /**
+     * Searches places by name, category or address.
+     *
+     * @param near the area whose places are preferred, or null if there is none
+     */
+    List<CategorizedNavigationPosition> searchPlaces(String text, BoundingBox near) throws IOException {
+        ObjectNode request = JsonNodeFactory.instance.objectNode();
+        request.put("textQuery", text);
+        request.put("pageSize", MAXIMUM_SEARCH_RESULTS);
+        String language = getLanguage(Locale.getDefault());
+        if (!language.isEmpty())
+            request.put("languageCode", language);
+        addLocationBias(request, near);
+
+        List<CategorizedNavigationPosition> result = new ArrayList<>();
+        for (JsonNode place : jsonClient.post("places", SEARCH_TEXT_URL, SEARCH_FIELD_MASK, request).path("places")) {
+            JsonNode location = place.path("location");
+            if (location.isObject())
+                result.add(new SimpleCategorizedNavigationPosition(getLongitude(location), getLatitude(location), null,
+                        asDescription(getText(place.path("displayName").path("text")), getText(place.path("formattedAddress"))),
+                        getText(place.path("primaryType"))));
+        }
+        return result;
+    }
+
+    // Google rejects unknown languages and lists Norwegian as "no" only
+    static String getLanguage(Locale locale) {
+        String language = locale.getLanguage();
+        return language.equals("nb") || language.equals("nn") ? "no" : language;
+    }
+
+    private static void addLocationBias(ObjectNode request, BoundingBox near) {
+        if (near == null || !near.southWest().hasCoordinates() || !near.northEast().hasCoordinates())
+            return;
+        // a map that is zoomed out reaches beyond the poles and the date line, which Google rejects
+        double west = max(near.southWest().getLongitude(), -180.0), east = min(near.northEast().getLongitude(), 180.0);
+        double south = max(near.southWest().getLatitude(), -90.0), north = min(near.northEast().getLatitude(), 90.0);
+        // Google rejects empty areas and those wider than 180 degrees, which would not narrow the search anyway
+        if (west > east || south > north || east - west > 180.0)
+            return;
+        ObjectNode rectangle = request.putObject("locationBias").putObject("rectangle");
+        rectangle.putObject("low").put("latitude", south).put("longitude", west);
+        rectangle.putObject("high").put("latitude", north).put("longitude", east);
+    }
+
+    // RouteConverter descriptions are "name; address"; the address of a town or street already starts with its name
+    static String asDescription(String name, String address) {
+        if (name == null || address == null)
+            return name != null ? name : address;
+        return address.startsWith(name) ? address : name + "; " + address;
+    }
+
+    private static String getText(JsonNode node) {
+        return node.isTextual() ? trim(node.asText()) : null;
+    }
+
+    // Google omits fields that are 0
+    private static double getLongitude(JsonNode location) {
+        return location.path("longitude").asDouble(0.0);
+    }
+
+    private static double getLatitude(JsonNode location) {
+        return location.path("latitude").asDouble(0.0);
     }
 }
