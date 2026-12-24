@@ -29,6 +29,7 @@ import slash.navigation.base.ParserResult;
 import slash.navigation.base.Wgs84Position;
 import slash.navigation.base.Wgs84Route;
 import slash.navigation.csv.CsvCommaFormat;
+import slash.navigation.url.GoogleMapsPlace;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -110,6 +111,28 @@ public class GoogleSavedListFormatTest {
         assertNoCoordinates(route.getPosition(1), "Bistro Beta");
         assertNull(route.getPosition(0).getTime());
         assertNull(route.getPosition(0).getElevation());
+    }
+
+    @Test
+    public void testPlaceIsKeptOnlyWithoutCoordinates() throws IOException {
+        Wgs84Route route = read("Title,Note,URL\n" +
+                "Cafe Alpha,," + PLACE_URL_1 + "\n" +
+                "Bistro Beta,," + PLACE_URL_2 + "!8m2!3d48.5!4d2.25\n" +
+                "Bar Gamma,,https://www.google.com/maps/search/bar\n").get(0);
+
+        assertEquals(new GoogleMapsPlace("0x47a84e373f035901:0x42120465b5e3b70"), route.getPosition(0).getOrigin());
+        assertCoordinates(route.getPosition(1), 2.25, 48.5, "Bistro Beta");
+        assertNull(route.getPosition(1).getOrigin());
+        assertNull(route.getPosition(2).getOrigin());
+    }
+
+    @Test
+    public void testPlaceSurvivesOpeningTheFile() throws IOException {
+        File file = temporaryFile("Title,Note,URL\nCafe Alpha,," + PLACE_URL_1 + "\n");
+        ParserResult result = new NavigationFormatParser(new NavigationFormatRegistry()).read(file);
+
+        Wgs84Position position = (Wgs84Position) result.getTheRoute().getPositions().get(0);
+        assertEquals(new GoogleMapsPlace("0x47a84e373f035901:0x42120465b5e3b70"), position.getOrigin());
     }
 
     @Test

@@ -22,15 +22,25 @@ package slash.navigation.converter.gui.helpers;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import slash.common.prefs.InMemoryPreferences;
 import slash.common.type.CompactCalendar;
 import slash.navigation.base.BaseRoute;
 import slash.navigation.base.Wgs84Position;
 import slash.navigation.common.NavigationPosition;
+import slash.navigation.common.SimpleNavigationPosition;
 import slash.navigation.converter.gui.models.PositionsModelImpl;
+import slash.navigation.geocoding.BaseGeocodingService;
+import slash.navigation.geocoding.GeocodingResult;
+import slash.navigation.geocoding.GeocodingService;
+import slash.navigation.geocoding.SimpleCategorizedNavigationPosition;
 import slash.navigation.gpx.Gpx11Format;
 import slash.navigation.gpx.GpxPosition;
 import slash.navigation.gpx.GpxRoute;
+import slash.navigation.url.GoogleMapsPlace;
 
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static java.util.Arrays.asList;
@@ -242,5 +252,69 @@ public class PositionAugmenterTest {
         assertEquals(asList("; only a note"), PositionAugmenter.asGeocodingQueries("; only a note"));
         assertTrue(PositionAugmenter.asGeocodingQueries(null).isEmpty());
         assertTrue(PositionAugmenter.asGeocodingQueries("  ").isEmpty());
+    }
+
+    private final List<String> requests = new ArrayList<>();
+
+    private GeocodingServiceFacade facade(NavigationPosition placePosition, IOException placeFailure) {
+        GeocodingService service = new BaseGeocodingService() {
+            public String getName() {
+                return "Test";
+            }
+
+            public boolean isDownload() {
+                return false;
+            }
+
+            public boolean isOverQueryLimit() {
+                return false;
+            }
+
+            public List<GeocodingResult> getPositionsFor(String address) {
+                requests.add(address);
+                return asGeocodingResults(List.of(new SimpleCategorizedNavigationPosition(1.0, 2.0, null, address, null)));
+            }
+
+            public NavigationPosition getPositionForPlace(String identifier) throws IOException {
+                requests.add(identifier);
+                if (placeFailure != null)
+                    throw placeFailure;
+                return placePosition;
+            }
+
+            public String getAddressFor(NavigationPosition position) {
+                return null;
+            }
+        };
+        GeocodingServiceFacade facade = new GeocodingServiceFacade(new InMemoryPreferences());
+        facade.addGeocodingService(service);
+        facade.setPreferredGeocodingService(service);
+        return facade;
+    }
+
+    private static Wgs84Position place(String description, Object origin) {
+        return new Wgs84Position(null, null, null, null, null, description, origin);
+    }
+
+    @Test
+    public void testFindCoordinatesOfThePlaceBeforeItsName() throws Exception {
+        NavigationPosition result = PositionAugmenter.findCoordinates(place("Cafe Alpha", new GoogleMapsPlace("0x1:0x2")),
+                facade(new SimpleNavigationPosition(13.25, 52.5), null));
+        assertEquals(13.25, result.getLongitude());
+        assertEquals(asList("0x1:0x2"), requests);
+    }
+
+    @Test
+    public void testFindCoordinatesByNameIfThePlaceIsUnknownOrFails() throws Exception {
+        Wgs84Position position = place("Cafe Alpha", new GoogleMapsPlace("0x1:0x2"));
+        assertEquals(1.0, PositionAugmenter.findCoordinates(position, facade(null, null)).getLongitude());
+        assertEquals(1.0, PositionAugmenter.findCoordinates(position, facade(null, new IOException("invented"))).getLongitude());
+        assertEquals(asList("0x1:0x2", "Cafe Alpha", "0x1:0x2", "Cafe Alpha"), requests);
+    }
+
+    @Test
+    public void testFindCoordinatesByNameWithoutPlace() throws Exception {
+        assertEquals(1.0, PositionAugmenter.findCoordinates(place("Cafe Alpha", null), facade(null, null)).getLongitude());
+        assertEquals(asList("Cafe Alpha"), requests);
     }
 }

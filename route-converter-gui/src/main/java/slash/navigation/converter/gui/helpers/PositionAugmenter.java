@@ -20,6 +20,7 @@
 package slash.navigation.converter.gui.helpers;
 
 import slash.common.type.CompactCalendar;
+import slash.navigation.base.Wgs84Position;
 import slash.navigation.common.ArrivalTimeCalculator;
 import slash.navigation.common.LongitudeAndLatitude;
 import slash.navigation.common.NavigationPosition;
@@ -32,7 +33,9 @@ import slash.navigation.gui.Application;
 import slash.navigation.gui.events.ContinousRange;
 import slash.navigation.gui.events.RangeOperation;
 import slash.navigation.gui.notifications.NotificationManager;
+import slash.navigation.url.GoogleMapsPlace;
 
+import javax.naming.ServiceUnavailableException;
 import javax.swing.*;
 import java.awt.event.ActionEvent;
 import java.io.IOException;
@@ -283,12 +286,7 @@ public class PositionAugmenter {
                     }
 
                     public boolean run(int index, NavigationPosition position) throws Exception {
-                        NavigationPosition coordinates = null;
-                        for (String query : asGeocodingQueries(position.getDescription())) {
-                            coordinates = BaseRouteConverter.getInstance().getGeocodingServiceFacade().getPositionFor(query);
-                            if (coordinates != null)
-                                break;
-                        }
+                        NavigationPosition coordinates = findCoordinates(position, geocodingServiceFacade);
                         if (coordinates != null)
                             positionsModel.edit(index,
                                     new PositionColumnValues(asList(LONGITUDE_COLUMN_INDEX, LATITUDE_COLUMN_INDEX),
@@ -301,6 +299,22 @@ public class PositionAugmenter {
                     }
                 }
         );
+    }
+
+    static NavigationPosition findCoordinates(NavigationPosition position, GeocodingServiceFacade geocodingServiceFacade)
+            throws IOException, ServiceUnavailableException {
+        // the first hit for a name may be another place with the same name
+        GoogleMapsPlace place = position instanceof Wgs84Position wgs84Position ? wgs84Position.getOrigin(GoogleMapsPlace.class) : null;
+        NavigationPosition result = place != null ? geocodingServiceFacade.getPositionForPlace(place) : null;
+        if (result != null)
+            return result;
+
+        for (String query : asGeocodingQueries(position.getDescription())) {
+            result = geocodingServiceFacade.getPositionFor(query);
+            if (result != null)
+                return result;
+        }
+        return null;
     }
 
     // RouteConverter descriptions are "name; description", e.g. a place name and a note:

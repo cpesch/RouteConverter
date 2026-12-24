@@ -87,6 +87,11 @@ public class GooglePlacesService extends BaseGeocodingService {
         return asGeocodingResults(placesClient.searchPlaces(text, mapBoundingBox.get()), ATTRIBUTION);
     }
 
+    public NavigationPosition getPositionForPlace(String identifier) throws IOException {
+        String placeId = GooglePlaceId.fromHexPair(identifier);
+        return placeId != null && apiClient.hasApiKey() ? placesClient.getPosition(placeId) : null;
+    }
+
     // the Places API would name the closest shop, and RouteConverter asks for every position that is inserted
     public String getAddressFor(NavigationPosition position) throws IOException, ServiceUnavailableException {
         return addressService.getAddressFor(position);
