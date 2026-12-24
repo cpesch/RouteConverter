@@ -37,6 +37,7 @@ import slash.navigation.routing.TravelRestrictions;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -69,6 +70,15 @@ public class GoogleRoutingService extends BaseRoutingService {
     // these fields, no traffic and no intermediate waypoints keep the request in Google's cheapest price category
     private static final String FIELD_MASK = "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline";
 
+    private static final int MAXIMUM_CACHED_RESULTS = 100;
+
+    // the map calculates a route again when only a description changes, for example since the address
+    // of a new position has been found; without this Google would charge the same request twice
+    private final Map<ObjectNode, RoutingResult> results = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+        protected boolean removeEldestEntry(Map.Entry<ObjectNode, RoutingResult> eldest) {
+            return size() > MAXIMUM_CACHED_RESULTS;
+        }
+    });
     private final GoogleApiClient apiClient;
     private final GoogleJsonClient jsonClient;
 
@@ -159,12 +169,17 @@ public class GoogleRoutingService extends BaseRoutingService {
             return new RoutingResult(null, null, Invalid);
         }
 
+        ObjectNode request = createRequest(from, to, travelMode, travelRestrictions);
+        RoutingResult cached = results.get(request);
+        if (cached != null)
+            return cached;
+
         log.info("Getting route between " + from + " and " + to);
         try {
             fireRouting(0);
-            JsonNode response = jsonClient.post("routes", ROUTES_URL, FIELD_MASK,
-                    createRequest(from, to, travelMode, travelRestrictions));
-            return extractRouteResult(response);
+            RoutingResult result = extractRouteResult(jsonClient.post("routes", ROUTES_URL, FIELD_MASK, request));
+            results.put(request, result);
+            return result;
         } catch (IOException | IllegalArgumentException e) {
             log.severe("Error getting route between " + from + " and " + to + ": " + e);
         }

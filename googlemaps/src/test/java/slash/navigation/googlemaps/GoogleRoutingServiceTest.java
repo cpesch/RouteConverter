@@ -196,4 +196,31 @@ public class GoogleRoutingServiceTest {
         service(200, "{}").getSnapToRoadPosition(new SimpleNavigationPosition(0.00001, -0.00002), null);
         assertEquals("https://roads.googleapis.com/v1/nearestRoads?points=-0.0000200,0.0000100", requests.get(0));
     }
+
+    @Test
+    public void sameRouteIsRequestedOnce() {
+        GoogleRoutingService service = service(200, """
+                {"routes": [{"distanceMeters": 772, "polyline": {"encodedPolyline": "_p~iF~ps|U_ulLnnqC"}}]}""");
+
+        RoutingResult first = route(service, "car");
+        assertEquals(Valid, first.validity());
+        // new position objects with the same coordinates, as after a changed description
+        assertEquals(first, service.getRouteBetween(new SimpleNavigationPosition(-120.2, 38.5),
+                new SimpleNavigationPosition(-126.453, 43.252), new TravelMode("car"), NO_FERRIES));
+        assertEquals(4, requests.size());
+
+        // another travel mode, direction and restriction are other routes
+        route(service, "bike");
+        service.getRouteBetween(TO, FROM, new TravelMode("car"), NO_FERRIES);
+        service.getRouteBetween(FROM, TO, new TravelMode("car"), new TravelRestrictions(false, false, false, false, false));
+        assertEquals(16, requests.size());
+    }
+
+    @Test
+    public void failedRequestIsRepeated() {
+        GoogleRoutingService service = service(500, "<html>");
+        route(service, "car");
+        route(service, "car");
+        assertEquals(8, requests.size());
+    }
 }
