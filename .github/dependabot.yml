@@ -23,6 +23,12 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    # 5.7 deprecates calls that rest and proxy-tools make, and -Werror turns
+    # that into a compile error (cpesch/RouteConverter#597, #601). Remove this
+    # together with the pin in pom.xml once the calls are migrated.
+    ignore:
+      - dependency-name: "org.apache.httpcomponents.client5:httpclient5"
+        versions: [">=5.7"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
