@@ -40,6 +40,10 @@ public class Get extends ReadRequest {
         this(url.toExternalForm());
     }
 
+    public void setHeader(String name, String value) {
+        super.setHeader(name, value);
+    }
+
     public void setRange(long startIndex, Long endIndex) {
         // avoid GZIP'ed range
         disableContentCompression();

@@ -56,9 +56,13 @@ class GoogleApiClient {
         this.hasApiKey = hasApiKey;
     }
 
+    boolean hasApiKey() {
+        return hasApiKey.getAsBoolean();
+    }
+
     // without a key Google denies every request, so treat it like being over the limit
     boolean isOverQueryLimit() {
-        return !hasApiKey.getAsBoolean() || overQueryLimitCount > 5 || deniedCount > 5;
+        return !hasApiKey() || overQueryLimitCount > 5 || deniedCount > 5;
     }
 
     String getGoogleApiUrl(String apiType, String payload) {

@@ -23,6 +23,7 @@ import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -53,6 +54,8 @@ public final class ApiKeyTester {
     private static final int TIMEOUT = 15 * 1000;
     private static final String APIKEY_PLACEHOLDER = "#{apikey}";
     private static final String AUTHORIZATION_HEADER = "Authorization";
+    // the header Google's Routes and Roads APIs take the key as, see GoogleJsonClient
+    private static final String GOOGLE_API_KEY_HEADER = "X-Goog-Api-Key";
 
     public enum Status {OK, REJECTED, NOT_ACCEPTED, OVER_QUOTA, NETWORK_ERROR, ERROR}
 
@@ -77,6 +80,15 @@ public final class ApiKeyTester {
      */
     interface Fetcher {
         Response fetch(String url, String authorization) throws IOException, InterruptedException;
+    }
+
+    /**
+     * Talks to a Google API that takes the key as header, never as query parameter.
+     */
+    interface GooglePoster {
+        Response post(String url, String key, String fieldMask, String json) throws IOException, InterruptedException;
+
+        Response get(String url, String key) throws IOException, InterruptedException;
     }
 
     private ApiKeyTester() {
@@ -174,8 +186,43 @@ public final class ApiKeyTester {
     }
 
     // HttpURLConnection, since the Java that is bundled with RouteConverter has no java.net.http module
-    static class HttpFetcher implements Fetcher {
+    static class HttpFetcher implements Fetcher, GooglePoster {
         public Response fetch(String url, String authorization) throws IOException {
+            return execute(url, connection -> {
+                if (authorization != null) {
+                    connection.setRequestProperty(AUTHORIZATION_HEADER, authorization);
+                    // a redirect must not carry the key to another host
+                    connection.setInstanceFollowRedirects(false);
+                }
+            });
+        }
+
+        public Response post(String url, String key, String fieldMask, String json) throws IOException {
+            return execute(url, connection -> {
+                connection.setRequestMethod("POST");
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("Content-Type", "application/json");
+                connection.setRequestProperty(GOOGLE_API_KEY_HEADER, key);
+                connection.setRequestProperty("X-Goog-FieldMask", fieldMask);
+                connection.setDoOutput(true);
+                try (OutputStream body = connection.getOutputStream()) {
+                    body.write(json.getBytes(StandardCharsets.UTF_8));
+                }
+            });
+        }
+
+        public Response get(String url, String key) throws IOException {
+            return execute(url, connection -> {
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty(GOOGLE_API_KEY_HEADER, key);
+            });
+        }
+
+        private interface Preparation {
+            void prepare(HttpURLConnection connection) throws IOException;
+        }
+
+        private Response execute(String url, Preparation preparation) throws IOException {
             HttpURLConnection connection;
             try {
                 connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
@@ -188,11 +235,7 @@ public final class ApiKeyTester {
                 connection.setReadTimeout(TIMEOUT);
                 connection.setUseCaches(false);
                 connection.setRequestProperty("User-Agent", userAgent());
-                if (authorization != null) {
-                    connection.setRequestProperty(AUTHORIZATION_HEADER, authorization);
-                    // a redirect must not carry the key to another host
-                    connection.setInstanceFollowRedirects(false);
-                }
+                preparation.prepare(connection);
                 int statusCode = connection.getResponseCode();
                 try (InputStream body = statusCode < 400 ? connection.getInputStream() : connection.getErrorStream()) {
                     // there is no error stream when the server sends no body

@@ -21,6 +21,7 @@ package slash.navigation.maps.tileserver;
 
 import org.junit.jupiter.api.Test;
 import slash.navigation.maps.tileserver.ApiKeyTester.Fetcher;
+import slash.navigation.maps.tileserver.ApiKeyTester.GooglePoster;
 import slash.navigation.maps.tileserver.ApiKeyTester.Response;
 import slash.navigation.maps.tileserver.ApiKeyTester.Result;
 
@@ -30,13 +31,13 @@ import java.util.List;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static slash.navigation.maps.tileserver.ApiKeyTester.Status.ERROR;
 import static slash.navigation.maps.tileserver.ApiKeyTester.Status.NETWORK_ERROR;
 import static slash.navigation.maps.tileserver.ApiKeyTester.Status.OK;
 import static slash.navigation.maps.tileserver.ApiKeyTester.Status.OVER_QUOTA;
 import static slash.navigation.maps.tileserver.ApiKeyTester.Status.REJECTED;
 import static slash.navigation.maps.tileserver.ServiceKeyTester.testGeoNames;
-import static slash.navigation.maps.tileserver.ServiceKeyTester.testGoogle;
 
 public class ServiceKeyTesterTest {
     private static final String KEY = "fake+key";
@@ -68,8 +69,89 @@ public class ServiceKeyTesterTest {
                 "    <status message=\"" + message + "\" value=\"" + code + "\"/>\n</geonames>\n");
     }
 
+    private static final Response ROUTE = response(200, "{\"routes\": [{\"distanceMeters\": 420}]}");
+
+    private static final Response ROAD = response(200, "{\"snappedPoints\": [{\"placeId\": \"invented\"}]}");
+
+    private static GooglePoster poster(Response response) {
+        return new GooglePoster() {
+            public Response post(String url, String key, String fieldMask, String json) {
+                return response;
+            }
+
+            public Response get(String url, String key) {
+                return response;
+            }
+        };
+    }
+
+    private static Result testGoogle(String apiUrl, String key, Fetcher fetcher) {
+        return ServiceKeyTester.testGoogle(apiUrl, key, fetcher, poster(ROUTE));
+    }
+
+    private Result testRoutes(Response response) {
+        return ServiceKeyTester.testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("OK", null)), poster(response));
+    }
+
+    private Result testRoads(Response response) {
+        return ServiceKeyTester.testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("OK", null)), new GooglePoster() {
+            public Response post(String url, String key, String fieldMask, String json) {
+                return ROUTE;
+            }
+
+            public Response get(String url, String key) {
+                return response;
+            }
+        });
+    }
+
     @Test
-    public void googleKeyIsOkWhenBothApisAcceptIt() {
+    public void googleKeyIsSentToRoutesAndRoadsAsHeaderOnly() {
+        List<String> posts = new ArrayList<>();
+        List<String> gets = new ArrayList<>();
+        assertEquals(new Result(OK, 200), ServiceKeyTester.testGoogle(GOOGLE, KEY,
+                fetcher(google("OK", null), google("OK", null)), new GooglePoster() {
+                    public Response post(String url, String key, String fieldMask, String json) {
+                        posts.addAll(List.of(url, key));
+                        assertFalse(json.contains(KEY));
+                        return ROUTE;
+                    }
+
+                    public Response get(String url, String key) {
+                        gets.addAll(List.of(url, key));
+                        return ROAD;
+                    }
+                }));
+        assertEquals(List.of("https://routes.googleapis.com/directions/v2:computeRoutes", KEY), posts);
+        // the key must not show up in the URL, only as the second, header-carried argument
+        assertEquals(List.of("https://roads.googleapis.com/v1/nearestRoads?points=52.52,13.405", KEY), gets);
+    }
+
+    @Test
+    public void googleKeyWithoutRoutesApiNamesIt() {
+        assertEquals(new Result(REJECTED, 403, "routes: Routes API has not been used in project 1 before or it is disabled."),
+                testRoutes(response(403, "{\n \"error\": {\n  \"code\": 403,\n  \"message\": \"Routes API has not been used in project 1 before or it is disabled.\",\n" +
+                        "  \"details\": [{\"message\": \"another\"}]}}")));
+        assertEquals(new Result(REJECTED, 400, "routes: API key not valid."),
+                testRoutes(response(400, "{\"error\": {\"message\": \"API key not valid.\"}}")));
+        assertEquals(new Result(REJECTED, 403, "routes: Consumer 'api_key:\u2026'"),
+                testRoutes(response(403, "{\"error\": {\"message\": \"Consumer 'api_key:fake+key'\"}}")));
+    }
+
+    @Test
+    public void googleRoutesLimitAndErrors() {
+        assertEquals(new Result(OVER_QUOTA, 429, "routes: HTTP 429"), testRoutes(response(429, "")));
+        assertEquals(new Result(ERROR, 500, "routes: HTTP 500"), testRoutes(response(500, "<html>")));
+    }
+
+    @Test
+    public void googleKeyWithoutRoadsApiNamesIt() {
+        assertEquals(new Result(REJECTED, 403, "roads: Permission denied on the service."),
+                testRoads(response(403, "{\"error\": {\"message\": \"Permission denied on the service.\"}}")));
+    }
+
+    @Test
+    public void googleKeyIsOkWhenAllApisAcceptIt() {
         assertEquals(new Result(OK, 200), testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("ZERO_RESULTS", null))));
         assertEquals(List.of(
                 "https://maps.example.org/maps/api/elevation/xml?locations=52.52,13.405&key=fake%2Bkey",
