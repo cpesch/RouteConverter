@@ -1069,8 +1069,19 @@ public class GarminMapSource6FormatTest {
     // call that finishes well under one tick is reported as 0 ns; a fixed batch size assumed a per-call cost that
     // does not hold for every size and runner, and still rounded to 0 ns when the assumption was too slow (#593).
     // Doubling the batch until its own measured window clears MINIMUM_MEASURED_NANOS keeps the per-call average
-    // meaningful regardless of how fast the call or the runner turns out to be.
+    // meaningful regardless of how fast the call or the runner turns out to be. A single probe that clears the
+    // threshold is not trusted on its own: JIT (de)optimization, class loading or a safepoint on this thread can
+    // make one calibration window slow enough to clear it at a repeats count that is far too small once the call
+    // reaches steady-state speed, so the candidate repeats must clear the threshold twice in a row before it is
+    // accepted (#602).
     private static final long MINIMUM_MEASURED_NANOS = 50_000_000L; // a few 15.6 ms Windows ticks of margin
+
+    private static long measureCpuNanos(ThreadMXBean threadMXBean, Timed timed, int repeats) throws IOException {
+        long start = threadMXBean.getCurrentThreadCpuTime();
+        for (int j = 0; j < repeats; j++)
+            timed.run();
+        return threadMXBean.getCurrentThreadCpuTime() - start;
+    }
 
     private static long fastest(Timed timed) throws IOException {
         ThreadMXBean threadMXBean = ManagementFactory.getThreadMXBean();
@@ -1081,22 +1092,17 @@ public class GarminMapSource6FormatTest {
 
         int repeats = 1;
         while (cpuTimeAvailable) {
-            long start = threadMXBean.getCurrentThreadCpuTime();
-            for (int j = 0; j < repeats; j++)
-                timed.run();
-            long elapsed = threadMXBean.getCurrentThreadCpuTime() - start;
-            if (elapsed >= MINIMUM_MEASURED_NANOS || repeats >= 1 << 20)
+            if (repeats >= 1 << 20)
+                break;
+            long elapsed = measureCpuNanos(threadMXBean, timed, repeats);
+            if (elapsed >= MINIMUM_MEASURED_NANOS && measureCpuNanos(threadMXBean, timed, repeats) >= MINIMUM_MEASURED_NANOS)
                 break;
             repeats *= 2;
         }
 
         long fastest = Long.MAX_VALUE;
-        for (int i = 0; i < 5; i++) {
-            long start = threadMXBean.getCurrentThreadCpuTime();
-            for (int j = 0; j < repeats; j++)
-                timed.run();
-            fastest = Math.min(fastest, (threadMXBean.getCurrentThreadCpuTime() - start) / repeats);
-        }
+        for (int i = 0; i < 5; i++)
+            fastest = Math.min(fastest, measureCpuNanos(threadMXBean, timed, repeats) / repeats);
         return fastest;
     }
 
