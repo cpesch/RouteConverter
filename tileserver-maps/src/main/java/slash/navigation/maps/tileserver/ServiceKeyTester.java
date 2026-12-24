@@ -25,6 +25,7 @@ import org.xml.sax.SAXParseException;
 import org.xml.sax.helpers.DefaultHandler;
 import slash.common.helpers.SecureXml;
 import slash.navigation.maps.tileserver.ApiKeyTester.Fetcher;
+import slash.navigation.maps.tileserver.ApiKeyTester.GooglePoster;
 import slash.navigation.maps.tileserver.ApiKeyTester.HttpFetcher;
 import slash.navigation.maps.tileserver.ApiKeyTester.Response;
 import slash.navigation.maps.tileserver.ApiKeyTester.Result;
@@ -35,6 +36,8 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static slash.common.io.Transfer.trim;
@@ -42,30 +45,39 @@ import static slash.navigation.maps.tileserver.ApiKeyTester.classify;
 import static slash.navigation.maps.tileserver.ApiKeyTester.logResult;
 
 /**
- * Checks the Google API key and the GeoNames user name, which look up elevations and addresses. Both services
+ * Checks the Google API key and the GeoNames user name, which look up elevations and addresses and calculate routes. Both services
  * report a wrong key within the XML of an otherwise successful response, unlike the map providers that
- * {@link ApiKeyTester} checks.
+ * {@link ApiKeyTester} checks and unlike Google's Routes and Roads APIs, which report it as HTTP status.
  *
  * @author Christian Pesch
  */
 
 public final class ServiceKeyTester {
     private static final String POSITION = "52.52,13.405";
+    private static final String ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes";
+    private static final String ROADS_URL = "https://roads.googleapis.com/v1/nearestRoads?points=";
+    private static final String ROUTES_REQUEST = """
+            {"origin": {"location": {"latLng": {"latitude": 52.52, "longitude": 13.405}}},
+             "destination": {"location": {"latLng": {"latitude": 52.521, "longitude": 13.41}}},
+             "travelMode": "DRIVE"}""";
+    // the first message is the one of the error, followed by those of its details
+    private static final Pattern JSON_MESSAGE = Pattern.compile("\"message\"\\s*:\\s*\"([^\"\\\\]+)\"");
 
     private ServiceKeyTester() {
     }
 
     /**
      * Tests the key over the network; blocks, so never call it on the EDT. A Google key can be valid for only some
-     * of the APIs, so this asks both that the options name and returns the first failure.
+     * of the APIs, so this asks all that RouteConverter uses and returns the first failure.
      *
      * @param apiUrl the scheme and host of the Google Maps API
      */
     public static Result testGoogle(String apiUrl, String key) {
-        return testGoogle(apiUrl, key, new HttpFetcher());
+        HttpFetcher fetcher = new HttpFetcher();
+        return testGoogle(apiUrl, key, fetcher, fetcher);
     }
 
-    static Result testGoogle(String apiUrl, String key, Fetcher fetcher) {
+    static Result testGoogle(String apiUrl, String key, Fetcher fetcher, GooglePoster poster) {
         String suffix = "&key=" + URLEncoder.encode(key, UTF_8);
         Result result = null;
         for (String request : List.of("elevation/xml?locations=", "geocode/xml?latlng=")) {
@@ -75,6 +87,10 @@ public final class ServiceKeyTester {
             if (result.status() != Status.OK)
                 break;
         }
+        if (result.status() == Status.OK)
+            result = fetch(key, () -> poster.post(ROUTES_URL, key, "routes.distanceMeters", ROUTES_REQUEST), response -> classifyJson("routes", response));
+        if (result.status() == Status.OK)
+            result = fetch(ROADS_URL + POSITION + suffix, key, fetcher, response -> classifyJson("roads", response));
         logResult("google", result);
         return result;
     }
@@ -97,9 +113,17 @@ public final class ServiceKeyTester {
         Result classify(Response response);
     }
 
+    private interface Request {
+        Response execute() throws IOException, InterruptedException;
+    }
+
     private static Result fetch(String url, String key, Fetcher fetcher, Classifier classifier) {
+        return fetch(key, () -> fetcher.fetch(url, null), classifier);
+    }
+
+    private static Result fetch(String key, Request request, Classifier classifier) {
         try {
-            Result result = classifier.classify(fetcher.fetch(url, null));
+            Result result = classifier.classify(request.execute());
             return new Result(result.status(), result.statusCode(), withoutKey(result.message(), key));
         } catch (IOException e) {
             return new Result(Status.NETWORK_ERROR, -1);
@@ -132,6 +156,14 @@ public final class ServiceKeyTester {
             case "OVER_QUERY_LIMIT", "OVER_DAILY_LIMIT" -> new Result(Status.OVER_QUOTA, response.statusCode(), message);
             default -> new Result(Status.ERROR, response.statusCode(), message);
         };
+    }
+
+    static Result classifyJson(String apiType, Response response) {
+        if (response.statusCode() == 200)
+            return new Result(Status.OK, 200);
+        Result result = classifyHttp(apiType + ": ", response);
+        Matcher matcher = JSON_MESSAGE.matcher(new String(response.body(), UTF_8));
+        return matcher.find() ? new Result(result.status(), result.statusCode(), apiType + ": " + matcher.group(1)) : result;
     }
 
     // the codes are listed at https://www.geonames.org/export/webservice-exception.html

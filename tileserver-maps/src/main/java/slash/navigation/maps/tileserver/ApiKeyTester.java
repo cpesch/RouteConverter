@@ -23,6 +23,7 @@ import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -77,6 +78,13 @@ public final class ApiKeyTester {
      */
     interface Fetcher {
         Response fetch(String url, String authorization) throws IOException, InterruptedException;
+    }
+
+    /**
+     * Posts JSON to a Google API that takes the key as header.
+     */
+    interface GooglePoster {
+        Response post(String url, String key, String fieldMask, String json) throws IOException, InterruptedException;
     }
 
     private ApiKeyTester() {
@@ -174,8 +182,36 @@ public final class ApiKeyTester {
     }
 
     // HttpURLConnection, since the Java that is bundled with RouteConverter has no java.net.http module
-    static class HttpFetcher implements Fetcher {
+    static class HttpFetcher implements Fetcher, GooglePoster {
         public Response fetch(String url, String authorization) throws IOException {
+            return execute(url, connection -> {
+                if (authorization != null) {
+                    connection.setRequestProperty(AUTHORIZATION_HEADER, authorization);
+                    // a redirect must not carry the key to another host
+                    connection.setInstanceFollowRedirects(false);
+                }
+            });
+        }
+
+        public Response post(String url, String key, String fieldMask, String json) throws IOException {
+            return execute(url, connection -> {
+                connection.setRequestMethod("POST");
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("Content-Type", "application/json");
+                connection.setRequestProperty("X-Goog-Api-Key", key);
+                connection.setRequestProperty("X-Goog-FieldMask", fieldMask);
+                connection.setDoOutput(true);
+                try (OutputStream body = connection.getOutputStream()) {
+                    body.write(json.getBytes(StandardCharsets.UTF_8));
+                }
+            });
+        }
+
+        private interface Preparation {
+            void prepare(HttpURLConnection connection) throws IOException;
+        }
+
+        private Response execute(String url, Preparation preparation) throws IOException {
             HttpURLConnection connection;
             try {
                 connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
@@ -188,11 +224,7 @@ public final class ApiKeyTester {
                 connection.setReadTimeout(TIMEOUT);
                 connection.setUseCaches(false);
                 connection.setRequestProperty("User-Agent", userAgent());
-                if (authorization != null) {
-                    connection.setRequestProperty(AUTHORIZATION_HEADER, authorization);
-                    // a redirect must not carry the key to another host
-                    connection.setInstanceFollowRedirects(false);
-                }
+                preparation.prepare(connection);
                 int statusCode = connection.getResponseCode();
                 try (InputStream body = statusCode < 400 ? connection.getInputStream() : connection.getErrorStream()) {
                     // there is no error stream when the server sends no body
