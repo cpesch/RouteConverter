@@ -48,6 +48,7 @@ import static javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT;
 import static javax.swing.KeyStroke.getKeyStroke;
 import static slash.common.helpers.ExceptionHelper.getLocalizedMessage;
 import static slash.common.io.Transfer.trim;
+import static slash.navigation.converter.gui.helpers.ExternalPrograms.startBrowserForPasswordReset;
 import static slash.navigation.converter.gui.helpers.ExternalPrograms.startBrowserForTerms;
 import static slash.navigation.gui.helpers.JMenuHelper.setMnemonic;
 import static slash.navigation.gui.helpers.WindowHelper.showError;
@@ -69,6 +70,7 @@ public class LoginDialog extends SimpleDialog {
 
     private JTextField textFieldLogin;
     private JPasswordField passwordLogin;
+    private JLabel labelForgotPassword;
     private JButton buttonLogin;
     private JButton buttonCancel;
 
@@ -108,6 +110,13 @@ public class LoginDialog extends SimpleDialog {
         buttonCancel.addActionListener(new DialogAction(this) {
             public void run() {
                 cancel();
+            }
+        });
+
+        labelForgotPassword.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        labelForgotPassword.addMouseListener(new MouseAdapter() {
+            public void mouseClicked(MouseEvent me) {
+                startBrowserForPasswordReset(LoginDialog.this);
             }
         });
 
@@ -290,7 +299,7 @@ public class LoginDialog extends SimpleDialog {
                 new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, new Dimension(300, 290), null, 0, false));
         final JPanel panel1 = new JPanel();
-        panel1.setLayout(new GridLayoutManager(5, 2, new Insets(10, 10, 10, 10), -1, -1));
+        panel1.setLayout(new GridLayoutManager(6, 2, new Insets(10, 10, 10, 10), -1, -1));
         tabbedPane.addTab(this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "login"), panel1);
         final JLabel label1 = new JLabel();
         this.$$$loadLabelText$$$(label1,
@@ -314,7 +323,7 @@ public class LoginDialog extends SimpleDialog {
         final JPanel panel2 = new JPanel();
         panel2.setLayout(new GridLayoutManager(1, 4, new Insets(0, 0, 0, 0), -1, -1));
         panel1.add(panel2,
-                new GridConstraints(4, 0, 1, 2, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH, GridConstraints.SIZEPOLICY_FIXED,
+                new GridConstraints(5, 0, 1, 2, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         buttonCancel = new JButton();
         this.$$$loadButtonText$$$(buttonCancel, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "cancel"));
@@ -338,8 +347,14 @@ public class LoginDialog extends SimpleDialog {
         panel1.add(label3,
                 new GridConstraints(0, 0, 1, 2, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        labelForgotPassword = new JLabel();
+        this.$$$loadLabelText$$$(labelForgotPassword,
+                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "forgot-password"));
+        panel1.add(labelForgotPassword, new GridConstraints(3, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
+                null, 0, false));
         final Spacer spacer2 = new Spacer();
-        panel1.add(spacer2, new GridConstraints(3, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_VERTICAL, 1,
+        panel1.add(spacer2, new GridConstraints(4, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_VERTICAL, 1,
                 GridConstraints.SIZEPOLICY_WANT_GROW, null, null, null, 0, false));
         final JPanel panel3 = new JPanel();
         panel3.setLayout(new GridLayoutManager(11, 2, new Insets(10, 10, 10, 10), -1, -1));

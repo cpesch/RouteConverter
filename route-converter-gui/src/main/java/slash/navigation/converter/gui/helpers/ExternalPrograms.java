@@ -46,6 +46,8 @@ public class ExternalPrograms {
     private static final String PAYPAL_BUTTON_ID_EN = "84383W9CS6E36";
     private static final String PAYPAL_BUTTON_ID_DE = "YB3425JVDT8MN";
 
+    public static final String PASSWORD_RESET_URL = "https://api.routeconverter.com/password-reset/";
+
     private ExternalPrograms() {
     }
 
@@ -63,6 +65,10 @@ public class ExternalPrograms {
 
     public static void startBrowserForTerms(Window window) {
         startBrowser(window, resolveDomain(getDefault()) + "/terms/");
+    }
+
+    public static void startBrowserForPasswordReset(Window window) {
+        startBrowser(window, PASSWORD_RESET_URL);
     }
 
     public static void startBrowserForTranslation(Window window) {
