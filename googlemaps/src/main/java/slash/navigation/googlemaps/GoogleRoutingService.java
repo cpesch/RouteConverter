@@ -216,7 +216,7 @@ public class GoogleRoutingService extends BaseRoutingService {
         try {
             // Double#toString may use the scientific notation
             String url = ROADS_URL + String.format(ROOT, "%.7f,%.7f", position.getLatitude(), position.getLongitude());
-            NavigationPosition snapPosition = extractNearestPosition(position, jsonClient.get("roads", url));
+            NavigationPosition snapPosition = extractNearestPosition(position, jsonClient.get("roads", url, null));
             log.info("Found snapping position " + snapPosition + " for " + position);
             return snapPosition;
         } catch (IOException e) {

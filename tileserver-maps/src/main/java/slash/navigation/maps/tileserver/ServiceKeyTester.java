@@ -47,7 +47,7 @@ import static slash.navigation.maps.tileserver.ApiKeyTester.logResult;
 /**
  * Checks the Google API key and the GeoNames user name, which look up elevations and addresses and calculate routes. Both services
  * report a wrong key within the XML of an otherwise successful response, unlike the map providers that
- * {@link ApiKeyTester} checks and unlike Google's Routes and Roads APIs, which report it as HTTP status.
+ * {@link ApiKeyTester} checks and unlike Google's Routes, Roads and Places APIs, which report it as HTTP status.
  *
  * @author Christian Pesch
  */
@@ -56,6 +56,8 @@ public final class ServiceKeyTester {
     private static final String POSITION = "52.52,13.405";
     private static final String ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes";
     private static final String ROADS_URL = "https://roads.googleapis.com/v1/nearestRoads?points=";
+    // the example of Google's documentation; asking for nothing but the id is free
+    private static final String PLACES_URL = "https://places.googleapis.com/v1/places/ChIJN1t_tDeuEmsRUsoyG83frY4?fields=id";
     private static final String ROUTES_REQUEST = """
             {"origin": {"location": {"latLng": {"latitude": 52.52, "longitude": 13.405}}},
              "destination": {"location": {"latLng": {"latitude": 52.521, "longitude": 13.41}}},
@@ -91,6 +93,8 @@ public final class ServiceKeyTester {
             result = fetch(key, () -> poster.post(ROUTES_URL, key, "routes.distanceMeters", ROUTES_REQUEST), response -> classifyJson("routes", response));
         if (result.status() == Status.OK)
             result = fetch(key, () -> poster.get(ROADS_URL + POSITION, key), response -> classifyJson("roads", response));
+        if (result.status() == Status.OK)
+            result = fetch(key, () -> poster.get(PLACES_URL, key), ServiceKeyTester::classifyPlaces);
         logResult("google", result);
         return result;
     }
@@ -156,6 +160,11 @@ public final class ServiceKeyTester {
             case "OVER_QUERY_LIMIT", "OVER_DAILY_LIMIT" -> new Result(Status.OVER_QUOTA, response.statusCode(), message);
             default -> new Result(Status.ERROR, response.statusCode(), message);
         };
+    }
+
+    static Result classifyPlaces(Response response) {
+        // Google accepted the key even if it retires the place of the test one day
+        return response.statusCode() == 404 ? new Result(Status.OK, 404) : classifyJson("places", response);
     }
 
     static Result classifyJson(String apiType, Response response) {

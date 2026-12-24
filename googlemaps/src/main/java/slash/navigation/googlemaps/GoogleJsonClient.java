@@ -32,6 +32,7 @@ import slash.navigation.rest.Get;
 import slash.navigation.rest.Post;
 import slash.navigation.rest.exception.ServiceUnavailableException;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.function.Function;
 
@@ -54,7 +55,8 @@ class GoogleJsonClient {
 
     interface Transport {
         /**
-         * @param body the JSON to post, or null for a GET request, which has no field mask, either
+         * @param fieldMask the requested fields, or null for an API without field masks
+         * @param body      the JSON to post, or null for a GET request
          */
         Response execute(String url, String apiKey, String fieldMask, String body) throws IOException;
     }
@@ -76,6 +78,8 @@ class GoogleJsonClient {
         if (body == null) {
             Get get = new Get(url);
             get.setHeader(API_KEY_HEADER, apiKey);
+            if (fieldMask != null)
+                get.setHeader(FIELD_MASK_HEADER, fieldMask);
             get.setResponseTimeoutSeconds(GET_TIMEOUT_SECONDS);
             return get.execute(GoogleJsonClient::toResponse);
         }
@@ -92,16 +96,19 @@ class GoogleJsonClient {
     }
 
     /**
-     * Like {@link #post}, for the APIs that take their request as query.
+     * Like {@link #post}, for the APIs that take their request as URL.
+     *
+     * @param fieldMask null for an API without field masks
      */
-    JsonNode get(String apiType, String url) throws IOException {
-        return execute(apiType, url, null, null);
+    JsonNode get(String apiType, String url, String fieldMask) throws IOException {
+        return execute(apiType, url, fieldMask, null);
     }
 
     /**
      * @param apiType   the name under which the usage of the API key is counted
      * @param fieldMask the fields of the response; they also decide about the price of the request
      * @throws ServiceUnavailableException if Google rejects the API key or the quota is exceeded
+     * @throws FileNotFoundException       if Google does not know what the URL names, for example a place
      * @throws IOException                 if the request fails otherwise
      */
     JsonNode post(String apiType, String url, String fieldMask, JsonNode request) throws IOException {
@@ -117,6 +124,8 @@ class GoogleJsonClient {
         String reason = extractReason(response.statusCode(), body);
         if (isKeyOrQuotaProblem(response.statusCode(), reason))
             throw new ServiceUnavailableException(apiType, url, reason);
+        if (response.statusCode() == 404)
+            throw new FileNotFoundException("Google API " + apiType + " did not find it: " + reason);
         throw new IOException("Google API " + apiType + " failed: " + reason);
     }
 

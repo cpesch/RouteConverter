@@ -73,6 +73,8 @@ public class ServiceKeyTesterTest {
 
     private static final Response ROAD = response(200, "{\"snappedPoints\": [{\"placeId\": \"invented\"}]}");
 
+    private static final Response PLACE = response(200, "{\"id\": \"invented\"}");
+
     private static GooglePoster poster(Response response) {
         return new GooglePoster() {
             public Response post(String url, String key, String fieldMask, String json) {
@@ -93,6 +95,18 @@ public class ServiceKeyTesterTest {
         return ServiceKeyTester.testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("OK", null)), poster(response));
     }
 
+    private Result testPlaces(Response response) {
+        return ServiceKeyTester.testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("OK", null)), new GooglePoster() {
+            public Response post(String url, String key, String fieldMask, String json) {
+                return ROUTE;
+            }
+
+            public Response get(String url, String key) {
+                return url.contains("places") ? response : ROAD;
+            }
+        });
+    }
+
     private Result testRoads(Response response) {
         return ServiceKeyTester.testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("OK", null)), new GooglePoster() {
             public Response post(String url, String key, String fieldMask, String json) {
@@ -106,7 +120,7 @@ public class ServiceKeyTesterTest {
     }
 
     @Test
-    public void googleKeyIsSentToRoutesAndRoadsAsHeaderOnly() {
+    public void googleKeyIsSentToTheNewerApisAsHeaderOnly() {
         List<String> posts = new ArrayList<>();
         List<String> gets = new ArrayList<>();
         assertEquals(new Result(OK, 200), ServiceKeyTester.testGoogle(GOOGLE, KEY,
@@ -119,12 +133,13 @@ public class ServiceKeyTesterTest {
 
                     public Response get(String url, String key) {
                         gets.addAll(List.of(url, key));
-                        return ROAD;
+                        return url.contains("roads") ? ROAD : PLACE;
                     }
                 }));
         assertEquals(List.of("https://routes.googleapis.com/directions/v2:computeRoutes", KEY), posts);
         // the key must not show up in the URL, only as the second, header-carried argument
-        assertEquals(List.of("https://roads.googleapis.com/v1/nearestRoads?points=52.52,13.405", KEY), gets);
+        assertEquals(List.of("https://roads.googleapis.com/v1/nearestRoads?points=52.52,13.405", KEY,
+                "https://places.googleapis.com/v1/places/ChIJN1t_tDeuEmsRUsoyG83frY4?fields=id", KEY), gets);
     }
 
     @Test
@@ -148,6 +163,17 @@ public class ServiceKeyTesterTest {
     public void googleKeyWithoutRoadsApiNamesIt() {
         assertEquals(new Result(REJECTED, 403, "roads: Permission denied on the service."),
                 testRoads(response(403, "{\"error\": {\"message\": \"Permission denied on the service.\"}}")));
+    }
+
+    @Test
+    public void googleKeyWithoutPlacesApiNamesIt() {
+        assertEquals(new Result(REJECTED, 403, "places: Permission denied on the service."),
+                testPlaces(response(403, "{\"error\": {\"message\": \"Permission denied on the service.\"}}")));
+    }
+
+    @Test
+    public void googleKeyIsOkWhenThePlaceOfTheTestIsGone() {
+        assertEquals(OK, testPlaces(response(404, "{}")).status());
     }
 
     @Test
