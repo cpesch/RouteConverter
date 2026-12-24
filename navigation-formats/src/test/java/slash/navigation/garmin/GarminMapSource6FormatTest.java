@@ -1074,9 +1074,13 @@ public class GarminMapSource6FormatTest {
 
     private static long fastest(Timed timed) throws IOException {
         ThreadMXBean threadMXBean = ManagementFactory.getThreadMXBean();
+        // getCurrentThreadCpuTime() returns -1 when per-thread CPU time measurement is unsupported or
+        // disabled; elapsed would then always read as 0, doubling repeats to the 1<<20 cap every call
+        // instead of calibrating. Skip calibration and measure a single, unbatched call in that case.
+        boolean cpuTimeAvailable = threadMXBean.isCurrentThreadCpuTimeSupported() && threadMXBean.isThreadCpuTimeEnabled();
 
         int repeats = 1;
-        while (true) {
+        while (cpuTimeAvailable) {
             long start = threadMXBean.getCurrentThreadCpuTime();
             for (int j = 0; j < repeats; j++)
                 timed.run();
