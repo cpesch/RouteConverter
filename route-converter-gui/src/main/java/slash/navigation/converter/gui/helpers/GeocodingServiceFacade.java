@@ -122,6 +122,10 @@ public class GeocodingServiceFacade {
         return service.getAddressFor(position);
     }
 
+    public String getNameAndAddressFor(NavigationPosition position) throws IOException, ServiceUnavailableException {
+        return getGeocodingService().getNameAndAddressFor(position);
+    }
+
     public NavigationPosition getPositionFor(String address) throws IOException, ServiceUnavailableException {
         List<GeocodingResult> results = getPositionsFor(address);
         return results != null && !results.isEmpty() ? results.get(0).getPosition() : null;

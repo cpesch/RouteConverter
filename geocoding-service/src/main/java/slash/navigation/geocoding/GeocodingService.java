@@ -72,4 +72,15 @@ public interface GeocodingService {
      * @throws IOException if the request fails
      */
     String getAddressFor(NavigationPosition position) throws IOException, ServiceUnavailableException;
+
+    /**
+     * Retrieves the name of the place at a given {@link NavigationPosition} and its address, if the user asks for it.
+     * @param position the {@link NavigationPosition} to look up
+     * @return "name; address" or only the address if the service does not know a place there or does not know names
+     * @throws ServiceUnavailableException if the service is overloaded
+     * @throws IOException if the request fails
+     */
+    default String getNameAndAddressFor(NavigationPosition position) throws IOException, ServiceUnavailableException {
+        return getAddressFor(position);
+    }
 }

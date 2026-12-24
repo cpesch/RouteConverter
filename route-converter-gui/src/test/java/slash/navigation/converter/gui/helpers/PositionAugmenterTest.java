@@ -317,4 +317,54 @@ public class PositionAugmenterTest {
         assertEquals(1.0, PositionAugmenter.findCoordinates(place("Cafe Alpha", null), facade(null, null)).getLongitude());
         assertEquals(asList("Cafe Alpha"), requests);
     }
+
+    private static GeocodingService service(boolean usedByAutomatic) {
+        return new BaseGeocodingService() {
+            public String getName() {
+                return "Test";
+            }
+
+            public boolean isDownload() {
+                return false;
+            }
+
+            public boolean isOverQueryLimit() {
+                return false;
+            }
+
+            public boolean isUsedByAutomatic() {
+                return usedByAutomatic;
+            }
+
+            public List<GeocodingResult> getPositionsFor(String address) {
+                return List.of();
+            }
+
+            public String getAddressFor(NavigationPosition position) {
+                return "Beispielweg 1, Berlin";
+            }
+        };
+    }
+
+    @Test
+    public void testConfirmationIsRequiredOnlyForManyRequestsThatCostMoney() {
+        assertFalse(PositionAugmenter.isConfirmationRequired(service(false), 100));
+        assertTrue(PositionAugmenter.isConfirmationRequired(service(false), 101));
+        assertFalse(PositionAugmenter.isConfirmationRequired(service(true), 5000));
+    }
+
+    @Test
+    public void testCountRequestsIgnoresPositionsWithoutCoordinates() {
+        a.setLongitude(13.25);
+        a.setLatitude(52.5);
+        c.setLongitude(13.5);
+        c.setLatitude(52.5);
+        assertEquals(2, PositionAugmenter.countRequests(model, new int[]{0, 1, 2, 3}));
+        assertEquals(0, PositionAugmenter.countRequests(model, new int[]{1}));
+    }
+
+    @Test
+    public void testServicesWithoutNamesReturnTheAddress() throws Exception {
+        assertEquals("Beispielweg 1, Berlin", service(true).getNameAndAddressFor(a));
+    }
 }

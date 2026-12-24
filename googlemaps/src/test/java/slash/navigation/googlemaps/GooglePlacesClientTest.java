@@ -103,6 +103,23 @@ public class GooglePlacesClientTest {
     }
 
     @Test
+    public void nearbyPlaceHasNameAndAddress() throws IOException {
+        assertEquals("Cafe Alpha; Beispielweg 1, Berlin", client(200, "{\"places\": [{\"displayName\": {\"text\": \"Cafe Alpha\"}," +
+                " \"formattedAddress\": \"Beispielweg 1, Berlin\"}]}").getNearbyPlace(13.25, 52.5));
+        assertEquals(Arrays.asList("https://places.googleapis.com/v1/places:searchNearby", KEY,
+                "places.displayName,places.formattedAddress"), requests.subList(0, 3));
+        String body = requests.get(3);
+        assertTrue(body.startsWith("{\"maxResultCount\":1,\"rankPreference\":\"DISTANCE\""), body);
+        assertTrue(body.endsWith("\"locationRestriction\":{\"circle\":{\"center\":{\"latitude\":52.5,\"longitude\":13.25},\"radius\":20.0}}}"), body);
+    }
+
+    @Test
+    public void nothingNearbyIsNoPlace() throws IOException {
+        assertNull(client(200, "{}").getNearbyPlace(13.25, 52.5));
+        assertNull(client(200, "{\"places\": []}").getNearbyPlace(13.25, 52.5));
+    }
+
+    @Test
     public void searchWithoutMatchesIsEmpty() throws IOException {
         assertTrue(client(200, "{}").searchPlaces("nothing", null).isEmpty());
     }
