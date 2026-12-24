@@ -95,6 +95,14 @@ public class GooglePlacesClientTest {
     }
 
     @Test
+    public void nameIsOmittedOnlyIfTheAddressStartsWithItsWords() {
+        assertEquals("Berlin, Germany", GooglePlacesClient.asDescription("Berlin", "Berlin, Germany"));
+        assertEquals("Berlin", GooglePlacesClient.asDescription("Berlin", "Berlin"));
+        assertEquals("Beispielweg 1, Berlin", GooglePlacesClient.asDescription("Beispielweg", "Beispielweg 1, Berlin"));
+        assertEquals("Linden; Lindenstraße 5, Berlin", GooglePlacesClient.asDescription("Linden", "Lindenstraße 5, Berlin"));
+    }
+
+    @Test
     public void searchWithoutMatchesIsEmpty() throws IOException {
         assertTrue(client(200, "{}").searchPlaces("nothing", null).isEmpty());
     }
