@@ -12,8 +12,10 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import nightly_classify  # noqa: E402
 import nightly_issue  # noqa: E402
 import nightly_triage  # noqa: E402
+from nightly_model import JobResult  # noqa: E402
 
 REPO = "owner/name"
 RUN_ID = 123
@@ -327,6 +329,37 @@ class PrereleaseInfraTest(unittest.TestCase):
         self.assertIn("Workflow: prerelease", content)
 
 
+class RunnerShortageTest(unittest.TestCase):
+    NOT_ACQUIRED = "The job was not acquired by Runner of type hosted even after multiple attempts"
+
+    def job_result(self, *messages, steps=()):
+        api = FakeApi(
+            {("GET", f"/repos/{REPO}/check-runs/1/annotations"): [{"message": message} for message in messages]}
+        )
+        data = {"id": 1, "name": "sign-mac / sign", "conclusion": "cancelled", "steps": list(steps)}
+        return nightly_triage._job_result(api, REPO, data), api
+
+    def test_job_without_runner_is_infra(self):
+        result, _ = self.job_result(self.NOT_ACQUIRED, "Due to capacity constraints, expect longer queue times.")
+        self.assertEqual(result.log, self.NOT_ACQUIRED)
+        findings = nightly_classify.classify("prerelease", [result], [result], {})
+        self.assertEqual([finding.klass for finding in findings], ["infra"])
+
+    def test_job_without_runner_is_infra_next_to_a_failed_job(self):
+        shortage, _ = self.job_result(self.NOT_ACQUIRED)
+        failed = JobResult(name="build", conclusion="failure", failed_step="Build", log="[ERROR] boom")
+        findings = nightly_classify.classify("prerelease", [failed, shortage], None, {})
+        self.assertEqual({f.jobs: f.klass for f in findings}[("sign-mac / sign",)], "infra")
+
+    def test_other_cancellation_keeps_its_empty_log(self):
+        result, _ = self.job_result("Canceling since a higher priority waiting request for prerelease exists")
+        self.assertEqual(result.log, "")
+
+    def test_cancelled_job_that_ran_is_not_looked_up(self):
+        result, api = self.job_result(self.NOT_ACQUIRED, steps=[{"name": "Set up job", "conclusion": "success"}])
+        self.assertEqual((result.log, api.calls), ("", []))
+
+
 class DryRunTest(unittest.TestCase):
     def test_dry_run_makes_no_write_calls_and_prints_lines(self):
         zipped = surefire_zip("slash.nav.FooTest", "testFoo")
@@ -618,6 +651,7 @@ class CancelledJobTest(unittest.TestCase):
                     job("Java 21", "failure", 1, failed=True), job("Java 25", "cancelled", 2)
                 ),
                 ("GET", f"/repos/{REPO}/actions/jobs/1/logs"): LOG,
+                ("GET", f"/repos/{REPO}/check-runs/2/annotations"): [{"message": "The operation was canceled."}],
                 ("GET", f"{RUN_PATH}/artifacts"): {"artifacts": []},
                 ("POST", f"{RUN_PATH}/rerun-failed-jobs"): {},
                 ("GET", f"{RUN_PATH}/attempts/2/jobs"): jobs_response(

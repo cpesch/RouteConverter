@@ -31,7 +31,7 @@ import nightly_decide
 import nightly_drift
 import nightly_issue
 import nightly_ledger
-from nightly_model import JobResult, TIMEOUT
+from nightly_model import JobResult, RUNNER_NOT_ACQUIRED, TIMEOUT
 
 DEFAULT_API_URL = "https://api.github.com"
 DEFAULT_POLL_TIMEOUT_S = 1500
@@ -153,6 +153,18 @@ def _workflow_name(run):
     return name
 
 
+def _runner_shortage(api, repo, job_id):
+    """The annotation of a job GitHub gave up queueing, else "".
+
+    Such a job is cancelled with no runner, no steps and no log, so its
+    annotations are the only trace. Any other annotation is dropped: a
+    fail-fast abort must keep its empty log (``_fail_fast_cancelled_names``).
+    """
+    annotations = api.request("GET", f"/repos/{repo}/check-runs/{job_id}/annotations") or []
+    messages = [annotation.get("message") or "" for annotation in annotations]
+    return "\n".join(message for message in messages if RUNNER_NOT_ACQUIRED in message)
+
+
 def _job_result(api, repo, job):
     conclusion = job.get("conclusion")
     failed_step = None
@@ -165,6 +177,8 @@ def _job_result(api, repo, job):
         payload = api.request("GET", f"/repos/{repo}/actions/jobs/{job['id']}/logs", raw=True)
         if payload:
             log = payload.decode("utf-8", "replace")
+    elif conclusion == "cancelled" and not job.get("steps"):
+        log = _runner_shortage(api, repo, job["id"])
     return JobResult(name=job["name"], conclusion=conclusion, failed_step=failed_step, log=log)
 
 
