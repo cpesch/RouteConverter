@@ -3,7 +3,7 @@ name: _sign-mac
 # Reusable workflow: consumes the unsigned {RouteConverterMac,TimeAlbumProMac}-
 # {x64,aarch64}-app.zip artefacts produced by _build-linux-mac.yml, code-signs
 # each RouteConverter.app / TimeAlbumPro.app with a Hardened Runtime on a
-# macos-latest runner, then (creds present) notarises + staples. Both products
+# macOS runner, then (creds present) notarises + staples. Both products
 # take the SAME loop — product parity is the point, so the day the MACOS_*
 # secrets land they flip to real signing together. Re-zips and uploads the
 # signed app zips under a name that does NOT match the caller's
@@ -58,7 +58,12 @@ on:
 
 jobs:
   sign:
-    runs-on: macos-latest
+    # Intel on purpose: macos-latest is arm64, and GitHub ran short of those
+    # runners in 2026-12. 5 of 8 sign jobs between 12-22 and 12-24 were cancelled
+    # after 15 min in the queue ("not acquired by Runner of type hosted"), and
+    # each one blocked the publish (cpesch/RouteConverter#594). codesign and
+    # notarytool handle both architectures on either host.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
 

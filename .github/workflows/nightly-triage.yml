@@ -32,6 +32,7 @@ on:
 
 permissions:
   contents: read
+  checks: read # annotations of a job no runner picked up
   issues: write
   actions: write
   pull-requests: write
