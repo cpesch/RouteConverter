@@ -128,7 +128,13 @@ class GooglePlacesClient {
     static String asDescription(String name, String address) {
         if (name == null || address == null)
             return name != null ? name : address;
-        return address.startsWith(name) ? address : name + "; " + address;
+        return startsWithWords(address, name) ? address : name + "; " + address;
+    }
+
+    // "Linden" is no part of "Lindenstraße 5"
+    private static boolean startsWithWords(String text, String words) {
+        return text.startsWith(words) &&
+                (text.length() == words.length() || !Character.isLetterOrDigit(text.codePointAt(words.length())));
     }
 
     private static String getText(JsonNode node) {
