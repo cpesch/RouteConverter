@@ -74,7 +74,15 @@ public class ServiceKeyTesterTest {
     private static final Response ROAD = response(200, "{\"snappedPoints\": [{\"placeId\": \"invented\"}]}");
 
     private static GooglePoster poster(Response response) {
-        return (url, key, fieldMask, json) -> response;
+        return new GooglePoster() {
+            public Response post(String url, String key, String fieldMask, String json) {
+                return response;
+            }
+
+            public Response get(String url, String key) {
+                return response;
+            }
+        };
     }
 
     private static Result testGoogle(String apiUrl, String key, Fetcher fetcher) {
@@ -85,16 +93,38 @@ public class ServiceKeyTesterTest {
         return ServiceKeyTester.testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("OK", null)), poster(response));
     }
 
+    private Result testRoads(Response response) {
+        return ServiceKeyTester.testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("OK", null)), new GooglePoster() {
+            public Response post(String url, String key, String fieldMask, String json) {
+                return ROUTE;
+            }
+
+            public Response get(String url, String key) {
+                return response;
+            }
+        });
+    }
+
     @Test
-    public void googleKeyIsSentToRoutesAsHeaderOnly() {
+    public void googleKeyIsSentToRoutesAndRoadsAsHeaderOnly() {
         List<String> posts = new ArrayList<>();
+        List<String> gets = new ArrayList<>();
         assertEquals(new Result(OK, 200), ServiceKeyTester.testGoogle(GOOGLE, KEY,
-                fetcher(google("OK", null), google("OK", null), ROAD), (url, key, fieldMask, json) -> {
-                    posts.addAll(List.of(url, key));
-                    assertFalse(json.contains(KEY));
-                    return ROUTE;
+                fetcher(google("OK", null), google("OK", null)), new GooglePoster() {
+                    public Response post(String url, String key, String fieldMask, String json) {
+                        posts.addAll(List.of(url, key));
+                        assertFalse(json.contains(KEY));
+                        return ROUTE;
+                    }
+
+                    public Response get(String url, String key) {
+                        gets.addAll(List.of(url, key));
+                        return ROAD;
+                    }
                 }));
         assertEquals(List.of("https://routes.googleapis.com/directions/v2:computeRoutes", KEY), posts);
+        // the key must not show up in the URL, only as the second, header-carried argument
+        assertEquals(List.of("https://roads.googleapis.com/v1/nearestRoads?points=52.52,13.405", KEY), gets);
     }
 
     @Test
@@ -117,17 +147,15 @@ public class ServiceKeyTesterTest {
     @Test
     public void googleKeyWithoutRoadsApiNamesIt() {
         assertEquals(new Result(REJECTED, 403, "roads: Permission denied on the service."),
-                testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("OK", null),
-                        response(403, "{\"error\": {\"message\": \"Permission denied on the service.\"}}"))));
+                testRoads(response(403, "{\"error\": {\"message\": \"Permission denied on the service.\"}}")));
     }
 
     @Test
     public void googleKeyIsOkWhenAllApisAcceptIt() {
-        assertEquals(new Result(OK, 200), testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("ZERO_RESULTS", null), ROAD)));
+        assertEquals(new Result(OK, 200), testGoogle(GOOGLE, KEY, fetcher(google("OK", null), google("ZERO_RESULTS", null))));
         assertEquals(List.of(
                 "https://maps.example.org/maps/api/elevation/xml?locations=52.52,13.405&key=fake%2Bkey",
-                "https://maps.example.org/maps/api/geocode/xml?latlng=52.52,13.405&key=fake%2Bkey",
-                "https://roads.googleapis.com/v1/nearestRoads?points=52.52,13.405&key=fake%2Bkey"), urls);
+                "https://maps.example.org/maps/api/geocode/xml?latlng=52.52,13.405&key=fake%2Bkey"), urls);
     }
 
     @Test

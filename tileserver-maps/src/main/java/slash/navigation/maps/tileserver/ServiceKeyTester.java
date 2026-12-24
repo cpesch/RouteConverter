@@ -90,7 +90,7 @@ public final class ServiceKeyTester {
         if (result.status() == Status.OK)
             result = fetch(key, () -> poster.post(ROUTES_URL, key, "routes.distanceMeters", ROUTES_REQUEST), response -> classifyJson("routes", response));
         if (result.status() == Status.OK)
-            result = fetch(ROADS_URL + POSITION + suffix, key, fetcher, response -> classifyJson("roads", response));
+            result = fetch(key, () -> poster.get(ROADS_URL + POSITION, key), response -> classifyJson("roads", response));
         logResult("google", result);
         return result;
     }

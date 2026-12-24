@@ -54,6 +54,8 @@ public final class ApiKeyTester {
     private static final int TIMEOUT = 15 * 1000;
     private static final String APIKEY_PLACEHOLDER = "#{apikey}";
     private static final String AUTHORIZATION_HEADER = "Authorization";
+    // the header Google's Routes and Roads APIs take the key as, see GoogleJsonClient
+    private static final String GOOGLE_API_KEY_HEADER = "X-Goog-Api-Key";
 
     public enum Status {OK, REJECTED, NOT_ACCEPTED, OVER_QUOTA, NETWORK_ERROR, ERROR}
 
@@ -81,10 +83,12 @@ public final class ApiKeyTester {
     }
 
     /**
-     * Posts JSON to a Google API that takes the key as header.
+     * Talks to a Google API that takes the key as header, never as query parameter.
      */
     interface GooglePoster {
         Response post(String url, String key, String fieldMask, String json) throws IOException, InterruptedException;
+
+        Response get(String url, String key) throws IOException, InterruptedException;
     }
 
     private ApiKeyTester() {
@@ -198,12 +202,19 @@ public final class ApiKeyTester {
                 connection.setRequestMethod("POST");
                 connection.setInstanceFollowRedirects(false);
                 connection.setRequestProperty("Content-Type", "application/json");
-                connection.setRequestProperty("X-Goog-Api-Key", key);
+                connection.setRequestProperty(GOOGLE_API_KEY_HEADER, key);
                 connection.setRequestProperty("X-Goog-FieldMask", fieldMask);
                 connection.setDoOutput(true);
                 try (OutputStream body = connection.getOutputStream()) {
                     body.write(json.getBytes(StandardCharsets.UTF_8));
                 }
+            });
+        }
+
+        public Response get(String url, String key) throws IOException {
+            return execute(url, connection -> {
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty(GOOGLE_API_KEY_HEADER, key);
             });
         }
 
