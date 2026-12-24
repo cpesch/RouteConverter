@@ -133,6 +133,7 @@ public class AutomaticGeocodingService extends BaseGeocodingService {
     private GeocodingService[] sortByBestEffort(List<GeocodingService> geocodingServices) {
         List<GeocodingService> toSort = new ArrayList<>(geocodingServices);
         toSort.remove(this);
+        toSort.removeIf(service -> !service.isUsedByAutomatic());
 
         GeocodingService[] result = toSort.toArray(new GeocodingService[0]);
         sort(result, new GeocodingServicePriorityComparator());
