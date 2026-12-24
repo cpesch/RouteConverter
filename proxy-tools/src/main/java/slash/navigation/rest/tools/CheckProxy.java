@@ -127,6 +127,9 @@ public class CheckProxy {
         return proxyList;
     }
 
+    // httpclient5 5.7 deprecated BasicHttpClientResponseHandler without a direct stable replacement yet;
+    // suppressed pending a future httpclient5 migration
+    @SuppressWarnings("deprecation")
     private void apacheCommonsHttpRequest(URI uri, Proxy proxy, String userName, char[] password) throws IOException {
         HttpClientBuilder clientBuilder = HttpClientBuilder.create();
         if (proxy != NO_PROXY && !proxy.type().equals(DIRECT)) {
