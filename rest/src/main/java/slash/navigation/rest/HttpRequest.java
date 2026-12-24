@@ -33,7 +33,6 @@ import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.core5.http.*;
 import org.apache.hc.core5.http.io.HttpClientResponseHandler;
-import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.http.message.BasicClassicHttpResponse;
 
 import java.io.IOException;
@@ -201,13 +200,9 @@ public abstract class HttpRequest {
 
     public String executeAsString() throws IOException {
         String body = execute(response -> {
-            try {
-                HttpEntity entity = response.getEntity();
-                // HEAD requests don't have a body
-                return entity != null ? EntityUtils.toString(entity, ISO_8859_1) : null;
-            } catch (ParseException e) {
-                throw new IOException(e);
-            }
+            HttpEntity entity = response.getEntity();
+            // HEAD requests don't have a body
+            return entity != null ? new String(entity.getContent().readAllBytes(), ISO_8859_1) : null;
         });
         if (!isSuccessful() && body != null)
             log.warning(format("Body of %s is not null: %s", withoutQuery(getURI()), body));
