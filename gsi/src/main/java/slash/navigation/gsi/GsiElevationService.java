@@ -215,6 +215,9 @@ public class GsiElevationService implements ElevationService {
         }
     }
 
+    // httpclient5 5.7 deprecated EntityUtils#toByteArray(HttpEntity) in favor of the
+    // max-length-aware overload; GSI tiles are small, fixed-size PNGs, so no cap is needed
+    @SuppressWarnings("deprecation")
     private void downloadTile(Dataset dataset, int tileX, int tileY, File file) throws IOException {
         String url = createTileUrl(dataset, tileX, tileY);
         Get get = new Get(url);
