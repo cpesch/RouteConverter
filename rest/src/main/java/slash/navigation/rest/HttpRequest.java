@@ -44,6 +44,7 @@ import java.util.logging.Logger;
 import static java.lang.String.format;
 import static java.net.Proxy.NO_PROXY;
 import static java.net.Proxy.Type.HTTP;
+import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.apache.hc.core5.http.HttpStatus.*;
@@ -66,6 +67,9 @@ public abstract class HttpRequest {
     private ClassicHttpResponse response;
     private final RequestConfig.Builder requestConfigBuilder = RequestConfig.custom();
 
+    // httpclient5 5.7 deprecated DefaultHttpRequestRetryStrategy and HttpClientBuilder#setRetryStrategy
+    // without offering a replacement for disabling retries; revisit on the next httpclient5 bump
+    @SuppressWarnings("deprecation")
     HttpRequest(HttpUriRequestBase method) {
         this.log = Logger.getLogger(getClass().getName());
         requestConfigBuilder.setConnectionRequestTimeout(15, SECONDS);
@@ -200,7 +204,7 @@ public abstract class HttpRequest {
             try {
                 HttpEntity entity = response.getEntity();
                 // HEAD requests don't have a body
-                return entity != null ? EntityUtils.toString(entity) : null;
+                return entity != null ? EntityUtils.toString(entity, ISO_8859_1) : null;
             } catch (ParseException e) {
                 throw new IOException(e);
             }

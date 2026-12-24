@@ -19,7 +19,6 @@
 */
 package slash.navigation.rest;
 
-import org.apache.hc.client5.http.classic.methods.HttpDelete;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 
 /**
@@ -39,7 +38,7 @@ public class Delete extends MultipartRequest {
         }
 
         public String getMethod() {
-            return HttpDelete.METHOD_NAME;
+            return "DELETE";
         }
     }
 }

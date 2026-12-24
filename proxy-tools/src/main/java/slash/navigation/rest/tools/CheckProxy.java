@@ -28,6 +28,7 @@ import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
 import org.apache.hc.client5.http.impl.classic.BasicHttpClientResponseHandler;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
+import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.core5.http.HttpHost;
 
 import java.io.IOException;
@@ -129,6 +130,7 @@ public class CheckProxy {
 
     private void apacheCommonsHttpRequest(URI uri, Proxy proxy, String userName, char[] password) throws IOException {
         HttpClientBuilder clientBuilder = HttpClientBuilder.create();
+        HttpClientContext context = HttpClientContext.create();
         if (proxy != NO_PROXY && !proxy.type().equals(DIRECT)) {
             SocketAddress address = proxy.address();
             log.info("SocketAddress for proxy is " + address);
@@ -139,14 +141,14 @@ public class CheckProxy {
 
                 BasicCredentialsProvider credentialsProvider = new BasicCredentialsProvider();
                 credentialsProvider.setCredentials(new AuthScope(host), new UsernamePasswordCredentials(userName, password));
-                clientBuilder.setDefaultCredentialsProvider(credentialsProvider);
+                context.setCredentialsProvider(credentialsProvider);
                 log.info("Using credentials " + credentialsProvider);
             }
         }
 
         log.info(format("Apache Commons HTTP request to %s with proxy %s", uri, proxy));
         try(CloseableHttpClient httpClient = clientBuilder.build()) {
-            String response = httpClient.execute(new HttpGet(uri), new BasicHttpClientResponseHandler());
+            String response = httpClient.execute(new HttpGet(uri), context, new BasicHttpClientResponseHandler());
             log.info(format("Apache Commons HTTP code 2xx length %s", response.length()));
         } catch (SocketException e) {
             log.info(format("Failed to execute Apache Commons HTTP request %s with proxy %s: %s", uri, proxy, e));
