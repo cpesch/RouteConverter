@@ -18,6 +18,9 @@ CLASSES = ("flaky", "infra", "forward_compat", "deterministic")
 # re-run completes; distinct from ``None`` ("no re-run") and from a job list.
 TIMEOUT = object()
 
+# GitHub gave up queueing the job: no runner of the wanted label came free.
+RUNNER_NOT_ACQUIRED = "not acquired by Runner of type hosted"
+
 INFRA_PATTERNS = (
     re.compile(r"Could not transfer artifact"),
     re.compile(r"status code: 5\d\d"),
@@ -27,6 +30,7 @@ INFRA_PATTERNS = (
     re.compile(r"RATE_LIMITED"),
     re.compile(r"Unable to download"),
     re.compile(r"Unable to connect to source"),
+    re.compile(re.escape(RUNNER_NOT_ACQUIRED)),
 )
 
 
