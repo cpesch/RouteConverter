@@ -438,9 +438,12 @@ public class PositionAugmenter {
     private void addAddresses(final JTable positionsTable,
                               final PositionsModel positionsModel,
                               final int[] rows,
+                              final NearbyPositions nearbyPositions,
                               final OverwritePredicate predicate) {
         executeOperation(positionsTable, positionsModel, rows, true, predicate,
                 new Operation() {
+                    private final Map<NavigationPosition, String> descriptions = new IdentityHashMap<>();
+
                     public String getName() {
                         return "AddressPositionAugmenter";
                     }
@@ -453,7 +456,10 @@ public class PositionAugmenter {
                     }
 
                     public boolean run(int index, NavigationPosition position) throws Exception {
-                        String description = geocodingServiceFacade.getNameAndAddressFor(position);
+                        NavigationPosition representative = nearbyPositions.getRepresentative(position);
+                        if (!descriptions.containsKey(representative))
+                            descriptions.put(representative, geocodingServiceFacade.getNameAndAddressFor(representative));
+                        String description = descriptions.get(representative);
                         if (description != null)
                             positionsModel.edit(index, new PositionColumnValues(DESCRIPTION_COLUMN_INDEX, description), false, true);
                         return description != null;
@@ -468,20 +474,26 @@ public class PositionAugmenter {
 
     public void addAddresses() {
         int[] rows = positionsView.getSelectedRows();
-        if (rows.length > 0 && confirmRequests(rows))
-            addAddresses(positionsView, positionsModel, rows, COORDINATE_PREDICATE);
+        if (rows.length == 0)
+            return;
+
+        GeocodingService service = geocodingServiceFacade.getGeocodingService();
+        NearbyPositions nearbyPositions = groupPositions(service, positionsModel, rows);
+        if (confirmRequests(service, nearbyPositions))
+            addAddresses(positionsView, positionsModel, rows, nearbyPositions, COORDINATE_PREDICATE);
     }
 
-    private boolean confirmRequests(int[] rows) {
-        GeocodingService service = geocodingServiceFacade.getGeocodingService();
-        int requestCount = countRequests(positionsModel, rows);
-        return !isConfirmationRequired(service, requestCount) || showConfirm(frame,
-                MessageFormat.format(BaseRouteConverter.getBundle().getString("add-address-confirm-requests"), service.getName(), requestCount),
+    private boolean confirmRequests(GeocodingService service, NearbyPositions nearbyPositions) {
+        return !isConfirmationRequired(service, nearbyPositions.getGroupCount()) || showConfirm(frame,
+                MessageFormat.format(BaseRouteConverter.getBundle().getString("add-address-confirm-requests"),
+                        service.getName(), nearbyPositions.getGroupCount(), nearbyPositions.getPositionCount()),
                 frame.getTitle(), YES_NO_OPTION) == YES_OPTION;
     }
 
-    static int countRequests(PositionsModel positionsModel, int[] rows) {
-        return (int) stream(rows).filter(row -> COORDINATE_PREDICATE.shouldOverwrite(positionsModel.getPosition(row))).count();
+    // services that cost nothing are asked for every position, since this is more exact
+    static NearbyPositions groupPositions(GeocodingService service, PositionsModel positionsModel, int[] rows) {
+        return new NearbyPositions(service.isUsedByAutomatic() ? List.of() :
+                stream(rows).mapToObj(positionsModel::getPosition).filter(COORDINATE_PREDICATE::shouldOverwrite).toList());
     }
 
     // services that Automatic leaves out cost the user money per request

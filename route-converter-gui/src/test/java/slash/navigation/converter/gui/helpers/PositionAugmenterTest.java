@@ -46,6 +46,7 @@ import java.util.Map;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static slash.common.TestCase.calendar;
 
@@ -354,13 +355,18 @@ public class PositionAugmenterTest {
     }
 
     @Test
-    public void testCountRequestsIgnoresPositionsWithoutCoordinates() {
-        a.setLongitude(13.25);
-        a.setLatitude(52.5);
-        c.setLongitude(13.5);
-        c.setLatitude(52.5);
-        assertEquals(2, PositionAugmenter.countRequests(model, new int[]{0, 1, 2, 3}));
-        assertEquals(0, PositionAugmenter.countRequests(model, new int[]{1}));
+    public void testOnlyPositionsForServicesThatCostMoneyAreGrouped() {
+        for (GpxPosition position : asList(a, c)) {
+            position.setLongitude(13.25);
+            position.setLatitude(52.5);
+        }
+        NearbyPositions grouped = PositionAugmenter.groupPositions(service(false), model, new int[]{0, 1, 2, 3});
+        assertEquals(1, grouped.getGroupCount());
+        assertEquals(2, grouped.getPositionCount());
+
+        NearbyPositions separate = PositionAugmenter.groupPositions(service(true), model, new int[]{0, 1, 2, 3});
+        assertSame(a, separate.getRepresentative(a));
+        assertSame(c, separate.getRepresentative(c));
     }
 
     @Test
