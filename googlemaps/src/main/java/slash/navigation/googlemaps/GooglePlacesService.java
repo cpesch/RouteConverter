@@ -82,14 +82,24 @@ public class GooglePlacesService extends BaseGeocodingService {
         String text = trim(address);
         if (text == null)
             return emptyList();
-        if (!apiClient.hasApiKey())
-            throw new slash.navigation.rest.exception.ServiceUnavailableException(getName(), "https://places.googleapis.com/", "no Google API key");
+        checkApiKey();
         return asGeocodingResults(placesClient.searchPlaces(text, mapBoundingBox.get()), ATTRIBUTION);
     }
 
     public NavigationPosition getPositionForPlace(String identifier) throws IOException {
         String placeId = GooglePlaceId.fromHexPair(identifier);
         return placeId != null && apiClient.hasApiKey() ? placesClient.getPosition(placeId) : null;
+    }
+
+    private void checkApiKey() throws IOException {
+        if (!apiClient.hasApiKey())
+            throw new slash.navigation.rest.exception.ServiceUnavailableException(getName(), "https://places.googleapis.com/", "no Google API key");
+    }
+
+    public String getNameAndAddressFor(NavigationPosition position) throws IOException, ServiceUnavailableException {
+        checkApiKey();
+        String place = placesClient.getNearbyPlace(position.getLongitude(), position.getLatitude());
+        return place != null ? place : getAddressFor(position);
     }
 
     // the Places API would name the closest shop, and RouteConverter asks for every position that is inserted

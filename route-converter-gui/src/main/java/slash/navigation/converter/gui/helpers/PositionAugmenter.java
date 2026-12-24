@@ -29,6 +29,7 @@ import slash.navigation.common.NumberingStrategy;
 import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.converter.gui.models.PositionColumnValues;
 import slash.navigation.converter.gui.models.PositionsModel;
+import slash.navigation.geocoding.GeocodingService;
 import slash.navigation.gui.Application;
 import slash.navigation.gui.events.ContinousRange;
 import slash.navigation.gui.events.RangeOperation;
@@ -52,6 +53,10 @@ import static java.lang.Math.*;
 import static java.lang.String.format;
 import static java.lang.String.join;
 import static java.util.Arrays.asList;
+import static java.util.Arrays.stream;
+import static javax.swing.JOptionPane.YES_NO_OPTION;
+import static javax.swing.JOptionPane.YES_OPTION;
+import static slash.navigation.gui.helpers.WindowHelper.showConfirm;
 import static slash.navigation.gui.helpers.WindowHelper.showError;
 import static javax.swing.SwingUtilities.invokeLater;
 import static javax.swing.event.TableModelEvent.ALL_COLUMNS;
@@ -78,6 +83,8 @@ import static slash.navigation.gui.helpers.JTableHelper.scrollToPosition;
 
 public class PositionAugmenter {
     private static final Logger log = Logger.getLogger(PositionAugmenter.class.getName());
+
+    private static final int MAXIMUM_UNCONFIRMED_REQUESTS = 100;
 
     private final JFrame frame;
     private final JTable positionsView;
@@ -446,7 +453,7 @@ public class PositionAugmenter {
                     }
 
                     public boolean run(int index, NavigationPosition position) throws Exception {
-                        String description = geocodingServiceFacade.getAddressFor(position);
+                        String description = geocodingServiceFacade.getNameAndAddressFor(position);
                         if (description != null)
                             positionsModel.edit(index, new PositionColumnValues(DESCRIPTION_COLUMN_INDEX, description), false, true);
                         return description != null;
@@ -461,8 +468,25 @@ public class PositionAugmenter {
 
     public void addAddresses() {
         int[] rows = positionsView.getSelectedRows();
-        if (rows.length > 0)
+        if (rows.length > 0 && confirmRequests(rows))
             addAddresses(positionsView, positionsModel, rows, COORDINATE_PREDICATE);
+    }
+
+    private boolean confirmRequests(int[] rows) {
+        GeocodingService service = geocodingServiceFacade.getGeocodingService();
+        int requestCount = countRequests(positionsModel, rows);
+        return !isConfirmationRequired(service, requestCount) || showConfirm(frame,
+                MessageFormat.format(BaseRouteConverter.getBundle().getString("add-address-confirm-requests"), service.getName(), requestCount),
+                frame.getTitle(), YES_NO_OPTION) == YES_OPTION;
+    }
+
+    static int countRequests(PositionsModel positionsModel, int[] rows) {
+        return (int) stream(rows).filter(row -> COORDINATE_PREDICATE.shouldOverwrite(positionsModel.getPosition(row))).count();
+    }
+
+    // services that Automatic leaves out cost the user money per request
+    static boolean isConfirmationRequired(GeocodingService service, int requestCount) {
+        return !service.isUsedByAutomatic() && requestCount > MAXIMUM_UNCONFIRMED_REQUESTS;
     }
 
 

@@ -41,10 +41,14 @@ public class GooglePlacesServiceTest {
     private final List<String> urls = new ArrayList<>();
 
     private GooglePlacesService service(boolean hasApiKey) {
+        return service(hasApiKey, "{\"places\": [{\"displayName\": {\"text\": \"Cafe Alpha\"}, \"location\": {\"latitude\": 52.5, \"longitude\": 13.25}}],"
+                + " \"location\": {\"latitude\": 48.5, \"longitude\": 2.25}}");
+    }
+
+    private GooglePlacesService service(boolean hasApiKey, String response) {
         GooglePlacesClient placesClient = new GooglePlacesClient(new GoogleJsonClient((url, apiKey, fieldMask, body) -> {
             urls.add(url);
-            return new Response(200, "{\"places\": [{\"displayName\": {\"text\": \"Cafe Alpha\"}, \"location\": {\"latitude\": 52.5, \"longitude\": 13.25}}],"
-                    + " \"location\": {\"latitude\": 48.5, \"longitude\": 2.25}}");
+            return new Response(200, response);
         }, apiType -> "invented"));
         return new GooglePlacesService(new GoogleApiClient(() -> hasApiKey), placesClient, new BaseGeocodingService() {
             public String getName() {
@@ -97,6 +101,16 @@ public class GooglePlacesServiceTest {
         assertNull(service(false).getPositionForPlace("0x6b12ae37b47f5b37:0x8eaddfcd1b32ca52"));
         assertNull(service(true).getPositionForPlace("Cafe Alpha"));
         assertEquals(List.of(), urls);
+    }
+
+    @Test
+    public void nameAndAddressOfANearbyPlace() throws Exception {
+        NavigationPosition position = new SimpleNavigationPosition(13.25, 52.5);
+        assertEquals("Cafe Alpha; Beispielweg 2, Berlin", service(true, "{\"places\": [{\"displayName\": {\"text\": \"Cafe Alpha\"}," +
+                " \"formattedAddress\": \"Beispielweg 2, Berlin\"}]}").getNameAndAddressFor(position));
+        assertEquals("Beispielweg 1, Berlin", service(true, "{}").getNameAndAddressFor(position));
+        assertThrows(ServiceUnavailableException.class, () -> service(false).getNameAndAddressFor(position));
+        assertEquals(2, urls.size());
     }
 
     @Test

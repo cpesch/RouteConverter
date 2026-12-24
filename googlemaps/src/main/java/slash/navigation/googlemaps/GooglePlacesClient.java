@@ -52,6 +52,10 @@ class GooglePlacesClient {
     private static final String SEARCH_TEXT_URL = "https://places.googleapis.com/v1/places:searchText";
     private static final String SEARCH_FIELD_MASK = "places.displayName,places.formattedAddress,places.location,places.primaryType";
     private static final int MAXIMUM_SEARCH_RESULTS = 10;
+    private static final String SEARCH_NEARBY_URL = "https://places.googleapis.com/v1/places:searchNearby";
+    private static final String NEARBY_FIELD_MASK = "places.displayName,places.formattedAddress";
+    // farther away, a house would often get the name of the shop next door
+    private static final double NEARBY_RADIUS_METERS = 20.0;
     // names would put the request into a more expensive price category
     private static final String LOCATION_FIELD_MASK = "location";
 
@@ -88,9 +92,7 @@ class GooglePlacesClient {
         ObjectNode request = JsonNodeFactory.instance.objectNode();
         request.put("textQuery", text);
         request.put("pageSize", MAXIMUM_SEARCH_RESULTS);
-        String language = getLanguage(Locale.getDefault());
-        if (!language.isEmpty())
-            request.put("languageCode", language);
+        addLanguage(request);
         addLocationBias(request, near);
 
         List<CategorizedNavigationPosition> result = new ArrayList<>();
@@ -102,6 +104,28 @@ class GooglePlacesClient {
                         getText(place.path("primaryType"))));
         }
         return result;
+    }
+
+    /**
+     * @return name and address of the closest place, or null if there is none within a few meters
+     */
+    String getNearbyPlace(double longitude, double latitude) throws IOException {
+        ObjectNode request = JsonNodeFactory.instance.objectNode();
+        request.put("maxResultCount", 1);
+        request.put("rankPreference", "DISTANCE");
+        addLanguage(request);
+        ObjectNode circle = request.putObject("locationRestriction").putObject("circle");
+        circle.putObject("center").put("latitude", latitude).put("longitude", longitude);
+        circle.put("radius", NEARBY_RADIUS_METERS);
+
+        JsonNode place = jsonClient.post("places", SEARCH_NEARBY_URL, NEARBY_FIELD_MASK, request).path("places").path(0);
+        return asDescription(getText(place.path("displayName").path("text")), getText(place.path("formattedAddress")));
+    }
+
+    private static void addLanguage(ObjectNode request) {
+        String language = getLanguage(Locale.getDefault());
+        if (!language.isEmpty())
+            request.put("languageCode", language);
     }
 
     // Google rejects unknown languages and lists Norwegian as "no" only
