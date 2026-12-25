@@ -63,6 +63,14 @@ public interface MapView extends PositionsSelectionModel {
     void setCenter(NavigationPosition position);
     BoundingBox getBoundingBox();
 
+    /**
+     * @return the calculated ways that are drawn between two successive positions, each including both of them;
+     * positions between which no way is calculated (yet) are missing
+     */
+    default List<List<NavigationPosition>> getRoutedLegs() {
+        return List.of();
+    }
+
     void setSelectedPositions(List<NavigationPosition> selectedPositions);
     boolean isSupportsPrinting();
     void print(String title);

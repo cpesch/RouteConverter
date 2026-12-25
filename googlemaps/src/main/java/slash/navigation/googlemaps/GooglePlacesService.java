@@ -86,6 +86,18 @@ public class GooglePlacesService extends BaseGeocodingService {
         return asGeocodingResults(placesClient.searchPlaces(text, mapBoundingBox.get()), ATTRIBUTION);
     }
 
+    public boolean isSearchingAlongRoute() {
+        return true;
+    }
+
+    public List<GeocodingResult> getPositionsAlongRoute(String address, List<NavigationPosition> route) throws IOException {
+        String text = trim(address);
+        if (text == null)
+            return emptyList();
+        checkApiKey();
+        return asGeocodingResults(placesClient.searchPlacesAlongRoute(text, route), ATTRIBUTION);
+    }
+
     public NavigationPosition getPositionForPlace(String identifier) throws IOException {
         String placeId = GooglePlaceId.fromHexPair(identifier);
         return placeId != null && apiClient.hasApiKey() ? placesClient.getPosition(placeId) : null;

@@ -49,6 +49,10 @@ public class Polyline extends Layer {
         this.tileSize = tileSize;
     }
 
+    public List<LatLong> getLatLongs() {
+        return latLongs;
+    }
+
     @Override
     public void draw(BoundingBox boundingBox, byte zoomLevel, Canvas canvas, Point topLeftPoint, Rotation rotation) {
         long mapSize = getMapSize(zoomLevel, tileSize);

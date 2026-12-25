@@ -27,6 +27,7 @@ import slash.navigation.base.BaseNavigationPosition;
 import slash.navigation.base.BaseRoute;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.converter.gui.BaseRouteConverter;
+import slash.navigation.converter.gui.helpers.RoutePath;
 import slash.navigation.converter.gui.models.FindPlaceResultsModel;
 import slash.navigation.converter.gui.models.PositionsModel;
 import slash.navigation.converter.gui.renderer.AlternatingColorTableCellRenderer;
@@ -58,6 +59,7 @@ import java.util.ResourceBundle;
 
 import static java.awt.event.KeyEvent.*;
 import static java.lang.String.CASE_INSENSITIVE_ORDER;
+import static java.util.stream.IntStream.range;
 import static javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT;
 import static javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW;
 import static javax.swing.KeyStroke.getKeyStroke;
@@ -77,10 +79,12 @@ public class FindPlaceDialog extends SimpleDialog {
     private JPanel contentPane;
     private JTextField textFieldSearch;
     private JButton buttonSearchPositions;
+    private JCheckBox checkBoxAlongRoute;
     private JTable tableResult;
     private JButton buttonInsertPosition;
     private JButton buttonHelp;
     private final FindPlaceResultsModel tableModel = new FindPlaceResultsModel();
+    private boolean resultsAlongRoute;
 
     public FindPlaceDialog() {
         super(BaseRouteConverter.getInstance().getFrame(), "find-place");
@@ -92,10 +96,13 @@ public class FindPlaceDialog extends SimpleDialog {
 
         setMnemonic(buttonSearchPositions, "search-position-mnemonic");
         buttonSearchPositions.addActionListener(new DialogAction(this) {
-            public void run() throws IOException, ServiceUnavailableException {
+            public void run() throws IOException, ServiceUnavailableException, InterruptedException {
                 searchPositions();
             }
         });
+
+        setMnemonic(checkBoxAlongRoute, "search-along-route-mnemonic");
+        checkBoxAlongRoute.setToolTipText(BaseRouteConverter.getBundle().getString("search-along-route-tooltip"));
 
         setMnemonic(buttonInsertPosition, "insert-action-mnemonic");
         buttonInsertPosition.addActionListener(new DialogAction(this) {
@@ -109,6 +116,11 @@ public class FindPlaceDialog extends SimpleDialog {
             public void windowClosing(WindowEvent e) {
                 close();
             }
+
+            // the user might have changed the position list or the geocoding service in the meantime
+            public void windowActivated(WindowEvent e) {
+                handleRouteUpdate();
+            }
         });
 
         contentPane.registerKeyboardAction(new DialogAction(this) {
@@ -121,7 +133,7 @@ public class FindPlaceDialog extends SimpleDialog {
 
         textFieldSearch.setText(r.getFindPlacePreference());
         textFieldSearch.registerKeyboardAction(new DialogAction(this) {
-            public void run() throws IOException, ServiceUnavailableException {
+            public void run() throws IOException, ServiceUnavailableException, InterruptedException {
                 searchPositions();
             }
         }, getKeyStroke(VK_ENTER, 0), WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
@@ -191,7 +203,22 @@ public class FindPlaceDialog extends SimpleDialog {
             }
         }, getKeyStroke(VK_ADD, 0), WHEN_IN_FOCUSED_WINDOW);
 
+        handleRouteUpdate();
         handleSearchUpdate();
+    }
+
+    private List<NavigationPosition> getPositions() {
+        PositionsModel positionsModel = BaseRouteConverter.getInstance().getConvertPanel().getPositionsModel();
+        return range(0, positionsModel.getRowCount()).mapToObj(positionsModel::getPosition).toList();
+    }
+
+    private RoutePath createRoutePath() {
+        return new RoutePath(getPositions(), BaseRouteConverter.getInstance().getRoutedLegs());
+    }
+
+    private void handleRouteUpdate() {
+        checkBoxAlongRoute.setEnabled(BaseRouteConverter.getInstance().getGeocodingServiceFacade().getGeocodingService().isSearchingAlongRoute() &&
+                getPositions().stream().filter(NavigationPosition::hasCoordinates).limit(2).count() == 2);
     }
 
     private void handleSearchUpdate() {
@@ -207,11 +234,12 @@ public class FindPlaceDialog extends SimpleDialog {
         r.setCenter(asBoundingBox(positions).getCenter());
     }
 
-    private void searchPositions() throws IOException, ServiceUnavailableException {
+    private void searchPositions() throws IOException, ServiceUnavailableException, InterruptedException {
         BaseRouteConverter r = BaseRouteConverter.getInstance();
         String address = textFieldSearch.getText();
-        List<GeocodingResult> results = r.getGeocodingServiceFacade().getPositionsFor(address);
-        tableModel.setResults(results);
+        handleRouteUpdate();
+        resultsAlongRoute = checkBoxAlongRoute.isEnabled() && checkBoxAlongRoute.isSelected();
+        tableModel.setResults(resultsAlongRoute ? searchAlongRoute(address) : r.getGeocodingServiceFacade().getPositionsFor(address));
         if (tableModel.getRowCount() > 0) {
             tableResult.clearSelection();
             tableResult.scrollRectToVisible(tableResult.getCellRect(0, 0, true));
@@ -225,7 +253,28 @@ public class FindPlaceDialog extends SimpleDialog {
         savePreferences();
     }
 
+    private List<GeocodingResult> searchAlongRoute(String address) throws IOException, ServiceUnavailableException, InterruptedException {
+        RoutePath path = createRoutePath();
+        List<GeocodingResult> results = BaseRouteConverter.getInstance().getGeocodingServiceFacade().
+                getPositionsAlongRoute(address, path.simplify());
+        return path.sort(results, GeocodingResult::getPosition);
+    }
+
     private void insertPosition() {
+        RoutePath path = resultsAlongRoute ? createRoutePath() : null;
+        if (path != null && path.isRoute())
+            insertPositionsAlongRoute(path);
+        else
+            insertPositionsAfterSelectedRow();
+    }
+
+    private void insertPositionsAlongRoute(RoutePath path) {
+        // from the end of the route to its start, so that the rows of the remaining results stay the same
+        for (GeocodingResult result : path.sort(getSelectedResults(), GeocodingResult::getPosition).reversed())
+            insertPosition(path.getInsertRow(result.getPosition()), result.getPosition());
+    }
+
+    private void insertPositionsAfterSelectedRow() {
         BaseRouteConverter r = BaseRouteConverter.getInstance();
         PositionsModel positionsModel = r.getConvertPanel().getPositionsModel();
 
@@ -233,15 +282,18 @@ public class FindPlaceDialog extends SimpleDialog {
         int row = selectedRows.length > 0 ? selectedRows[0] : positionsModel.getRowCount();
         int insertRow = row > positionsModel.getRowCount() - 1 ? row : row + 1;
         List<GeocodingResult> selectedValues = getSelectedResults();
-        for (int i = selectedValues.size() - 1; i >= 0; i -= 1) {
-            NavigationPosition position = selectedValues.get(i).getPosition();
-            positionsModel.add(insertRow, position.getLongitude(), position.getLatitude(),
-                    position.getElevation(), null, null, position.getDescription());
+        for (int i = selectedValues.size() - 1; i >= 0; i -= 1)
+            insertPosition(insertRow, selectedValues.get(i).getPosition());
+    }
 
-            int[] rows = new int[]{insertRow};
-            r.getConvertPanel().getPositionsSelectionModel().setSelectedPositions(rows, true);
-            r.getPositionAugmenter().addData(rows, false, true, true, true, false);
-        }
+    private void insertPosition(int row, NavigationPosition position) {
+        BaseRouteConverter r = BaseRouteConverter.getInstance();
+        r.getConvertPanel().getPositionsModel().add(row, position.getLongitude(), position.getLatitude(),
+                position.getElevation(), null, null, position.getDescription());
+
+        int[] rows = new int[]{row};
+        r.getConvertPanel().getPositionsSelectionModel().setSelectedPositions(rows, true);
+        r.getPositionAugmenter().addData(rows, false, true, true, true, false);
     }
 
     private List<GeocodingResult> getSelectedResults() {
@@ -295,7 +347,7 @@ public class FindPlaceDialog extends SimpleDialog {
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         final JPanel panel2 = new JPanel();
-        panel2.setLayout(new GridLayoutManager(1, 3, new Insets(0, 0, 0, 0), -1, -1));
+        panel2.setLayout(new GridLayoutManager(2, 3, new Insets(0, 0, 0, 0), -1, 0));
         panel1.add(panel2, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
@@ -311,6 +363,12 @@ public class FindPlaceDialog extends SimpleDialog {
         this.$$$loadButtonText$$$(buttonSearchPositions,
                 this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "search-position"));
         panel2.add(buttonSearchPositions, new GridConstraints(0, 2, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_HORIZONTAL,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
+                null, 0, false));
+        checkBoxAlongRoute = new JCheckBox();
+        this.$$$loadButtonText$$$(checkBoxAlongRoute,
+                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "search-along-route"));
+        panel2.add(checkBoxAlongRoute, new GridConstraints(1, 1, 1, 2, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
                 null, 0, false));
         final JPanel panel3 = new JPanel();

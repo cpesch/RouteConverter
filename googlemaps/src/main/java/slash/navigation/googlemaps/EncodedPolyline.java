@@ -27,7 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Decodes Google's
+ * Encodes and decodes Google's
  * <a href="https://developers.google.com/maps/documentation/utilities/polylinealgorithm">encoded polylines</a>.
  *
  * @author Christian Pesch
@@ -37,6 +37,33 @@ final class EncodedPolyline {
     private static final double PRECISION = 1E5;
 
     private EncodedPolyline() {
+    }
+
+    /**
+     * @param positions the positions to encode, all with coordinates
+     */
+    static String encode(List<? extends NavigationPosition> positions) {
+        StringBuilder result = new StringBuilder();
+        long previousLatitude = 0, previousLongitude = 0;
+        for (NavigationPosition position : positions) {
+            // rounds the coordinates and not the differences, since those errors would add up
+            long latitude = Math.round(position.getLatitude() * PRECISION);
+            long longitude = Math.round(position.getLongitude() * PRECISION);
+            encodeDelta(result, latitude - previousLatitude);
+            encodeDelta(result, longitude - previousLongitude);
+            previousLatitude = latitude;
+            previousLongitude = longitude;
+        }
+        return result.toString();
+    }
+
+    private static void encodeDelta(StringBuilder result, long delta) {
+        long value = delta < 0 ? ~(delta << 1) : delta << 1;
+        while (value >= 0x20) {
+            result.append((char) ((value & 0x1F | 0x20) + 63));
+            value >>= 5;
+        }
+        result.append((char) (value + 63));
     }
 
     /**

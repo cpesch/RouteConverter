@@ -23,6 +23,7 @@ package slash.navigation.googlemaps;
 import org.junit.jupiter.api.Test;
 import slash.navigation.common.BoundingBox;
 import slash.navigation.common.NavigationPosition;
+import slash.navigation.common.SimpleNavigationPosition;
 import slash.navigation.geocoding.SimpleCategorizedNavigationPosition;
 import slash.navigation.googlemaps.GoogleJsonClient.Response;
 import slash.navigation.rest.exception.ServiceUnavailableException;
@@ -154,5 +155,17 @@ public class GooglePlacesClientTest {
         ServiceUnavailableException denied = assertThrows(ServiceUnavailableException.class, () -> client(403,
                 "{\"error\": {\"message\": \"" + KEY + "\", \"status\": \"PERMISSION_DENIED\"}}").getPosition("ChIJinvented"));
         assertFalse(denied.toString().contains(KEY));
+    }
+
+    @Test
+    public void searchAlongRouteSendsThePolylineOnly() throws IOException {
+        List<NavigationPosition> route = List.of(new SimpleNavigationPosition(-120.2, 38.5), new SimpleNavigationPosition(-120.95, 40.7));
+        assertEquals(1, client(200, "{\"places\": [{\"displayName\": {\"text\": \"Cafe Alpha\"}," +
+                " \"location\": {\"latitude\": 39.5, \"longitude\": -120.5}}]}").searchPlacesAlongRoute("cafe", route).size());
+        String body = requests.get(3);
+        assertTrue(body.startsWith("{\"textQuery\":\"cafe\",\"pageSize\":20"), body);
+        assertTrue(body.endsWith("\"searchAlongRouteParameters\":{\"polyline\":{\"encodedPolyline\":\"_p~iF~ps|U_ulLnnqC\"}}}"), body);
+        assertFalse(body.contains("locationBias"), body);
+        assertEquals("places.displayName,places.formattedAddress,places.location,places.primaryType", requests.get(2));
     }
 }

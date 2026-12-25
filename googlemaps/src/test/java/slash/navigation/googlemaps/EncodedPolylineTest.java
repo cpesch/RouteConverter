@@ -22,7 +22,9 @@ package slash.navigation.googlemaps;
 
 import org.junit.jupiter.api.Test;
 import slash.navigation.common.NavigationPosition;
+import slash.navigation.common.SimpleNavigationPosition;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -55,5 +57,21 @@ public class EncodedPolylineTest {
         // cut within a number, latitude without longitude, invalid character, endless number
         for (String polyline : new String[]{"_p~", "_p~iF", "_p~iF ", "~~~~~~~~~~~~"})
             assertThrows(IllegalArgumentException.class, () -> EncodedPolyline.decode(polyline), polyline);
+    }
+
+    @Test
+    public void encodesTheExampleOfTheSpecification() {
+        assertEquals("_p~iF~ps|U_ulLnnqC_mqNvxq`@", EncodedPolyline.encode(EncodedPolyline.decode("_p~iF~ps|U_ulLnnqC_mqNvxq`@")));
+        assertEquals("", EncodedPolyline.encode(List.of()));
+    }
+
+    @Test
+    public void roundingErrorsDoNotAddUp() {
+        List<NavigationPosition> positions = new ArrayList<>();
+        for (int i = 0; i <= 1000; i++)
+            positions.add(new SimpleNavigationPosition(-13.0 - i * 0.000014, 52.0 + i * 0.000014));
+        NavigationPosition last = EncodedPolyline.decode(EncodedPolyline.encode(positions)).get(1000);
+        assertEquals(52.014, last.getLatitude(), 1E-9);
+        assertEquals(-13.014, last.getLongitude(), 1E-9);
     }
 }

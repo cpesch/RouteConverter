@@ -52,6 +52,8 @@ class GooglePlacesClient {
     private static final String SEARCH_TEXT_URL = "https://places.googleapis.com/v1/places:searchText";
     private static final String SEARCH_FIELD_MASK = "places.displayName,places.formattedAddress,places.location,places.primaryType";
     private static final int MAXIMUM_SEARCH_RESULTS = 10;
+    // the most that Google returns for one request
+    private static final int MAXIMUM_ALONG_ROUTE_RESULTS = 20;
     private static final String SEARCH_NEARBY_URL = "https://places.googleapis.com/v1/places:searchNearby";
     private static final String NEARBY_FIELD_MASK = "places.displayName,places.formattedAddress";
     // farther away, a house would often get the name of the shop next door
@@ -89,12 +91,31 @@ class GooglePlacesClient {
      * @param near the area whose places are preferred, or null if there is none
      */
     List<CategorizedNavigationPosition> searchPlaces(String text, BoundingBox near) throws IOException {
+        ObjectNode request = createSearchRequest(text, MAXIMUM_SEARCH_RESULTS);
+        addLocationBias(request, near);
+        return searchPlaces(request);
+    }
+
+    /**
+     * Searches places by name or category that are a small detour from the given route.
+     *
+     * @param route the positions of the route, all with coordinates
+     */
+    List<CategorizedNavigationPosition> searchPlacesAlongRoute(String text, List<? extends NavigationPosition> route) throws IOException {
+        ObjectNode request = createSearchRequest(text, MAXIMUM_ALONG_ROUTE_RESULTS);
+        request.putObject("searchAlongRouteParameters").putObject("polyline").put("encodedPolyline", EncodedPolyline.encode(route));
+        return searchPlaces(request);
+    }
+
+    private static ObjectNode createSearchRequest(String text, int maximumResults) {
         ObjectNode request = JsonNodeFactory.instance.objectNode();
         request.put("textQuery", text);
-        request.put("pageSize", MAXIMUM_SEARCH_RESULTS);
+        request.put("pageSize", maximumResults);
         addLanguage(request);
-        addLocationBias(request, near);
+        return request;
+    }
 
+    private List<CategorizedNavigationPosition> searchPlaces(ObjectNode request) throws IOException {
         List<CategorizedNavigationPosition> result = new ArrayList<>();
         for (JsonNode place : jsonClient.post("places", SEARCH_TEXT_URL, SEARCH_FIELD_MASK, request).path("places")) {
             JsonNode location = place.path("location");
