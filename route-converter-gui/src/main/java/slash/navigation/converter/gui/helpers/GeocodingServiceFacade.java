@@ -102,11 +102,23 @@ public class GeocodingServiceFacade {
         preferences.put(GEOCODING_SERVICE, service.getName());
     }
 
+    private interface Search {
+        List<GeocodingResult> run(GeocodingService service) throws IOException, ServiceUnavailableException;
+    }
+
     public List<GeocodingResult> getPositionsFor(String address) throws IOException, ServiceUnavailableException {
+        return search(address, service -> service.getPositionsFor(address));
+    }
+
+    public List<GeocodingResult> getPositionsAlongRoute(String address, List<NavigationPosition> route) throws IOException, ServiceUnavailableException {
+        return search(address, service -> service.getPositionsAlongRoute(address, route));
+    }
+
+    private List<GeocodingResult> search(String address, Search search) throws IOException, ServiceUnavailableException {
         GeocodingService service = getGeocodingService();
         long start = currentTimeMillis();
         try {
-            List<GeocodingResult> results = service.getPositionsFor(address);
+            List<GeocodingResult> results = search.run(service);
             log.info(format("Searched '%s' with %s: %d result(s) in %d ms", address, service.getName(),
                     results != null ? results.size() : 0, currentTimeMillis() - start));
             return results;

@@ -55,6 +55,25 @@ public interface GeocodingService {
     List<GeocodingResult> getPositionsFor(String address) throws IOException, ServiceUnavailableException;
 
     /**
+     * @return true if {@link #getPositionsAlongRoute} prefers places close to the route
+     */
+    default boolean isSearchingAlongRoute() {
+        return false;
+    }
+
+    /**
+     * Retrieves a list of {@link GeocodingResult}s close to a route.
+     * @param address the name or category of the places to search
+     * @param route the positions of the route, all with coordinates
+     * @return a list of {@link GeocodingResult}s, in no particular order
+     * @throws ServiceUnavailableException if the service is overloaded
+     * @throws IOException if the request fails
+     */
+    default List<GeocodingResult> getPositionsAlongRoute(String address, List<NavigationPosition> route) throws IOException, ServiceUnavailableException {
+        return getPositionsFor(address);
+    }
+
+    /**
      * Retrieves the {@link NavigationPosition} of a place in Google Maps.
      * @param identifier the identifier from a Google Maps link, for example 0x47a84e373f035901:0x421b15a26b4a0b0
      * @return the {@link NavigationPosition} of the place or null if the service does not know it or cannot look up places

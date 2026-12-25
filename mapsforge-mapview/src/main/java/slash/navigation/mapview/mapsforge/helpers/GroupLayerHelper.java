@@ -25,8 +25,10 @@ import org.mapsforge.map.layer.Layers;
 import org.mapsforge.map.layer.overlay.Marker;
 import org.mapsforge.map.model.DisplayModel;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static java.util.Collections.singletonList;
@@ -81,6 +83,15 @@ public class GroupLayerHelper {
 
         synchronized (groupLayer) {
             groupLayer.layers.removeAll(toRemove);
+        }
+    }
+
+    /**
+     * @return a copy of the layers of the group, since other threads add and remove them
+     */
+    public static List<Layer> getLayers(GroupLayer groupLayer) {
+        synchronized (groupLayer) {
+            return new ArrayList<>(groupLayer.layers);
         }
     }
 }

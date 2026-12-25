@@ -870,6 +870,10 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
         return isMapViewAvailable() ? getMapView().getBoundingBox() : null;
     }
 
+    public List<List<NavigationPosition>> getRoutedLegs() {
+        return isMapViewAvailable() ? getMapView().getRoutedLegs() : List.of();
+    }
+
     public BooleanModel getShowAllPositionsAfterLoading() {
         return showAllPositionsAfterLoading;
     }

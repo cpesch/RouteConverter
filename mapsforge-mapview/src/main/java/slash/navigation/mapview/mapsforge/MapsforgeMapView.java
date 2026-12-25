@@ -123,6 +123,7 @@ import static slash.navigation.maps.mapsforge.helpers.MapUtil.toBoundingBox;
 import static slash.navigation.mapview.mapsforge.AwtGraphicMapView.GRAPHIC_FACTORY;
 import static slash.navigation.mapview.mapsforge.helpers.ColorHelper.asAlpha;
 import static slash.navigation.mapview.mapsforge.helpers.GroupLayerHelper.addToGroupLayer;
+import static slash.navigation.mapview.mapsforge.helpers.GroupLayerHelper.getLayers;
 import static slash.navigation.mapview.mapsforge.helpers.GroupLayerHelper.removeFromGroupLayer;
 import static slash.navigation.mapview.mapsforge.helpers.MapViewCalculations.collectBoundingPositions;
 import static slash.navigation.mapview.mapsforge.helpers.MapViewCalculations.computeAddRow;
@@ -1427,6 +1428,17 @@ public class MapsforgeMapView extends BaseMapView {
 
     public /*for DraggableMarker*/ MapView getMapView() {
         return mapView;
+    }
+
+    // reads the drawn layers, since the route updater is locked as long as a route is calculated
+    public List<List<NavigationPosition>> getRoutedLegs() {
+        List<List<NavigationPosition>> result = new ArrayList<>();
+        for (Layer layer : getLayers(trackLayer)) {
+            if (layer instanceof Polyline polyline)
+                result.add(polyline.getLatLongs().stream().
+                        <NavigationPosition>map(latLong -> new SimpleNavigationPosition(latLong.longitude, latLong.latitude)).toList());
+        }
+        return result;
     }
 
     public GroupLayer getTrackLayer() {

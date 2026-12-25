@@ -40,6 +40,8 @@ import slash.navigation.gui.models.IntegerModel;
 import slash.navigation.maps.item.ItemTableModel;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
 import slash.navigation.maps.tileserver.TileServerMapManager;
+import slash.navigation.mapview.mapsforge.lines.Line;
+import slash.navigation.mapview.mapsforge.lines.Polyline;
 import slash.navigation.mapview.mapsforge.renderer.NonSelectedPositionListsRenderer;
 import slash.navigation.mapview.mapsforge.updater.UpdateDecoupler;
 
@@ -498,5 +500,16 @@ public class MapsforgeMapViewTest {
         assertEquals(2f, MapsforgeMapView.getDeviceScaleFactor(1f, false, 2.0, 1.25f), 0.001f);
         // unscaled
         assertEquals(1f, MapsforgeMapView.getDeviceScaleFactor(1f, false, 1.0, 1f), 0.001f);
+    }
+
+    @Test
+    public void testRoutedLegsAreTheCalculatedWaysOnly() {
+        LatLong from = new LatLong(52.0, 13.0), between = new LatLong(52.5, 13.25), to = new LatLong(53.0, 14.0);
+        mapView.getTrackLayer().layers.add(new Line(from, to, null, 256));
+        assertEquals(List.of(), mapView.getRoutedLegs());
+
+        mapView.getTrackLayer().layers.add(new Polyline(List.of(from, between, to), null, 256));
+        assertEquals(List.of(List.of(new SimpleNavigationPosition(13.0, 52.0), new SimpleNavigationPosition(13.25, 52.5),
+                new SimpleNavigationPosition(14.0, 53.0))), mapView.getRoutedLegs());
     }
 }
