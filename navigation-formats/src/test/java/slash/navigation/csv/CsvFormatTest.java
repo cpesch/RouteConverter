@@ -380,4 +380,68 @@ public class CsvFormatTest {
         ParserContextImpl<CsvRoute> callsignOnly = new ParserContextImpl<>();
         assertTrue(new Flightradar24Format().read(new StringReader("UTC,Callsign\n2023-11-14T22:13:20Z,DLH123\n"), callsignOnly));
     }
+
+    private CsvRoute readComma(String content) throws IOException {
+        ParserContextImpl<CsvRoute> context = new ParserContextImpl<>();
+        assertTrue(new CsvCommaFormat().read(new StringReader(content), context));
+        return context.getRoutes().get(0);
+    }
+
+    @Test
+    public void readsLatLonLngAndNameColumns() throws IOException {
+        for (String header : List.of("lat,lon,name", "Lat,Lng,Name", "LAT,LON,NAME")) {
+            CsvPosition position = readComma(header + "\n50.2,8.4,Berlin\n").getPositions().get(0);
+            assertEquals(50.2, position.getLatitude(), 0.0, header);
+            assertEquals(8.4, position.getLongitude(), 0.0, header);
+            assertEquals("Berlin", position.getDescription(), header);
+        }
+    }
+
+    @Test
+    public void writesBackToTheLatAndNameColumns() throws IOException {
+        CsvPosition position = readComma("lat,lon,name\n50.2,8.4,Berlin\n").getPositions().get(0);
+        position.setLatitude(51.0);
+        position.setDescription("Potsdam");
+
+        assertEquals("51.0", position.getRowAsMap().get("lat"));
+        assertEquals("Potsdam", position.getRowAsMap().get("name"));
+        assertFalse(position.getRowAsMap().containsKey("Latitude"));
+        assertFalse(position.getRowAsMap().containsKey("Description"));
+    }
+
+    @Test
+    public void aDescriptionColumnWinsOverANameColumn() throws IOException {
+        CsvPosition position = readComma("lat,lon,name,Description\n50.2,8.4,A1,Berlin\n").getPositions().get(0);
+        assertEquals("Berlin", position.getDescription());
+        position.setDescription("Potsdam");
+
+        assertEquals("A1", position.getRowAsMap().get("name"));
+        assertEquals("Potsdam", position.getRowAsMap().get("Description"));
+    }
+
+    @Test
+    public void aNameColumnAloneDoesNotClaimAFile() throws IOException {
+        assertFalse(new CsvCommaFormat().read(new StringReader("name,amount\nBerlin,5\n"), new ParserContextImpl<>()));
+    }
+
+    @Test
+    public void parserDoesNotSwapLatAndLon() throws IOException {
+        // the Garmin POI Database format takes the first column for the longitude and won before
+        for (String content : List.of("lat,lon,name\n50.2,8.4,Berlin\n50.3,8.5,Potsdam\n",
+                "lon,lat,name\n8.4,50.2,Berlin\n8.5,50.3,Potsdam\n")) {
+            File file = File.createTempFile("latlon", ".csv");
+            try {
+                Files.writeString(file.toPath(), content);
+                ParserResult result = new NavigationFormatParser(new NavigationFormatRegistry()).read(file);
+
+                assertTrue(result.isSuccessful());
+                assertEquals(CsvCommaFormat.class, result.getFormat().getClass());
+                assertEquals(50.2, result.getTheRoute().getPosition(0).getLatitude(), 0.0);
+                assertEquals(8.4, result.getTheRoute().getPosition(0).getLongitude(), 0.0);
+                assertEquals("Berlin", result.getTheRoute().getPosition(0).getDescription());
+            } finally {
+                assertTrue(file.delete());
+            }
+        }
+    }
 }
