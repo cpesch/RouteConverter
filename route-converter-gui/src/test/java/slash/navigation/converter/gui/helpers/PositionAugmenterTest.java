@@ -276,13 +276,6 @@ public class PositionAugmenterTest {
                 return asGeocodingResults(List.of(new SimpleCategorizedNavigationPosition(1.0, 2.0, null, address, null)));
             }
 
-            public NavigationPosition getPositionForPlace(String identifier) throws IOException {
-                requests.add(identifier);
-                if (placeFailure != null)
-                    throw placeFailure;
-                return placePosition;
-            }
-
             public String getAddressFor(NavigationPosition position) {
                 return null;
             }
@@ -290,6 +283,14 @@ public class PositionAugmenterTest {
         GeocodingServiceFacade facade = new GeocodingServiceFacade(new InMemoryPreferences());
         facade.addGeocodingService(service);
         facade.setPreferredGeocodingService(service);
+        facade.setPlaceService(new TestPlaceService() {
+            public NavigationPosition getPositionForPlace(String identifier) throws IOException {
+                requests.add(identifier);
+                if (placeFailure != null)
+                    throw placeFailure;
+                return placePosition;
+            }
+        });
         return facade;
     }
 
@@ -319,58 +320,25 @@ public class PositionAugmenterTest {
         assertEquals(asList("Cafe Alpha"), requests);
     }
 
-    private static GeocodingService service(boolean usedByAutomatic) {
-        return new BaseGeocodingService() {
-            public String getName() {
-                return "Test";
-            }
-
-            public boolean isDownload() {
-                return false;
-            }
-
-            public boolean isOverQueryLimit() {
-                return false;
-            }
-
-            public boolean isUsedByAutomatic() {
-                return usedByAutomatic;
-            }
-
-            public List<GeocodingResult> getPositionsFor(String address) {
-                return List.of();
-            }
-
-            public String getAddressFor(NavigationPosition position) {
-                return "Beispielweg 1, Berlin";
-            }
-        };
-    }
-
     @Test
     public void testConfirmationIsRequiredOnlyForManyRequestsThatCostMoney() {
-        assertFalse(PositionAugmenter.isConfirmationRequired(service(false), 100));
-        assertTrue(PositionAugmenter.isConfirmationRequired(service(false), 101));
-        assertFalse(PositionAugmenter.isConfirmationRequired(service(true), 5000));
+        assertFalse(PositionAugmenter.isConfirmationRequired(true, 100));
+        assertTrue(PositionAugmenter.isConfirmationRequired(true, 101));
+        assertFalse(PositionAugmenter.isConfirmationRequired(false, 5000));
     }
 
     @Test
-    public void testOnlyPositionsForServicesThatCostMoneyAreGrouped() {
+    public void testPositionsAreGroupedForThePlaceServiceOnly() {
         for (GpxPosition position : asList(a, c)) {
             position.setLongitude(13.25);
             position.setLatitude(52.5);
         }
-        NearbyPositions grouped = PositionAugmenter.groupPositions(service(false), model, new int[]{0, 1, 2, 3});
+        NearbyPositions grouped = PositionAugmenter.groupPositions(true, model, new int[]{0, 1, 2, 3});
         assertEquals(1, grouped.getGroupCount());
         assertEquals(2, grouped.getPositionCount());
 
-        NearbyPositions separate = PositionAugmenter.groupPositions(service(true), model, new int[]{0, 1, 2, 3});
+        NearbyPositions separate = PositionAugmenter.groupPositions(false, model, new int[]{0, 1, 2, 3});
         assertSame(a, separate.getRepresentative(a));
         assertSame(c, separate.getRepresentative(c));
-    }
-
-    @Test
-    public void testServicesWithoutNamesReturnTheAddress() throws Exception {
-        assertEquals("Beispielweg 1, Berlin", service(true).getNameAndAddressFor(a));
     }
 }

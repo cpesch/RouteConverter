@@ -23,6 +23,7 @@ package slash.navigation.converter.gui.helpers;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.geocoding.GeocodingResult;
 import slash.navigation.geocoding.GeocodingService;
+import slash.navigation.geocoding.PlaceService;
 import slash.navigation.url.GoogleMapsPlace;
 
 import javax.naming.ServiceUnavailableException;
@@ -46,9 +47,12 @@ public class GeocodingServiceFacade {
     private static final Logger log = Logger.getLogger(GeocodingServiceFacade.class.getName());
     private static final String GEOCODING_SERVICE = "geocodingService-3.0"; // versioned preference
 
+    private static final String PLACE_SERVICE_ENABLED = "placeServiceEnabled";
+
     private final Preferences preferences;
     private final List<GeocodingService> geocodingServices = new ArrayList<>();
     private GeocodingService preferredGeocodingService;
+    private PlaceService placeService;
     private boolean loggedFailedWarning;
 
     public GeocodingServiceFacade() {
@@ -102,28 +106,58 @@ public class GeocodingServiceFacade {
         preferences.put(GEOCODING_SERVICE, service.getName());
     }
 
+    public PlaceService getPlaceService() {
+        return placeService;
+    }
+
+    public void setPlaceService(PlaceService placeService) {
+        this.placeService = placeService;
+    }
+
+    public boolean isPlaceServiceEnabled() {
+        return preferences.getBoolean(PLACE_SERVICE_ENABLED, false);
+    }
+
+    public void setPlaceServiceEnabled(boolean enabled) {
+        preferences.putBoolean(PLACE_SERVICE_ENABLED, enabled);
+    }
+
+    /**
+     * @return true if the user enabled the place service and it can be used
+     */
+    public boolean isUsingPlaceService() {
+        return isPlaceServiceEnabled() && placeService != null && placeService.isAvailable();
+    }
+
     private interface Search {
-        List<GeocodingResult> run(GeocodingService service) throws IOException, ServiceUnavailableException;
+        List<GeocodingResult> run() throws IOException, ServiceUnavailableException;
     }
 
     public List<GeocodingResult> getPositionsFor(String address) throws IOException, ServiceUnavailableException {
-        return search(address, service -> service.getPositionsFor(address));
-    }
-
-    public List<GeocodingResult> getPositionsAlongRoute(String address, List<NavigationPosition> route) throws IOException, ServiceUnavailableException {
-        return search(address, service -> service.getPositionsAlongRoute(address, route));
-    }
-
-    private List<GeocodingResult> search(String address, Search search) throws IOException, ServiceUnavailableException {
         GeocodingService service = getGeocodingService();
+        return search(address, service.getName(), () -> service.getPositionsFor(address));
+    }
+
+    /**
+     * Searches with the place service if it is used, else with the selected geocoding service.
+     */
+    public List<GeocodingResult> searchPlaces(String text) throws IOException, ServiceUnavailableException {
+        return isUsingPlaceService() ? search(text, placeService.getName(), () -> placeService.searchPlaces(text)) : getPositionsFor(text);
+    }
+
+    public List<GeocodingResult> searchPlacesAlongRoute(String text, List<NavigationPosition> route) throws IOException, ServiceUnavailableException {
+        return search(text, placeService.getName(), () -> placeService.searchPlacesAlongRoute(text, route));
+    }
+
+    private List<GeocodingResult> search(String address, String serviceName, Search search) throws IOException, ServiceUnavailableException {
         long start = currentTimeMillis();
         try {
-            List<GeocodingResult> results = search.run(service);
-            log.info(format("Searched '%s' with %s: %d result(s) in %d ms", address, service.getName(),
+            List<GeocodingResult> results = search.run();
+            log.info(format("Searched '%s' with %s: %d result(s) in %d ms", address, serviceName,
                     results != null ? results.size() : 0, currentTimeMillis() - start));
             return results;
         } catch (IOException | ServiceUnavailableException | RuntimeException e) {
-            log.warning(format("Searching '%s' with %s failed after %d ms: %s", address, service.getName(),
+            log.warning(format("Searching '%s' with %s failed after %d ms: %s", address, serviceName,
                     currentTimeMillis() - start, getMessageWithCauses(e)));
             throw e;
         }
@@ -135,7 +169,7 @@ public class GeocodingServiceFacade {
     }
 
     public String getNameAndAddressFor(NavigationPosition position) throws IOException, ServiceUnavailableException {
-        return getGeocodingService().getNameAndAddressFor(position);
+        return isUsingPlaceService() ? placeService.getNameAndAddressFor(position) : getAddressFor(position);
     }
 
     public NavigationPosition getPositionFor(String address) throws IOException, ServiceUnavailableException {
@@ -144,20 +178,18 @@ public class GeocodingServiceFacade {
     }
 
     /**
-     * Looks up a place from a Google Maps link, whichever geocoding service is selected.
+     * Looks up a place from a Google Maps link, whether the user enabled the place service or not.
      *
-     * @return the position, or null if no service knows the place, so that the caller can search for its name
+     * @return the position, or null if the place service does not know the place or is not available, so that the caller can search for its name
      */
     public NavigationPosition getPositionForPlace(GoogleMapsPlace place) {
-        for (GeocodingService service : getGeocodingServices()) {
-            try {
-                NavigationPosition position = service.getPositionForPlace(place.identifier());
-                if (position != null)
-                    return position;
-            } catch (IOException e) {
-                log.warning(format("Looking up place %s with %s failed: %s", place.identifier(), service.getName(), getMessageWithCauses(e)));
-            }
+        if (placeService == null)
+            return null;
+        try {
+            return placeService.getPositionForPlace(place.identifier());
+        } catch (IOException e) {
+            log.warning(format("Looking up place %s with %s failed: %s", place.identifier(), placeService.getName(), getMessageWithCauses(e)));
+            return null;
         }
-        return null;
     }
 }

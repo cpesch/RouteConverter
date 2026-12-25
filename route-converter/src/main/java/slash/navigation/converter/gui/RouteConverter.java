@@ -215,7 +215,7 @@ public class RouteConverter extends BaseRouteConverter {
         getGeocodingServiceFacade().addGeocodingService(new NominatimService());
         getGeocodingServiceFacade().addGeocodingService(new PhotonService());
         getGeocodingServiceFacade().addGeocodingService(new GoogleGeocodingService());
-        getGeocodingServiceFacade().addGeocodingService(new GooglePlacesService(this::getMapBoundingBox));
+        getGeocodingServiceFacade().setPlaceService(new GooglePlacesService(this::getMapBoundingBox));
     }
 
     protected void initializeRoutingServices() {

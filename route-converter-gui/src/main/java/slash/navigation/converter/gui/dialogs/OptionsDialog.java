@@ -148,6 +148,7 @@ public class OptionsDialog extends SimpleDialog {
     private JButton buttonClose;
     private JPanel colorsPanel;
     private JComboBox<GeocodingService> comboBoxGeocodingService;
+    private JCheckBox checkBoxPlaceService;
     private JPanel providersPanel;
     private final Map<String, JTextField> providerKeyFields = new HashMap<>();
     private JCheckBox checkBoxSendCrashReports;
@@ -473,6 +474,12 @@ public class OptionsDialog extends SimpleDialog {
             }
         });
 
+        checkBoxPlaceService.setToolTipText(getBundle().getString("place-service-tooltip"));
+        checkBoxPlaceService.setSelected(r.getGeocodingServiceFacade().isPlaceServiceEnabled());
+        checkBoxPlaceService.addItemListener(e ->
+                r.getGeocodingServiceFacade().setPlaceServiceEnabled(checkBoxPlaceService.isSelected()));
+        handlePlaceServiceUpdate();
+
         ComboBoxModel<UnitSystem> unitSystemModel = new DefaultComboBoxModel<>(new UnitSystem[]{
                 Metric, Nautic, Statute
         });
@@ -552,6 +559,11 @@ public class OptionsDialog extends SimpleDialog {
                 close();
             }
         }, getKeyStroke(VK_ESCAPE, 0), WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+    }
+
+    // the place service needs an API key, which the user might enter while this dialog is open
+    private void handlePlaceServiceUpdate() {
+        checkBoxPlaceService.setEnabled(BaseRouteConverter.getInstance().getGeocodingServiceFacade().getPlaceService().isAvailable());
     }
 
     private void initializeApiKeyRows() {
@@ -637,6 +649,7 @@ public class OptionsDialog extends SimpleDialog {
                 APIKeyRegistry.getInstance().setAPIKeyPreference(preferenceId, trimApiKey(keyField.getText()));
                 markNonPlainApiKey(keyField, validApiKeyBorder, hint);
                 updateTest.run();
+                handlePlaceServiceUpdate();
                 if (restartMapViewOnChange)
                     restartMapView();
             }
@@ -1392,7 +1405,7 @@ public class OptionsDialog extends SimpleDialog {
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_WANT_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_WANT_GROW, null, null, null, 0, false));
         final JPanel panel32 = new JPanel();
-        panel32.setLayout(new GridLayoutManager(4, 3, new Insets(3, 3, 3, 3), -1, -1));
+        panel32.setLayout(new GridLayoutManager(5, 3, new Insets(3, 3, 3, 3), -1, -1));
         panel26.add(panel32, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
@@ -1413,9 +1426,15 @@ public class OptionsDialog extends SimpleDialog {
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
         panel32.add(comboBoxGeocodingService, new GridConstraints(2, 1, 1, 2, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
                 GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        checkBoxPlaceService = new JCheckBox();
+        this.$$$loadButtonText$$$(checkBoxPlaceService,
+                this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "place-service"));
+        panel32.add(checkBoxPlaceService, new GridConstraints(3, 1, 1, 2, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
+                null, 0, false));
         final JPanel panel33 = new JPanel();
         panel33.setLayout(new GridLayoutManager(1, 1, new Insets(6, 0, 0, 0), -1, -1));
-        panel32.add(panel33, new GridConstraints(3, 0, 1, 3, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
+        panel32.add(panel33, new GridConstraints(4, 0, 1, 3, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW,
                 GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, null, null, null, 0, false));
         final JPanel panel34 = new JPanel();
