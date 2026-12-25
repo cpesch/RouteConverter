@@ -22,13 +22,13 @@ package slash.navigation.converter.gui.helpers;
 import slash.navigation.common.NavigationPosition;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
 import static java.lang.Math.IEEEremainder;
+import static java.lang.Math.abs;
 import static java.lang.Math.cos;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
@@ -46,14 +46,11 @@ public class RoutePath {
     private static final double MINIMUM_THRESHOLD_METERS = 10.0;
     // Google does not document how long a route may be
     private static final int MAXIMUM_SIMPLIFIED_POSITIONS = 500;
+    // the drawn route is rounded to microdegree precision (about 0.1 m) by the map library,
+    // so a leg's endpoints are rarely exactly equal to the positions that produced them
+    private static final double COORDINATE_TOLERANCE_DEGREES = 1E-5;
 
-    private record Coordinates(double longitude, double latitude) {
-        private static Coordinates of(NavigationPosition position) {
-            return new Coordinates(position.getLongitude(), position.getLatitude());
-        }
-    }
-
-    private record Leg(Coordinates from, Coordinates to) {
+    private record Leg(NavigationPosition from, NavigationPosition to, List<NavigationPosition> between) {
     }
 
     private final List<NavigationPosition> path = new ArrayList<>();
@@ -65,10 +62,10 @@ public class RoutePath {
      * @param routedLegs the calculated ways between two successive positions, each including both of them
      */
     public RoutePath(List<? extends NavigationPosition> positions, List<List<NavigationPosition>> routedLegs) {
-        Map<Leg, List<NavigationPosition>> ways = new HashMap<>();
+        List<Leg> legs = new ArrayList<>();
         for (List<NavigationPosition> leg : routedLegs) {
             if (leg.size() > 2)
-                ways.put(new Leg(Coordinates.of(leg.getFirst()), Coordinates.of(leg.getLast())), leg.subList(1, leg.size() - 1));
+                legs.add(new Leg(leg.getFirst(), leg.getLast(), leg.subList(1, leg.size() - 1)));
         }
 
         for (int row = 0; row < positions.size(); row++) {
@@ -78,11 +75,27 @@ public class RoutePath {
 
             if (!path.isEmpty()) {
                 int previousRow = rows.getLast();
-                for (NavigationPosition between : ways.getOrDefault(new Leg(Coordinates.of(path.getLast()), Coordinates.of(position)), List.of()))
+                for (NavigationPosition between : findWay(legs, path.getLast(), position))
                     add(between, previousRow);
             }
             add(position, row);
         }
+    }
+
+    // finds the leg whose endpoints are close enough to from/to, tolerating the rounding
+    // that the map library applies to the coordinates of the route it draws
+    private static List<NavigationPosition> findWay(List<Leg> legs, NavigationPosition from, NavigationPosition to) {
+        for (Leg leg : legs) {
+            if (isCloseEnough(leg.from(), from) && isCloseEnough(leg.to(), to))
+                return leg.between();
+        }
+        return List.of();
+    }
+
+    private static boolean isCloseEnough(NavigationPosition position, NavigationPosition other) {
+        double longitudeDelta = IEEEremainder(position.getLongitude() - other.getLongitude(), 360.0);
+        double latitudeDelta = position.getLatitude() - other.getLatitude();
+        return abs(longitudeDelta) <= COORDINATE_TOLERANCE_DEGREES && abs(latitudeDelta) <= COORDINATE_TOLERANCE_DEGREES;
     }
 
     private void add(NavigationPosition position, int row) {

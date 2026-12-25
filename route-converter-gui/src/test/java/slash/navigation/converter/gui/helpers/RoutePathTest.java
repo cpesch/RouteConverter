@@ -88,6 +88,16 @@ public class RoutePathTest {
     }
 
     @Test
+    public void calculatedWayToleratesRoundingOfItsEndpoints() throws InterruptedException {
+        // the map library rounds a drawn route's coordinates to microdegree precision, so a leg's
+        // endpoints are practically never exactly equal to the positions that produced them
+        NavigationPosition roundedA = position(a.getLongitude() + 0.0000001, a.getLatitude() - 0.0000001);
+        NavigationPosition roundedB = position(b.getLongitude() - 0.0000001, b.getLatitude() + 0.0000001);
+        RoutePath path = new RoutePath(List.of(a, b), List.of(List.of(roundedA, c, roundedB)));
+        assertEquals(List.of(a, c, b), path.simplify());
+    }
+
+    @Test
     public void routeAcrossTheDateLine() {
         RoutePath path = straight(position(178.0, 10.0), position(-179.0, 10.0), position(-175.0, 10.0));
         assertEquals(1, path.getInsertRow(position(179.9, 10.1)));
