@@ -75,7 +75,7 @@ public class GooglePlacesServiceTest {
 
     @Test
     public void resultsNameGoogleMapsAsTheirSource() throws Exception {
-        List<GeocodingResult> results = service(true).getPositionsFor("cafe");
+        List<GeocodingResult> results = service(true).searchPlaces("cafe");
         assertEquals(1, results.size());
         assertEquals("Google Maps", results.get(0).getGeocodingServiceName());
         assertEquals("Cafe Alpha", results.get(0).getPosition().getDescription());
@@ -83,8 +83,8 @@ public class GooglePlacesServiceTest {
 
     @Test
     public void nothingIsRequestedWithoutTextOrKey() throws Exception {
-        assertTrue(service(true).getPositionsFor("  ").isEmpty());
-        assertThrows(ServiceUnavailableException.class, () -> service(false).getPositionsFor("cafe"));
+        assertTrue(service(true).searchPlaces("  ").isEmpty());
+        assertThrows(ServiceUnavailableException.class, () -> service(false).searchPlaces("cafe"));
         assertEquals(List.of(), urls);
     }
 
@@ -114,13 +114,8 @@ public class GooglePlacesServiceTest {
     }
 
     @Test
-    public void addressesDoNotComeFromThePlacesApi() throws Exception {
-        assertEquals("Beispielweg 1, Berlin", service(true).getAddressFor(new SimpleNavigationPosition(13.25, 52.5)));
-        assertEquals(List.of(), urls);
-    }
-
-    @Test
-    public void isNotPartOfAutomatic() {
-        assertFalse(service(true).isUsedByAutomatic());
+    public void isAvailableWithAnApiKeyOnly() {
+        assertTrue(service(true).isAvailable());
+        assertFalse(service(false).isAvailable());
     }
 }

@@ -23,12 +23,14 @@ package slash.navigation.converter.gui.helpers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import slash.navigation.common.NavigationPosition;
+import slash.navigation.common.SimpleNavigationPosition;
 import slash.navigation.geocoding.BaseGeocodingService;
 import slash.navigation.geocoding.CategorizedNavigationPosition;
 import slash.navigation.geocoding.GeocodingResult;
 import slash.navigation.geocoding.GeocodingService;
 import slash.navigation.geocoding.SimpleCategorizedNavigationPosition;
 import slash.common.prefs.InMemoryPreferences;
+import slash.navigation.url.GoogleMapsPlace;
 
 import javax.naming.ServiceUnavailableException;
 import java.io.IOException;
@@ -40,6 +42,7 @@ import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -173,6 +176,71 @@ public class GeocodingServiceFacadeTest {
         assertTrue(messages.stream().anyMatch(m -> m.equals("Skipped GeoNames for Wien: over query limit")), messages.toString());
     }
 
+    private GeocodingServiceFacade facadeWithPlaceService(TestPlaceService placeService) {
+        GeocodingServiceFacade facade = new GeocodingServiceFacade(preferences);
+        GeocodingService nominatim = new TestGeocodingService("Nominatim", singletonPositions("address"));
+        facade.addGeocodingService(nominatim);
+        facade.setPreferredGeocodingService(nominatim);
+        facade.setPlaceService(placeService);
+        return facade;
+    }
+
+    private static String firstDescription(List<GeocodingResult> results) {
+        return results.get(0).getPosition().getDescription();
+    }
+
+    @Test
+    public void placeServiceIsOffByDefault() throws IOException, ServiceUnavailableException {
+        GeocodingServiceFacade facade = facadeWithPlaceService(new TestPlaceService());
+
+        assertFalse(facade.isUsingPlaceService());
+        assertEquals("address", firstDescription(facade.searchPlaces("Cafe")));
+        assertEquals("address of 1.0", facade.getNameAndAddressFor(new SimpleNavigationPosition(1.0, 2.0)));
+    }
+
+    @Test
+    public void enabledPlaceServiceSupplementsTheGeocodingService() throws IOException, ServiceUnavailableException {
+        GeocodingServiceFacade facade = facadeWithPlaceService(new TestPlaceService());
+        facade.setPlaceServiceEnabled(true);
+        NavigationPosition position = new SimpleNavigationPosition(1.0, 2.0);
+
+        assertTrue(facade.isUsingPlaceService());
+        assertEquals("place Cafe", firstDescription(facade.searchPlaces("Cafe")));
+        assertEquals("place Cafe along 2", firstDescription(facade.searchPlacesAlongRoute("Cafe", List.of(position, position))));
+        assertEquals("Cafe Alpha; Beispielweg 2, Berlin", facade.getNameAndAddressFor(position));
+        // completing coordinates by name and addresses of new positions stay with the selected geocoding service
+        assertEquals("address", facade.getPositionFor("Cafe").getDescription());
+        assertEquals("address of 1.0", facade.getAddressFor(position));
+        assertEquals(List.of("Nominatim"), facade.getGeocodingServices().stream().map(GeocodingService::getName).toList());
+    }
+
+    @Test
+    public void unavailablePlaceServiceIsNotUsedButStaysEnabled() throws IOException, ServiceUnavailableException {
+        TestPlaceService placeService = new TestPlaceService();
+        GeocodingServiceFacade facade = facadeWithPlaceService(placeService);
+        facade.setPlaceServiceEnabled(true);
+        placeService.setAvailable(false);
+
+        assertFalse(facade.isUsingPlaceService());
+        assertTrue(facade.isPlaceServiceEnabled());
+        assertEquals("address", firstDescription(facade.searchPlaces("Cafe")));
+    }
+
+    @Test
+    public void placeOfALinkIsLookedUpEvenIfThePlaceServiceIsOff() {
+        assertEquals(3.0, facadeWithPlaceService(new TestPlaceService()).getPositionForPlace(new GoogleMapsPlace("0x1:0x2")).getLongitude());
+        assertNull(facadeWithPlaceService(null).getPositionForPlace(new GoogleMapsPlace("0x1:0x2")));
+    }
+
+    @Test
+    public void formerlySelectedGooglePlacesFallsBackToThePreferredService() {
+        preferences.put("geocodingService-3.0", "Google Places");
+        GeocodingServiceFacade facade = facadeWithPlaceService(new TestPlaceService());
+        facade.addGeocodingService(new TestGeocodingService("Google", null));
+
+        assertEquals("Nominatim", facade.getGeocodingService().getName());
+    }
+
     private interface LoggedCall {
         void run() throws Exception;
     }
@@ -236,7 +304,7 @@ public class GeocodingServiceFacadeTest {
         }
 
         public String getAddressFor(NavigationPosition position) {
-            return null;
+            return "address of " + position.getLongitude();
         }
     }
 }

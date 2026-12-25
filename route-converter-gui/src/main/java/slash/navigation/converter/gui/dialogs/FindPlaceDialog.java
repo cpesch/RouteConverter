@@ -117,7 +117,7 @@ public class FindPlaceDialog extends SimpleDialog {
                 close();
             }
 
-            // the user might have changed the position list or the geocoding service in the meantime
+            // the user might have changed the position list or the options in the meantime
             public void windowActivated(WindowEvent e) {
                 handleRouteUpdate();
             }
@@ -217,7 +217,7 @@ public class FindPlaceDialog extends SimpleDialog {
     }
 
     private void handleRouteUpdate() {
-        checkBoxAlongRoute.setEnabled(BaseRouteConverter.getInstance().getGeocodingServiceFacade().getGeocodingService().isSearchingAlongRoute() &&
+        checkBoxAlongRoute.setEnabled(BaseRouteConverter.getInstance().getGeocodingServiceFacade().isUsingPlaceService() &&
                 getPositions().stream().filter(NavigationPosition::hasCoordinates).limit(2).count() == 2);
     }
 
@@ -239,7 +239,7 @@ public class FindPlaceDialog extends SimpleDialog {
         String address = textFieldSearch.getText();
         handleRouteUpdate();
         resultsAlongRoute = checkBoxAlongRoute.isEnabled() && checkBoxAlongRoute.isSelected();
-        tableModel.setResults(resultsAlongRoute ? searchAlongRoute(address) : r.getGeocodingServiceFacade().getPositionsFor(address));
+        tableModel.setResults(resultsAlongRoute ? searchAlongRoute(address) : r.getGeocodingServiceFacade().searchPlaces(address));
         if (tableModel.getRowCount() > 0) {
             tableResult.clearSelection();
             tableResult.scrollRectToVisible(tableResult.getCellRect(0, 0, true));
@@ -256,7 +256,7 @@ public class FindPlaceDialog extends SimpleDialog {
     private List<GeocodingResult> searchAlongRoute(String address) throws IOException, ServiceUnavailableException, InterruptedException {
         RoutePath path = createRoutePath();
         List<GeocodingResult> results = BaseRouteConverter.getInstance().getGeocodingServiceFacade().
-                getPositionsAlongRoute(address, path.simplify());
+                searchPlacesAlongRoute(address, path.simplify());
         return path.sort(results, GeocodingResult::getPosition);
     }
 

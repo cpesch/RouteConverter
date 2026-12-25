@@ -29,7 +29,6 @@ import slash.navigation.common.NumberingStrategy;
 import slash.navigation.converter.gui.BaseRouteConverter;
 import slash.navigation.converter.gui.models.PositionColumnValues;
 import slash.navigation.converter.gui.models.PositionsModel;
-import slash.navigation.geocoding.GeocodingService;
 import slash.navigation.gui.Application;
 import slash.navigation.gui.events.ContinousRange;
 import slash.navigation.gui.events.RangeOperation;
@@ -477,28 +476,28 @@ public class PositionAugmenter {
         if (rows.length == 0)
             return;
 
-        GeocodingService service = geocodingServiceFacade.getGeocodingService();
-        NearbyPositions nearbyPositions = groupPositions(service, positionsModel, rows);
-        if (confirmRequests(service, nearbyPositions))
+        boolean usingPlaceService = geocodingServiceFacade.isUsingPlaceService();
+        NearbyPositions nearbyPositions = groupPositions(usingPlaceService, positionsModel, rows);
+        if (!isConfirmationRequired(usingPlaceService, nearbyPositions.getGroupCount()) || confirmRequests(nearbyPositions))
             addAddresses(positionsView, positionsModel, rows, nearbyPositions, COORDINATE_PREDICATE);
     }
 
-    private boolean confirmRequests(GeocodingService service, NearbyPositions nearbyPositions) {
-        return !isConfirmationRequired(service, nearbyPositions.getGroupCount()) || showConfirm(frame,
+    private boolean confirmRequests(NearbyPositions nearbyPositions) {
+        return showConfirm(frame,
                 MessageFormat.format(BaseRouteConverter.getBundle().getString("add-address-confirm-requests"),
-                        service.getName(), nearbyPositions.getGroupCount(), nearbyPositions.getPositionCount()),
+                        geocodingServiceFacade.getPlaceService().getName(), nearbyPositions.getGroupCount(), nearbyPositions.getPositionCount()),
                 frame.getTitle(), YES_NO_OPTION) == YES_OPTION;
     }
 
-    // services that cost nothing are asked for every position, since this is more exact
-    static NearbyPositions groupPositions(GeocodingService service, PositionsModel positionsModel, int[] rows) {
-        return new NearbyPositions(service.isUsedByAutomatic() ? List.of() :
-                stream(rows).mapToObj(positionsModel::getPosition).filter(COORDINATE_PREDICATE::shouldOverwrite).toList());
+    // geocoding services are asked for every position, since this is more exact and costs less
+    static NearbyPositions groupPositions(boolean usingPlaceService, PositionsModel positionsModel, int[] rows) {
+        return new NearbyPositions(usingPlaceService ?
+                stream(rows).mapToObj(positionsModel::getPosition).filter(COORDINATE_PREDICATE::shouldOverwrite).toList() : List.of());
     }
 
-    // services that Automatic leaves out cost the user money per request
-    static boolean isConfirmationRequired(GeocodingService service, int requestCount) {
-        return !service.isUsedByAutomatic() && requestCount > MAXIMUM_UNCONFIRMED_REQUESTS;
+    // the place service costs the user money per request
+    static boolean isConfirmationRequired(boolean usingPlaceService, int requestCount) {
+        return usingPlaceService && requestCount > MAXIMUM_UNCONFIRMED_REQUESTS;
     }
 
 

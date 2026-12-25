@@ -22,9 +22,10 @@ package slash.navigation.googlemaps;
 
 import slash.navigation.common.BoundingBox;
 import slash.navigation.common.NavigationPosition;
-import slash.navigation.geocoding.BaseGeocodingService;
+import slash.navigation.geocoding.CategorizedNavigationPosition;
 import slash.navigation.geocoding.GeocodingResult;
 import slash.navigation.geocoding.GeocodingService;
+import slash.navigation.geocoding.PlaceService;
 
 import javax.naming.ServiceUnavailableException;
 import java.io.IOException;
@@ -40,7 +41,7 @@ import static slash.common.io.Transfer.trim;
  * @author Christian Pesch
  */
 
-public class GooglePlacesService extends BaseGeocodingService {
+public class GooglePlacesService implements PlaceService {
     // Google requires that its places are shown with this source
     private static final String ATTRIBUTION = "Google Maps";
 
@@ -65,57 +66,43 @@ public class GooglePlacesService extends BaseGeocodingService {
         return "Google Places";
     }
 
-    public boolean isDownload() {
-        return false;
+    public boolean isAvailable() {
+        return apiClient.hasApiKey();
     }
 
-    public boolean isOverQueryLimit() {
-        return addressService.isOverQueryLimit();
-    }
-
-    // a search costs the owner of the API key several times as much as one with the Geocoding API
-    public boolean isUsedByAutomatic() {
-        return false;
-    }
-
-    public List<GeocodingResult> getPositionsFor(String address) throws IOException {
+    public List<GeocodingResult> searchPlaces(String address) throws IOException {
         String text = trim(address);
         if (text == null)
             return emptyList();
         checkApiKey();
-        return asGeocodingResults(placesClient.searchPlaces(text, mapBoundingBox.get()), ATTRIBUTION);
+        return asGeocodingResults(placesClient.searchPlaces(text, mapBoundingBox.get()));
     }
 
-    public boolean isSearchingAlongRoute() {
-        return true;
-    }
-
-    public List<GeocodingResult> getPositionsAlongRoute(String address, List<NavigationPosition> route) throws IOException {
+    public List<GeocodingResult> searchPlacesAlongRoute(String address, List<NavigationPosition> route) throws IOException {
         String text = trim(address);
         if (text == null)
             return emptyList();
         checkApiKey();
-        return asGeocodingResults(placesClient.searchPlacesAlongRoute(text, route), ATTRIBUTION);
+        return asGeocodingResults(placesClient.searchPlacesAlongRoute(text, route));
     }
 
     public NavigationPosition getPositionForPlace(String identifier) throws IOException {
         String placeId = GooglePlaceId.fromHexPair(identifier);
-        return placeId != null && apiClient.hasApiKey() ? placesClient.getPosition(placeId) : null;
-    }
-
-    private void checkApiKey() throws IOException {
-        if (!apiClient.hasApiKey())
-            throw new slash.navigation.rest.exception.ServiceUnavailableException(getName(), "https://places.googleapis.com/", "no Google API key");
+        return placeId != null && isAvailable() ? placesClient.getPosition(placeId) : null;
     }
 
     public String getNameAndAddressFor(NavigationPosition position) throws IOException, ServiceUnavailableException {
         checkApiKey();
         String place = placesClient.getNearbyPlace(position.getLongitude(), position.getLatitude());
-        return place != null ? place : getAddressFor(position);
+        return place != null ? place : addressService.getAddressFor(position);
     }
 
-    // the Places API would name the closest shop, and RouteConverter asks for every position that is inserted
-    public String getAddressFor(NavigationPosition position) throws IOException, ServiceUnavailableException {
-        return addressService.getAddressFor(position);
+    private void checkApiKey() throws IOException {
+        if (!isAvailable())
+            throw new slash.navigation.rest.exception.ServiceUnavailableException(getName(), "https://places.googleapis.com/", "no Google API key");
+    }
+
+    private static List<GeocodingResult> asGeocodingResults(List<CategorizedNavigationPosition> positions) {
+        return positions.stream().map(position -> new GeocodingResult(position, ATTRIBUTION)).toList();
     }
 }
