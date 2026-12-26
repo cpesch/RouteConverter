@@ -72,7 +72,7 @@ public class GoogleMapsUrlFormat extends BaseUrlParsingFormat {
         String resolveLocation(String url) throws IOException;
     }
 
-    private static final RedirectResolver HTTP_HEAD_REDIRECT_RESOLVER = url -> {
+    static final RedirectResolver HTTP_HEAD_REDIRECT_RESOLVER = url -> {
         Head head = new Head(url);
         head.disableRedirectHandling();
         head.executeAsString();

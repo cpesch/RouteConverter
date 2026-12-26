@@ -25,11 +25,12 @@ import slash.navigation.base.ParserContext;
 import slash.navigation.base.Wgs84Position;
 import slash.navigation.base.Wgs84Route;
 
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.StringTokenizer;
+import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -46,8 +47,19 @@ import static slash.navigation.base.RouteCharacteristics.Route;
  */
 
 public class KurvigerUrlFormat extends BaseUrlParsingFormat {
+    private static final Logger log = Logger.getLogger(KurvigerUrlFormat.class.getName());
     private static final Preferences preferences = Preferences.userNodeForPackage(KurvigerUrlFormat.class);
-    private static final Pattern URL_PATTERN = Pattern.compile(".*http[s]?://kurviger.de/\\?([^\\s]+).*");
+    private static final Pattern URL_PATTERN = Pattern.compile(
+            ".*https?://(?:www\\.)?kurviger\\.(?:de|com)/(?:[a-z]{2}/)?(?:plan/?)?\\?(?=(?:\\S*&)?point=)(\\S+).*");
+    private static final Pattern SHORTCUT_URL_LINE_PATTERN = Pattern.compile("(?im)^URL=(.*)$");
+    private static final Pattern SHORT_URL_PATTERN = Pattern.compile("https?://(?:www\\.)?kurv\\.gr/([A-Za-z0-9]+)");
+    private static final Pattern POSITION_PATTERN = Pattern.compile("\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)");
+
+    private GoogleMapsUrlFormat.RedirectResolver redirectResolver = GoogleMapsUrlFormat.HTTP_HEAD_REDIRECT_RESOLVER;
+
+    void setRedirectResolver(GoogleMapsUrlFormat.RedirectResolver redirectResolver) {
+        this.redirectResolver = redirectResolver;
+    }
 
     public String getExtension() {
         return ".url";
@@ -62,55 +74,103 @@ public class KurvigerUrlFormat extends BaseUrlParsingFormat {
     }
 
     protected List<Wgs84Position> parsePositions(Map<String, List<String>> parameters) {
-        throw new UnsupportedOperationException();
-    }
-
-    private Wgs84Position parsePosition(String data) {
-        StringTokenizer tokenizer = new StringTokenizer(data, ",");
-        if (tokenizer.countTokens() != 2)
-            return null;
-
-        String latitude = tokenizer.nextToken();
-        String longitude = tokenizer.nextToken();
-        return asWgs84Position(parseDouble(longitude), parseDouble(latitude));
-    }
-
-    List<Wgs84Position> parsePositions(String data) {
         List<Wgs84Position> result = new ArrayList<>();
-        StringTokenizer tokenizer = new StringTokenizer(data, "&");
-        while (tokenizer.hasMoreTokens()) {
-            String token = tokenizer.nextToken();
-            if (token.startsWith("point="))
-                token = token.substring(6);
-            Wgs84Position position = parsePosition(token);
+        if (parameters == null)
+            return result;
+
+        List<String> points = parameters.get("point");
+        if (points == null)
+            return result;
+
+        for (int i = 0; i < points.size(); i++) {
+            Wgs84Position position = parsePosition(points.get(i), parseDescription(parameters, i));
             if (position != null)
                 result.add(position);
         }
         return result;
     }
 
-    private List<Wgs84Position> parseMatrixParameters(String data) {
-        if (data == null || data.isEmpty())
+    private Wgs84Position parsePosition(String data, String description) {
+        Matcher matcher = POSITION_PATTERN.matcher(data);
+        if (!matcher.lookingAt())
             return null;
-        return parsePositions(data);
+
+        Double latitude = parseDouble(matcher.group(1));
+        Double longitude = parseDouble(matcher.group(2));
+        return asWgs84Position(longitude, latitude, description);
+    }
+
+    private static String parseDescription(Map<String, List<String>> parameters, int index) {
+        String name = trim(getParameter(parameters, "pname." + index));
+        if (name != null)
+            return name;
+        return trim(getParameter(parameters, "padr." + index));
+    }
+
+    private static String parseRouteName(Map<String, List<String>> parameters) {
+        return trim(getParameter(parameters, "document_title"));
+    }
+
+    private static String getParameter(Map<String, List<String>> parameters, String key) {
+        List<String> values = parameters.get(key);
+        return values != null && !values.isEmpty() ? values.get(0) : null;
     }
 
     protected void processURL(String url, String encoding, ParserContext<Wgs84Route> context) {
-        List<Wgs84Position> positions = parseMatrixParameters(url);
+        if (url.startsWith("SHORTLINK:")) {
+            String shortUrl = url.substring(10);
+            String location;
+            try {
+                location = redirectResolver.resolveLocation(shortUrl);
+            } catch (IOException e) {
+                log.warning("Cannot resolve redirect for " + shortUrl + ": " + e);
+                return;
+            }
+            if (location == null)
+                return;
+
+            String query = findFullLinkQuery(location);
+            if (query != null)
+                processURL(query, encoding, context);
+            return;
+        }
+
+        Map<String, List<String>> parameters = parseURLParameters(url, encoding);
+        if (parameters == null)
+            return;
+
+        List<Wgs84Position> positions = parsePositions(parameters);
         if (!positions.isEmpty())
-            context.appendRoute(createRoute(Route, null, positions));
+            context.appendRoute(createRoute(Route, parseRouteName(parameters), positions));
+    }
+
+    private static String findFullLinkQuery(String url) {
+        Matcher matcher = URL_PATTERN.matcher(url);
+        return matcher.matches() ? trim(matcher.group(1)) : null;
     }
 
     protected String findURL(String text) {
-        text = replaceLineFeeds(text, "");
-        Matcher urlMatcher = URL_PATTERN.matcher(text);
-        if (!urlMatcher.matches())
-            return null;
-        return trim(urlMatcher.group(1));
+        // the URL= line of a .url file ends the link: joining it with the next line would corrupt the last name
+        Matcher lineMatcher = SHORTCUT_URL_LINE_PATTERN.matcher(text);
+        if (lineMatcher.find()) {
+            String query = findFullLinkQuery(replaceLineFeeds(lineMatcher.group(1), ""));
+            if (query != null)
+                return query;
+        }
+
+        String query = findFullLinkQuery(replaceLineFeeds(text, ""));
+        if (query != null)
+            return query;
+
+        Matcher shortUrlMatcher = SHORT_URL_PATTERN.matcher(text);
+        if (shortUrlMatcher.find())
+            return "SHORTLINK:" + shortUrlMatcher.group(0);
+
+        return null;
     }
 
     String createURL(List<Wgs84Position> positions, int startIndex, int endIndex) {
-        StringBuilder buffer = new StringBuilder("https://kurviger.de/?");
+        StringBuilder buffer = new StringBuilder("https://kurviger.com/?");
         for (int i = startIndex; i < endIndex; i++) {
             Wgs84Position position = positions.get(i);
             String longitude = position.getLongitude() != null ? formatDoubleAsString(position.getLongitude(), 6) : null;
