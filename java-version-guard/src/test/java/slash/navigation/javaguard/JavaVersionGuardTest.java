@@ -78,6 +78,15 @@ public class JavaVersionGuardTest {
     }
 
     @Test
+    public void startClassesNamedAfterTheApplicationsDelegateToTheGuard() throws Throwable {
+        Target.received = null;
+        RouteConverter.main(new String[]{"a"});
+        assertArrayEquals(new String[]{"a"}, Target.received);
+        TimeAlbumPro.main(new String[]{"b"});
+        assertArrayEquals(new String[]{"b"}, Target.received);
+    }
+
+    @Test
     public void readsTheManifestThatCarriesTheGuardEntries() throws Exception {
         Attributes attributes = readGuardAttributes();
         assertEquals(Target.class.getName(), attributes.getValue(GUARDED_MAIN_CLASS));

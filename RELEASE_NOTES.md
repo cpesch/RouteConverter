@@ -94,6 +94,7 @@ Die wichtigsten Fehlerbehebungen:
 
 ### Fixes
 
+- The Linux jar started on macOS shows RouteConverter in the menu bar while it starts, no longer JavaVersionGuard
 - CSV files with the column names lat, lon or lng are read correctly: with the header lat,lon,name, latitude and longitude were swapped before. A name column is used as the description if there is no description column. Excel files accept lat, lon and lng, too
 - Inserting positions from the route planning or at a fixed distance, and Position > Complete… > Time, now calculate times between the nearest positions that have a time. Before, only the first and last time of the selection counted, so the track jumped back and forth in time at the positions in between. Complete… > Time no longer replaces times that are already there; delete them first to have them calculated again
 - GraphHopper no longer asks at every new position to download routing data that was downloaded since RouteConverter was started, for example britain-and-ireland; before, only a restart helped
