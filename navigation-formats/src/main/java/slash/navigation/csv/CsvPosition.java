@@ -269,12 +269,32 @@ public class CsvPosition extends BaseNavigationPosition implements ExtendedSenso
         this.accelerationZ = accelerationZ;
     }
 
+    // a name column describes the position if there is no description column. It is no alternative name of
+    // ColumnType.Description, since a name column alone would then claim any CSV file with one
+    private String findNameColumn() {
+        if (hasColumn(Description))
+            return null;
+        for (String columnName : rowAsMap.keySet())
+            if ("name".equalsIgnoreCase(columnName))
+                return columnName;
+        return null;
+    }
+
     public String getDescription() {
+        String nameColumn = findNameColumn();
+        if (nameColumn != null) {
+            String name = rowAsMap.get(nameColumn);
+            return isBlank(name) ? null : name;
+        }
         return getValueAsString(Description);
     }
 
     public void setDescription(String description) {
-        setValueAsString(Description, description);
+        String nameColumn = findNameColumn();
+        if (nameColumn != null)
+            rowAsMap.put(nameColumn, description);
+        else
+            setValueAsString(Description, description);
     }
 
     public CsvPosition asCsvPosition() {
