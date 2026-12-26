@@ -51,6 +51,7 @@ public class KurvigerUrlFormat extends BaseUrlParsingFormat {
     private static final Preferences preferences = Preferences.userNodeForPackage(KurvigerUrlFormat.class);
     private static final Pattern URL_PATTERN = Pattern.compile(
             ".*https?://(?:www\\.)?kurviger\\.(?:de|com)/(?:[a-z]{2}/)?(?:plan/?)?\\?(?=(?:\\S*&)?point=)(\\S+).*");
+    private static final Pattern SHORTCUT_URL_LINE_PATTERN = Pattern.compile("(?im)^URL=(.*)$");
     private static final Pattern SHORT_URL_PATTERN = Pattern.compile("https?://(?:www\\.)?kurv\\.gr/([A-Za-z0-9]+)");
     private static final Pattern POSITION_PATTERN = Pattern.compile("\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)");
 
@@ -149,10 +150,17 @@ public class KurvigerUrlFormat extends BaseUrlParsingFormat {
     }
 
     protected String findURL(String text) {
-        String withoutLineFeeds = replaceLineFeeds(text, "");
-        Matcher urlMatcher = URL_PATTERN.matcher(withoutLineFeeds);
-        if (urlMatcher.matches())
-            return trim(urlMatcher.group(1));
+        // the URL= line of a .url file ends the link: joining it with the next line would corrupt the last name
+        Matcher lineMatcher = SHORTCUT_URL_LINE_PATTERN.matcher(text);
+        if (lineMatcher.find()) {
+            String query = findFullLinkQuery(replaceLineFeeds(lineMatcher.group(1), ""));
+            if (query != null)
+                return query;
+        }
+
+        String query = findFullLinkQuery(replaceLineFeeds(text, ""));
+        if (query != null)
+            return query;
 
         Matcher shortUrlMatcher = SHORT_URL_PATTERN.matcher(text);
         if (shortUrlMatcher.find())

@@ -104,6 +104,13 @@ public class KurvigerUrlFormatTest {
     }
 
     @Test
+    public void testFindURLInUrlFileDoesNotGlueNextLineToName() {
+        String text = "[InternetShortcut]\r\nURL=https://kurviger.com/?point=47.1,9.1&padr.0=Achenkirch\r\nIconIndex=0\r\n";
+        Map<String, List<String>> parameters = format.parseURLParameters(format.findURL(text), UTF8_ENCODING);
+        assertEquals("Achenkirch", format.parsePositions(parameters).get(0).getDescription());
+    }
+
+    @Test
     public void testParsePositionsFromRealLink() {
         String url = format.findURL(REAL_LINK);
         assertNotNull(url);
