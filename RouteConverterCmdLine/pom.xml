@@ -30,7 +30,11 @@
                                         <Specification-Version>${project.version}-${maven.build.number}</Specification-Version>
                                         <Specification-Vendor>Christian Pesch</Specification-Vendor>
                                         <Implementation-Version>${maven.build.timestamp.clone}</Implementation-Version>
-                                        <Main-Class>slash.navigation.converter.cmdline.RouteConverterCmdLine</Main-Class>
+                                        <!-- guard (Java 8 bytecode) names the Java to install, then starts the tool -->
+                                        <Main-Class>slash.navigation.javaguard.JavaVersionGuard</Main-Class>
+                                        <Guarded-Main-Class>slash.navigation.converter.cmdline.RouteConverterCmdLine</Guarded-Main-Class>
+                                        <Required-Java-Version>${java.version}</Required-Java-Version>
+                                        <Console-Application>true</Console-Application>
                                         <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
                                         <Permissions>all-permissions</Permissions>
                                         <Codebase>www.routeconverter.com</Codebase>
@@ -77,6 +81,11 @@
     </build>
 
     <dependencies>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>java-version-guard</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>route-converter-cmdline</artifactId>
