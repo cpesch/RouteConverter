@@ -65,6 +65,7 @@ Die wichtigsten Fehlerbehebungen:
 - Reading a large ZIP archive such as a Google Takeout export is faster: inside ZIP archives and when converting from the command line, files with an extension that names their content (.csv, .json, .gpx, .kml, .kmz, .tcx, .fit and photos as .jpg, .jpeg, .png, .heic) are only read as that kind of file and no longer tried as every other format; a misnamed file, for example a GPX file named .csv, may now be read as an empty list or not recognized there. Opening a file in the program, drag and drop and recent files still try all formats
 - Position lists read from a file inside a ZIP archive are named after that file when it has no name of its own, for example gps_location_2024-01-09 in a Google Takeout export
 - RouteConverter now runs on Java 25: the Windows, macOS and Debian downloads bundle it, now also the portable version for Windows, which needed an installed Java before; the Linux jar needs Java 25 or later installed and says so on an older Java (#167)
+- The command line version (RouteConverterCmdLine.jar) says that it needs Java 25 when it is started with an older Java, instead of failing with an UnsupportedClassVersionError
 - Geocaching.com/EasyGPS (.loc) files are read and written by RouteConverter itself and no longer need GPSBabel (#384)
 - Garmin POI Database (.xcsv) files are read and written by RouteConverter itself and no longer need GPSBabel (#385)
 - Tour Exchange Format (.tef) files are read by RouteConverter itself and no longer need GPSBabel (#386)

@@ -68,6 +68,16 @@ public class JavaVersionGuardTest {
     }
 
     @Test
+    public void onlyAConsoleApplicationSkipsTheDialog() {
+        Attributes attributes = new Attributes();
+        assertFalse(isConsoleApplication(attributes));
+        attributes.putValue(CONSOLE_APPLICATION, "false");
+        assertFalse(isConsoleApplication(attributes));
+        attributes.putValue(CONSOLE_APPLICATION, "true");
+        assertTrue(isConsoleApplication(attributes));
+    }
+
+    @Test
     public void readsTheManifestThatCarriesTheGuardEntries() throws Exception {
         Attributes attributes = readGuardAttributes();
         assertEquals(Target.class.getName(), attributes.getValue(GUARDED_MAIN_CLASS));
