@@ -139,6 +139,27 @@ public class ExcelFormatTest {
     }
 
     @Test
+    public void readsLatLonAndLngHeaders() {
+        for (String longitude : List.of("lon", "Lng")) {
+            Workbook workbook = new HSSFWorkbook();
+            Sheet sheet = workbook.createSheet("Positions");
+            Row header = sheet.createRow(0);
+            header.createCell(0).setCellValue("lat");
+            header.createCell(1).setCellValue(longitude);
+            Row row = sheet.createRow(1);
+            row.createCell(0).setCellValue(52.5);
+            row.createCell(1).setCellValue(13.4);
+
+            ParserContextImpl<ExcelRoute> context = new ParserContextImpl<>();
+            new MicrosoftExcel97Format().parseWorkbook(workbook, context);
+
+            ExcelPosition position = context.getRoutes().get(0).getPositions().get(0);
+            assertEquals(52.5, position.getLatitude(), 0.0, longitude);
+            assertEquals(13.4, position.getLongitude(), 0.0, longitude);
+        }
+    }
+
+    @Test
     public void settingAMissingColumnAddsItToTheHeaderBelowTheTitleRow() throws IOException {
         MicrosoftExcel97Format format = new MicrosoftExcel97Format();
         ParserContextImpl<ExcelRoute> context = new ParserContextImpl<>();
