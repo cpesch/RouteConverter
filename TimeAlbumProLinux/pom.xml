@@ -31,8 +31,9 @@
                                         <Specification-Vendor>Christian Pesch</Specification-Vendor>
                                         <Implementation-Version>${maven.build.timestamp.clone}</Implementation-Version>
                                         <Implementation-Vendor>Linux</Implementation-Vendor>
-                                        <!-- guard (Java 8 bytecode) names the Java to install, then starts the app -->
-                                        <Main-Class>slash.navigation.javaguard.JavaVersionGuard</Main-Class>
+                                        <!-- guard (Java 8 bytecode) names the Java to install, then starts the app;
+                                             its simple name is what macOS shows in the menu bar while the splash screen is up -->
+                                        <Main-Class>slash.navigation.javaguard.TimeAlbumPro</Main-Class>
                                         <Guarded-Main-Class>slash.navigation.converter.gui.TimeAlbumPro</Guarded-Main-Class>
                                         <Required-Java-Version>${java.version}</Required-Java-Version>
                                         <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>

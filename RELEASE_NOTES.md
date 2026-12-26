@@ -65,6 +65,7 @@ Die wichtigsten Fehlerbehebungen:
 - Reading a large ZIP archive such as a Google Takeout export is faster: inside ZIP archives and when converting from the command line, files with an extension that names their content (.csv, .json, .gpx, .kml, .kmz, .tcx, .fit and photos as .jpg, .jpeg, .png, .heic) are only read as that kind of file and no longer tried as every other format; a misnamed file, for example a GPX file named .csv, may now be read as an empty list or not recognized there. Opening a file in the program, drag and drop and recent files still try all formats
 - Position lists read from a file inside a ZIP archive are named after that file when it has no name of its own, for example gps_location_2024-01-09 in a Google Takeout export
 - RouteConverter now runs on Java 25: the Windows, macOS and Debian downloads bundle it, now also the portable version for Windows, which needed an installed Java before; the Linux jar needs Java 25 or later installed and says so on an older Java (#167)
+- The command line version (RouteConverterCmdLine.jar) says that it needs Java 25 when it is started with an older Java, instead of failing with an UnsupportedClassVersionError
 - Geocaching.com/EasyGPS (.loc) files are read and written by RouteConverter itself and no longer need GPSBabel (#384)
 - Garmin POI Database (.xcsv) files are read and written by RouteConverter itself and no longer need GPSBabel (#385)
 - Tour Exchange Format (.tef) files are read by RouteConverter itself and no longer need GPSBabel (#386)
@@ -93,6 +94,7 @@ Die wichtigsten Fehlerbehebungen:
 
 ### Fixes
 
+- The Linux jar started on macOS shows RouteConverter in the menu bar while it starts, no longer JavaVersionGuard
 - CSV files with the column names lat, lon or lng are read correctly: with the header lat,lon,name, latitude and longitude were swapped before. A name column is used as the description if there is no description column. Excel files accept lat, lon and lng, too
 - Inserting positions from the route planning or at a fixed distance, and Position > Complete… > Time, now calculate times between the nearest positions that have a time. Before, only the first and last time of the selection counted, so the track jumped back and forth in time at the positions in between. Complete… > Time no longer replaces times that are already there; delete them first to have them calculated again
 - GraphHopper no longer asks at every new position to download routing data that was downloaded since RouteConverter was started, for example britain-and-ireland; before, only a restart helped

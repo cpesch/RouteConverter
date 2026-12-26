@@ -34,11 +34,13 @@ import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 
 /**
- * Main-Class of the jars that run on the user's own Java (Linux): compiled for
- * Java 8, it checks the running Java against the jar's Required-Java-Version
- * manifest entry and only then hands over to its Guarded-Main-Class. On a too
- * old Java the real main class would fail with an UnsupportedClassVersionError
- * that a desktop launch never shows; the guard says what to install instead.
+ * Main-Class of the jars that run on the user's own Java (Linux, command
+ * line): compiled for Java 8, it checks the running Java against the jar's
+ * Required-Java-Version manifest entry and only then hands over to its
+ * Guarded-Main-Class. On a too old Java the real main class would fail with an
+ * UnsupportedClassVersionError that a desktop launch never shows; the guard
+ * says what to install instead. A jar with the manifest entry
+ * Console-Application: true gets the message on the console only, no dialog.
  *
  * @author Christian Pesch
  */
@@ -46,6 +48,7 @@ public class JavaVersionGuard {
     static final String GUARDED_MAIN_CLASS = "Guarded-Main-Class";
     static final String REQUIRED_JAVA_VERSION = "Required-Java-Version";
     static final String APPLICATION_NAME = "Application-Name";
+    static final String CONSOLE_APPLICATION = "Console-Application";
     static final String DOWNLOAD_URL = "https://adoptium.net/temurin/releases/?version=";
 
     public static void main(String[] args) throws Throwable {
@@ -53,7 +56,7 @@ public class JavaVersionGuard {
         int required = parseMajor(attributes.getValue(REQUIRED_JAVA_VERSION));
         int running = parseMajor(System.getProperty("java.specification.version"));
         if (!isSupported(running, required)) {
-            reportTooOld(attributes.getValue(APPLICATION_NAME), required, running);
+            reportTooOld(attributes.getValue(APPLICATION_NAME), required, running, isConsoleApplication(attributes));
             System.exit(1);
         }
         delegate(attributes.getValue(GUARDED_MAIN_CLASS), args);
@@ -105,6 +108,14 @@ public class JavaVersionGuard {
         throw new IllegalStateException("No manifest with " + GUARDED_MAIN_CLASS + " on the class path");
     }
 
+    /**
+     * A command line tool must not open a dialog: a script that calls it would
+     * wait for a click nobody sees.
+     */
+    static boolean isConsoleApplication(Attributes attributes) {
+        return Boolean.parseBoolean(attributes.getValue(CONSOLE_APPLICATION));
+    }
+
     static void delegate(String mainClass, String[] args) throws Throwable {
         try {
             Class.forName(mainClass).getMethod("main", String[].class).invoke(null, (Object) args);
@@ -113,13 +124,13 @@ public class JavaVersionGuard {
         }
     }
 
-    private static void reportTooOld(String application, int required, int running) {
+    private static void reportTooOld(String application, int required, int running, boolean console) {
         ResourceBundle bundle = ResourceBundle.getBundle("slash/navigation/javaguard/JavaVersionGuard");
         String name = application != null ? application : "RouteConverter";
         String message = MessageFormat.format(bundle.getString("java-too-old"),
                 name, String.valueOf(required), String.valueOf(running));
         System.err.println(message);
-        if (GraphicsEnvironment.isHeadless())
+        if (console || GraphicsEnvironment.isHeadless())
             return;
 
         String download = MessageFormat.format(bundle.getString("download-java"), String.valueOf(required));
