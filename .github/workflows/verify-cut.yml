@@ -136,10 +136,14 @@ jobs:
           sys.exit(1)
           PY
           got=$(python3 /tmp/pe-version.py)
-          if [[ "$got" == "$TAG "* ]]; then
+          # RouteConverter.nsi writes MAJOR.MINOR.0.<build number>: 3.9.0.9 for
+          # tag 3.9. The patch part of a MAJOR.MINOR.PATCH tag is not in it.
+          IFS=. read -r major minor _ <<< "$TAG"
+          want="^${major}\\.${minor}\\.0\\.[0-9]+$"
+          if [[ "$got" =~ $want ]]; then
             echo "PE FileVersion: '$got' ok"
           else
-            echo "::error::PE FileVersion '$got' does not start with '$TAG '"
+            echo "::error::PE FileVersion '$got' is not ${major}.${minor}.0.<build number> (tag $TAG)"
             exit 1
           fi
 
