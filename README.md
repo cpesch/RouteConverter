@@ -8,7 +8,7 @@
 [![Java 25](https://img.shields.io/badge/Java-25-orange.svg)](https://adoptium.net/)
 
 **RouteConverter** is a popular, free open-source tool to **display, edit, enrich and
-convert** GPS routes, tracks and waypoints across **80+ formats** (GPX, KML, NMEA,
+convert** GPS routes, tracks and waypoints across **100+ formats** (GPX, KML, NMEA,
 TomTom, Garmin, and many more). It's a cross-platform Java/Swing desktop app with a
 map view, plus a command-line tool.
 
