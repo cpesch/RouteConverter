@@ -185,6 +185,7 @@ Die wichtigsten Fehlerbehebungen:
 - An elevation or address lookup with a GeoNames user that GeoNames rejects, for example because the web services are not enabled for it, now fails with the reason GeoNames gives; before, only an unknown user was recognized
 - iGO8 Route (.kml) files are now recognized as such and show the name of the route; before, they opened as Google Earth files with "iGO-Route/" in front of the name
 - Kurviger links open again: RouteConverter now reads links on kurviger.com and short links on kurv.gr with the names of the waypoints and of the route; before, it only read older links on kurviger.de. Kurviger URL files are now written with kurviger.com, which RouteConverter 3.8 and older cannot read
+- The Debian/Ubuntu package (`RouteConverterLinux.deb`) installs on Ubuntu 22.04 and Debian 12, too; before, it asked for a package that only Ubuntu 24.04, Debian 13 and newer have
 
 ## 3.8 — 2026-11-15
 
