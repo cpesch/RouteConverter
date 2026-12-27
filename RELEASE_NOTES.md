@@ -1,6 +1,8 @@
 # Release notes
 
-## Next release
+## 3.9 — 2026-12-27
+
+**GitHub Release:** https://github.com/cpesch/RouteConverter/releases/tag/3.9
 
 ### Highlights (EN)
 
