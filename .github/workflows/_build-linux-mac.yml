@@ -165,10 +165,15 @@ jobs:
         # jpackage bundles its own jlinked runtime (like the Windows/Mac
         # launchers), so the .deb has no system-Java dependency. --app-version
         # rejects a -SNAPSHOT qualifier, so numeric components only.
+        #
+        # jpackage runs inside an ubuntu:22.04 container: it takes the names of
+        # the packages the .deb depends on from the system it runs on. On the
+        # runner (Ubuntu 24.04 or newer) that is libasound2t64, which Ubuntu
+        # 22.04 and Debian 12 do not have, so the .deb did not install there.
+        # Built on 22.04 it depends on libasound2, which the newer releases
+        # still provide. The container gets the JDK of the runner.
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq fakeroot
           POM_VERSION=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' pom.xml | head -1)
           APP_VERSION="${POM_VERSION%%-*}"
           mkdir -p deb-input deb-dist
@@ -184,8 +189,17 @@ jobs:
           # statically: no jdk.localedata (US date and number formats) and no
           # jdk.charsets (Shift_JIS, Big5, windows-1255, ... files unreadable).
           MODULES="$(grep -vE '^[[:space:]]*(#|$)' scripts/jre-modules.txt | tr -d '[:blank:]' | paste -sd, -)"
-          # shellcheck disable=SC2016  # literal $APPDIR is intended
-          jpackage \
+          export MODULES APP_VERSION
+          # The libraries are installed because jpackage lists only packages it
+          # finds for the libraries the Java runtime links against.
+          docker run --rm -i -e MODULES -e APP_VERSION \
+            -v "$JAVA_HOME:/jdk:ro" -v "$PWD:/work" -w /work \
+            ubuntu:22.04 bash -euo pipefail -s <<'CONTAINER'
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq fakeroot binutils xdg-utils \
+            libasound2 libx11-6 libxext6 libxi6 libxrender1 libxtst6 > /dev/null
+          /jdk/bin/jpackage \
             --type deb \
             --add-modules "$MODULES" \
             --name RouteConverter \
@@ -203,7 +217,22 @@ jobs:
             --linux-package-name routeconverter \
             --linux-app-category utils \
             --dest deb-dist
+          CONTAINER
           ls -la deb-dist/
+      - name: Verify the packages the .deb depends on
+        # A name ending in t64 exists only since Ubuntu 24.04 and Debian 13. A
+        # library missing in the container is not an error for jpackage: it
+        # leaves the package out of the list, so check the ones that matter.
+        run: |
+          set -euo pipefail
+          depends="$(dpkg-deb -f deb-dist/*.deb Depends)"
+          echo "Depends: $depends"
+          if grep -qE 't64([ ,]|$)' <<< "$depends"; then
+            echo "::error::the .deb depends on a t64 package, so it does not install on Ubuntu 22.04 and Debian 12"; exit 1
+          fi
+          for package in libasound2 libc6 libx11-6 libxext6 libxi6 libxrender1 libxtst6 xdg-utils; do
+            grep -qE "(^|, )$package(,| |$)" <<< "$depends" || { echo "::error::the .deb does not depend on $package"; exit 1; }
+          done
       - name: Verify the Java bundled in the .deb
         # Compares the modules in the package with scripts/jre-modules.txt, as
         # _build-windows.yml does for the Windows JRE: a missing locale or
