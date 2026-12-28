@@ -30,7 +30,8 @@ Built and run in a local Ubuntu 26.04 VM with `flatpak-builder`:
 app IDs like this are common on Flathub, e.g. org.gnome.Nautilus).
 Installed and launched under Xvfb inside the real Flatpak sandbox
 (`bwrap`) — log shows `Frame shown 2124 ms after startup`, running on
-`/app/jre` (bundled JRE 21.0.12.1), not a host Java install.
+`/app/jre` (the bundled JRE; then 21.0.12.1, Java 25 since 3.9), not a host
+Java install.
 
 On a GNOME 50 Wayland desktop (Ubuntu 26.04, aarch64, 2026-10-16):
 
