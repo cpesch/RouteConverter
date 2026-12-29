@@ -130,7 +130,8 @@ public class CheckProxy {
         return proxyList;
     }
 
-    private void apacheCommonsHttpRequest(URI uri, Proxy proxy, String userName, char[] password) throws IOException {
+    // package-private so CheckProxyTest can exercise the DefaultRoutePlanner(null) fallback directly
+    void apacheCommonsHttpRequest(URI uri, Proxy proxy, String userName, char[] password) throws IOException {
         HttpClientBuilder clientBuilder = HttpClientBuilder.create();
         if (proxy != NO_PROXY && !proxy.type().equals(DIRECT)) {
             SocketAddress address = proxy.address();
