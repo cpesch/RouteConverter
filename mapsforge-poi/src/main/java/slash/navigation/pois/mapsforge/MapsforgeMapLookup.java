@@ -33,8 +33,10 @@ import slash.navigation.geocoding.CategorizedNavigationPosition;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -42,11 +44,12 @@ import java.util.TreeSet;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
 import static java.util.Collections.emptyList;
+import static slash.navigation.maps.mapsforge.helpers.MapUtil.toBoundingBox;
 import static slash.navigation.pois.mapsforge.MapsforgeGeocodingHelper.*;
 import static slash.navigation.pois.mapsforge.MapsforgeTagMatcher.*;
 
 /**
- * Searches embedded named features directly from a Mapsforge {@code .map} file.
+ * Searches embedded named features directly from Mapsforge {@code .map} files.
  * This class owns map-file tile queries, POI/way matching, result ranking and reverse lookup.
  *
  * @author Christian Pesch
@@ -59,20 +62,17 @@ class MapsforgeMapLookup {
     static final int REVERSE_LOOKUP_RADIUS_METERS = 1000;
     private static final int TILE_SIZE = 256;
 
-    List<CategorizedNavigationPosition> search(MapFile mapFile, String query, BoundingBox bounds, NavigationPosition center) {
-        List<FeatureMatch> matches = searchMatches(mapFile, bounds, query, center, true);
-        List<CategorizedNavigationPosition> result = new ArrayList<>(min(matches.size(), MAX_RESULTS));
-        for (FeatureMatch match : matches) {
-            result.add(match.position());
-            if (result.size() >= MAX_RESULTS)
-                break;
-        }
-        return result;
+    List<CategorizedNavigationPosition> search(List<MapFile> mapFiles, String query, BoundingBox bounds, NavigationPosition center) {
+        return searchMatches(mapFiles, bounds, query, center, true).stream()
+                .distinct()
+                .limit(MAX_RESULTS)
+                .map(FeatureMatch::position)
+                .toList();
     }
 
-    String lookup(MapFile mapFile, NavigationPosition position) {
+    String lookup(List<MapFile> mapFiles, NavigationPosition position) {
         BoundingBox searchBounds = createBoundsAround(position, REVERSE_LOOKUP_RADIUS_METERS);
-        List<FeatureMatch> matches = searchMatches(mapFile, searchBounds, null, position, false);
+        List<FeatureMatch> matches = searchMatches(mapFiles, searchBounds, null, position, false);
         if (matches.isEmpty())
             return null;
 
@@ -82,13 +82,15 @@ class MapsforgeMapLookup {
 
     /**
      * A {@code .map} file has no category table, but its header lists every tag its POIs carry.
-     * The category tags among them become the categories: their key as the top-level category,
+     * The category tags among those of all files become the categories: their key as the top-level category,
      * {@code key=value} below it.
      */
-    List<PoiCategory> readCategories(MapFile mapFile) {
+    List<PoiCategory> readCategories(List<MapFile> mapFiles) {
         Map<String, Set<String>> valuesByKey = new TreeMap<>();
-        Tag[] poiTags = readPoiTags(mapFile);
-        if (poiTags != null) {
+        for (MapFile mapFile : mapFiles) {
+            Tag[] poiTags = readPoiTags(mapFile);
+            if (poiTags == null)
+                continue;
             for (Tag tag : poiTags) {
                 // variable values like ele=%f are placeholders, not categories
                 if (tag == null || !isCategoryKey(tag.key) || tag.value == null || tag.value.isBlank() || tag.value.startsWith("%"))
@@ -124,21 +126,43 @@ class MapsforgeMapLookup {
     /**
      * Finds the POIs of the selected categories within the bounds: at most {@code limitPerGroup}
      * per tag key, those nearest to the center of the bounds first. Reads at the highest zoom level
-     * of the file since a query only returns the POIs that appear up to its zoom level, and most
+     * of a file since a query only returns the POIs that appear up to its zoom level, and most
      * appear late. Ways are left out: named ones are mostly streets, the overlay shows places.
      */
-    CategoryPoiResult searchCategories(MapFile mapFile, BoundingBox bounds, Set<String> keys, int limitPerGroup) {
+    CategoryPoiResult searchCategories(List<MapFile> mapFiles, BoundingBox bounds, Set<String> keys, int limitPerGroup) {
         if (bounds == null || keys.isEmpty())
             return CategoryPoiResult.EMPTY;
 
-        List<String> groupKeys = readCategories(mapFile).stream().map(PoiCategory::key).toList();
-        TileRange tileRange = createTileRange(bounds, readMaximumZoomLevel(mapFile));
+        List<String> groupKeys = readCategories(mapFiles).stream().map(PoiCategory::key).toList();
+        Map<Integer, Set<FeatureMatch>> matchesByGroup = new TreeMap<>();
+        for (MapFile mapFile : mapFiles)
+            collectCategoryMatches(matchesByGroup, mapFile, bounds, keys, groupKeys);
+
+        List<CategoryPoi> pois = new ArrayList<>();
+        boolean truncated = false;
+        for (Map.Entry<Integer, Set<FeatureMatch>> entry : matchesByGroup.entrySet()) {
+            List<FeatureMatch> matches = new ArrayList<>(entry.getValue());
+            matches.sort(Comparator.comparingDouble(FeatureMatch::distanceMeters));
+            if (matches.size() > limitPerGroup)
+                truncated = true;
+            for (FeatureMatch match : matches.subList(0, min(matches.size(), limitPerGroup)))
+                pois.add(new CategoryPoi(match.position(), entry.getKey()));
+        }
+        return new CategoryPoiResult(pois, truncated);
+    }
+
+    private void collectCategoryMatches(Map<Integer, Set<FeatureMatch>> matchesByGroup, MapFile mapFile, BoundingBox bounds,
+                                        Set<String> keys, List<String> groupKeys) {
+        BoundingBox fileBounds = limitToMapFile(bounds, mapFile);
+        if (fileBounds == null)
+            return;
+
+        TileRange tileRange = createTileRange(fileBounds, readMaximumZoomLevel(mapFile));
         MapReadResult readResult = mapFile.readPoiData(tileRange.upperLeft(), tileRange.lowerRight());
         if (readResult == null)
-            return CategoryPoiResult.EMPTY;
+            return;
 
         NavigationPosition center = bounds.getCenter();
-        Map<Integer, List<FeatureMatch>> matchesByGroup = new TreeMap<>();
         for (PointOfInterest poi : readResult.deduplicate().pois) {
             if (poi == null || poi.position == null)
                 continue;
@@ -150,20 +174,8 @@ class MapsforgeMapLookup {
             CategorizedNavigationPosition position = buildDescriptionAndCategory(poi.position, poi.tags, emptyList(), null, "Unnamed POI");
             if (!bounds.contains(position))
                 continue;
-            matchesByGroup.computeIfAbsent(group, g -> new ArrayList<>()).add(toFeatureMatch(position, poi.position, center));
+            matchesByGroup.computeIfAbsent(group, g -> new LinkedHashSet<>()).add(toFeatureMatch(position, poi.position, center));
         }
-
-        List<CategoryPoi> pois = new ArrayList<>();
-        boolean truncated = false;
-        for (Map.Entry<Integer, List<FeatureMatch>> entry : matchesByGroup.entrySet()) {
-            List<FeatureMatch> matches = entry.getValue();
-            matches.sort(Comparator.comparingDouble(FeatureMatch::distanceMeters));
-            if (matches.size() > limitPerGroup)
-                truncated = true;
-            for (FeatureMatch match : matches.subList(0, min(matches.size(), limitPerGroup)))
-                pois.add(new CategoryPoi(match.position(), entry.getKey()));
-        }
-        return new CategoryPoiResult(pois, truncated);
     }
 
     private static Tag findSelectedTag(List<Tag> tags, Set<String> keys) {
@@ -176,22 +188,33 @@ class MapsforgeMapLookup {
         return null;
     }
 
-    private List<FeatureMatch> searchMatches(MapFile mapFile, BoundingBox bounds, String query,
+    private List<FeatureMatch> searchMatches(List<MapFile> mapFiles, BoundingBox bounds, String query,
                                              NavigationPosition reference, boolean requireQueryMatch) {
-        if (bounds == null)
-            return emptyList();
-
-        TileRange tileRange = determineTileRange(bounds);
-        MapReadResult readResult = mapFile.readNamedItems(tileRange.upperLeft(), tileRange.lowerRight());
-        if (readResult == null)
-            return emptyList();
-
-        MapReadResult deduplicated = readResult.deduplicate();
         List<FeatureMatch> matches = new ArrayList<>();
-        collectPoiMatches(matches, deduplicated.pois, query, bounds, reference, requireQueryMatch);
-        collectWayMatches(matches, deduplicated.ways, query, bounds, reference, requireQueryMatch);
+        for (MapFile mapFile : mapFiles) {
+            // a smaller area is read at a higher zoom level, which finds more
+            BoundingBox fileBounds = limitToMapFile(bounds, mapFile);
+            if (fileBounds == null)
+                continue;
+
+            TileRange tileRange = determineTileRange(fileBounds);
+            MapReadResult readResult = mapFile.readNamedItems(tileRange.upperLeft(), tileRange.lowerRight());
+            if (readResult == null)
+                continue;
+
+            MapReadResult deduplicated = readResult.deduplicate();
+            collectPoiMatches(matches, deduplicated.pois, query, bounds, reference, requireQueryMatch);
+            collectWayMatches(matches, deduplicated.ways, query, bounds, reference, requireQueryMatch);
+        }
         matches.sort(Comparator.comparingDouble(FeatureMatch::distanceMeters).thenComparing(FeatureMatch::description));
         return matches;
+    }
+
+    private static BoundingBox limitToMapFile(BoundingBox bounds, MapFile mapFile) {
+        if (bounds == null)
+            return null;
+        org.mapsforge.core.model.BoundingBox fileBounds = mapFile.boundingBox();
+        return fileBounds != null ? bounds.intersect(toBoundingBox(fileBounds)) : bounds;
     }
 
     private void collectPoiMatches(List<FeatureMatch> matches, List<PointOfInterest> pois, String query,
@@ -284,7 +307,19 @@ class MapsforgeMapLookup {
     private record TileRange(Tile upperLeft, Tile lowerRight) {
     }
 
+    /**
+     * Equal to a match with the same description at the same place: maps of neighbouring regions share features.
+     */
     private record FeatureMatch(CategorizedNavigationPosition position, String description, double distanceMeters) {
+        public boolean equals(Object o) {
+            return o instanceof FeatureMatch other && Objects.equals(description, other.description) &&
+                    Objects.equals(position.getLongitude(), other.position.getLongitude()) &&
+                    Objects.equals(position.getLatitude(), other.position.getLatitude());
+        }
+
+        public int hashCode() {
+            return Objects.hash(description, position.getLongitude(), position.getLatitude());
+        }
     }
 }
 

@@ -41,8 +41,13 @@ public class JoinedItemTableModel<T extends Item> extends AbstractTableModel {
                 e.getFirstRow(), e.getLastRow(), e.getColumn(), e.getType())));
 
         second.addTableModelListener(e -> fireTableChanged(new TableModelEvent(JoinedItemTableModel.this,
-                first.getRowCount() + e.getFirstRow(), first.getRowCount() + e.getLastRow(),
+                first.getRowCount() + e.getFirstRow(), addToLastRow(e.getLastRow(), first.getRowCount()),
                 e.getColumn(), e.getType())));
+    }
+
+    // Integer.MAX_VALUE stands for "all rows" and would overflow
+    private static int addToLastRow(int lastRow, int rowCount) {
+        return lastRow == Integer.MAX_VALUE ? lastRow : rowCount + lastRow;
     }
 
     public int getRowCount() {

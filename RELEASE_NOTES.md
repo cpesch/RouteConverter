@@ -4,6 +4,8 @@
 
 ### New features
 
+- Several offline maps can be displayed together as one map, for example neighbouring countries: select them in the Maps dialog and click Display; offline search and points of interest use all of them
+
 ### Changes
 
 - View → Show Map Overlays lists the overlays alphabetically

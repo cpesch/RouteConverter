@@ -36,11 +36,11 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import static java.util.Collections.emptyList;
-import static slash.navigation.maps.mapsforge.MapType.Mapsforge;
+import static slash.navigation.maps.mapsforge.impl.MapsforgeMapSet.getMapsforgeFileMaps;
 import static slash.navigation.pois.mapsforge.MapsforgeGeocodingHelper.normalize;
 
 /**
- * Geocoding service adapter for embedded named features in the displayed Mapsforge {@code .map} file.
+ * Geocoding service adapter for embedded named features in the displayed Mapsforge {@code .map} files.
  * This class is intended to integrate the current map context with the geocoding facade while
  * delegating direct map-file search and reverse lookup to {@link MapsforgeMapLookup}.
  *
@@ -82,9 +82,9 @@ public class MapsforgeMapGeocodingService extends BaseGeocodingService {
             return null;
 
         NavigationPosition center = context.mapBoundingBox().getCenter();
-        List<CategorizedNavigationPosition> positions = lookup.search(context.mapFile(), query, context.visibleBounds(), center);
+        List<CategorizedNavigationPosition> positions = lookup.search(context.mapFiles(), query, context.visibleBounds(), center);
         if (positions.isEmpty() && !Objects.equals(context.visibleBounds(), context.mapBoundingBox()))
-            positions = lookup.search(context.mapFile(), query, context.mapBoundingBox(), center);
+            positions = lookup.search(context.mapFiles(), query, context.mapBoundingBox(), center);
         return asGeocodingResults(positions);
     }
 
@@ -96,29 +96,30 @@ public class MapsforgeMapGeocodingService extends BaseGeocodingService {
         if (context == null)
             return null;
 
-        return lookup.lookup(context.mapFile(), position);
+        return lookup.lookup(context.mapFiles(), position);
     }
 
     private MapContext getContext() {
         LocalMap localMap = mapsforgeMapManager.getDisplayedMapModel().getItem();
-        if (localMap == null || localMap.getType() != Mapsforge || !(localMap instanceof MapsforgeFileMap mapsforgeFileMap))
+        List<MapsforgeFileMap> maps = getMapsforgeFileMaps(localMap);
+        if (maps.isEmpty())
             return null;
 
         try {
-            MapFile mapFile = mapsforgeFileMap.getMapFile();
+            List<MapFile> mapFiles = maps.stream().map(MapsforgeFileMap::getMapFile).toList();
             BoundingBox mapBoundingBox = localMap.getBoundingBox();
-            if (mapFile == null || mapBoundingBox == null)
+            if (mapFiles.stream().anyMatch(Objects::isNull) || mapBoundingBox == null)
                 return null;
 
             BoundingBox visibleBounds = mapBoundingBox.intersect(visibleBoundsSupplier.get());
-            return new MapContext(mapFile, mapBoundingBox, visibleBounds != null ? visibleBounds : mapBoundingBox);
+            return new MapContext(mapFiles, mapBoundingBox, visibleBounds != null ? visibleBounds : mapBoundingBox);
         } catch (RuntimeException e) {
             log.log(Level.FINE, "Cannot access displayed Mapsforge map for geocoding", e);
             return null;
         }
     }
 
-    private record MapContext(MapFile mapFile, BoundingBox mapBoundingBox, BoundingBox visibleBounds) {
+    private record MapContext(List<MapFile> mapFiles, BoundingBox mapBoundingBox, BoundingBox visibleBounds) {
     }
 }
 

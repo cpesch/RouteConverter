@@ -33,7 +33,7 @@ public class MapsforgeMapLookupTest {
         MapFile mapFile = mock(MapFile.class);
         MapsforgeMapLookup lookup = new MapsforgeMapLookup();
 
-        List<CategorizedNavigationPosition> results = lookup.search(mapFile, normalize("Berlin"), null, CENTER);
+        List<CategorizedNavigationPosition> results = lookup.search(List.of(mapFile), normalize("Berlin"), null, CENTER);
 
         assertNotNull(results);
         assertTrue(results.isEmpty());
@@ -50,17 +50,17 @@ public class MapsforgeMapLookupTest {
         ));
         MapsforgeMapLookup lookup = new MapsforgeMapLookup();
 
-        List<CategorizedNavigationPosition> multilingual = lookup.search(mapFile, normalize("Praha"), VISIBLE_BOUNDS, CENTER);
+        List<CategorizedNavigationPosition> multilingual = lookup.search(List.of(mapFile), normalize("Praha"), VISIBLE_BOUNDS, CENTER);
         assertEquals(1, multilingual.size());
         assertEquals("Praha", multilingual.get(0).getDescription());
         assertEquals("city", categoryOf(multilingual.get(0)));
 
-        List<CategorizedNavigationPosition> category = lookup.search(mapFile, normalize("fuel"), VISIBLE_BOUNDS, CENTER);
+        List<CategorizedNavigationPosition> category = lookup.search(List.of(mapFile), normalize("fuel"), VISIBLE_BOUNDS, CENTER);
         assertEquals(1, category.size());
         assertEquals("fuel", category.get(0).getDescription());
         assertNull(categoryOf(category.get(0)));
 
-        assertTrue(lookup.search(mapFile, normalize("Main Street"), VISIBLE_BOUNDS, CENTER).isEmpty());
+        assertTrue(lookup.search(List.of(mapFile), normalize("Main Street"), VISIBLE_BOUNDS, CENTER).isEmpty());
     }
 
     @Test
@@ -74,7 +74,7 @@ public class MapsforgeMapLookupTest {
         when(mapFile.readNamedItems(any(Tile.class), any(Tile.class))).thenReturn(readResult(pois.toArray(new PointOfInterest[0])));
         MapsforgeMapLookup lookup = new MapsforgeMapLookup();
 
-        List<CategorizedNavigationPosition> results = lookup.search(mapFile, normalize("test"), MAP_BOUNDS, CENTER);
+        List<CategorizedNavigationPosition> results = lookup.search(List.of(mapFile), normalize("test"), MAP_BOUNDS, CENTER);
 
         assertEquals(50, results.size());
         assertEquals("Test 0", results.get(0).getDescription());
@@ -90,7 +90,7 @@ public class MapsforgeMapLookupTest {
         ));
         MapsforgeMapLookup lookup = new MapsforgeMapLookup();
 
-        String address = lookup.lookup(mapFile, new SimpleNavigationPosition(13.4000, 52.5000));
+        String address = lookup.lookup(List.of(mapFile), new SimpleNavigationPosition(13.4000, 52.5000));
 
         assertEquals("Near Place (hamlet)", address);
     }
@@ -105,7 +105,7 @@ public class MapsforgeMapLookupTest {
         )));
         MapsforgeMapLookup lookup = new MapsforgeMapLookup();
 
-        List<CategorizedNavigationPosition> results = lookup.search(mapFile, normalize("Label"), VISIBLE_BOUNDS, CENTER);
+        List<CategorizedNavigationPosition> results = lookup.search(List.of(mapFile), normalize("Label"), VISIBLE_BOUNDS, CENTER);
 
         assertEquals(1, results.size());
         assertEquals(labelPosition.longitude, results.get(0).getLongitude(), 0.0);
@@ -123,7 +123,7 @@ public class MapsforgeMapLookupTest {
         )));
         MapsforgeMapLookup lookup = new MapsforgeMapLookup();
 
-        List<CategorizedNavigationPosition> results = lookup.search(mapFile, normalize("Geometry"), VISIBLE_BOUNDS, CENTER);
+        List<CategorizedNavigationPosition> results = lookup.search(List.of(mapFile), normalize("Geometry"), VISIBLE_BOUNDS, CENTER);
 
         assertEquals(1, results.size());
         assertEquals(geometryPoint.longitude, results.get(0).getLongitude(), 0.0);
@@ -139,7 +139,7 @@ public class MapsforgeMapLookupTest {
         doReturn(new Tag[]{new Tag("shop", "bakery"), new Tag("amenity", "fast_food"), new Tag("amenity", "bank"),
                 new Tag("name", "ignored"), new Tag("ele", "%f"), new Tag("natural", "%s")}).when(lookup).readPoiTags(mapFile);
 
-        List<PoiCategory> categories = lookup.readCategories(mapFile);
+        List<PoiCategory> categories = lookup.readCategories(List.of(mapFile));
 
         assertEquals(List.of("amenity", "shop"), categories.stream().map(PoiCategory::key).toList());
         assertEquals(List.of("amenity=bank", "amenity=fast_food"), categories.get(0).children().stream().map(PoiCategory::key).toList());
@@ -162,7 +162,7 @@ public class MapsforgeMapLookupTest {
                 poi(12.0, 51.0, new Tag("name", "Outside Bank"), new Tag("amenity", "bank"))
         ));
 
-        CategoryPoiResult result = lookup.searchCategories(mapFile, VISIBLE_BOUNDS, Set.of("amenity=bank", "shop"), 10);
+        CategoryPoiResult result = lookup.searchCategories(List.of(mapFile), VISIBLE_BOUNDS, Set.of("amenity=bank", "shop"), 10);
 
         assertFalse(result.truncated());
         assertEquals(List.of("Near Bank", "Far Bank", "Bakery"), result.pois().stream().map(poi -> poi.position().getDescription()).toList());
@@ -182,7 +182,7 @@ public class MapsforgeMapLookupTest {
             pois.add(poi(center.getLongitude(), center.getLatitude() + i * 0.001, new Tag("name", "Bank " + i), new Tag("amenity", "bank")));
         when(mapFile.readPoiData(any(Tile.class), any(Tile.class))).thenReturn(readResult(pois.toArray(new PointOfInterest[0])));
 
-        CategoryPoiResult result = lookup.searchCategories(mapFile, VISIBLE_BOUNDS, Set.of("amenity"), 2);
+        CategoryPoiResult result = lookup.searchCategories(List.of(mapFile), VISIBLE_BOUNDS, Set.of("amenity"), 2);
 
         assertTrue(result.truncated());
         assertEquals(List.of("Bank 0", "Bank 1"), result.pois().stream().map(poi -> poi.position().getDescription()).toList());
@@ -193,8 +193,8 @@ public class MapsforgeMapLookupTest {
         MapFile mapFile = mock(MapFile.class);
         MapsforgeMapLookup lookup = new MapsforgeMapLookup();
 
-        assertTrue(lookup.searchCategories(mapFile, VISIBLE_BOUNDS, Set.of(), 10).pois().isEmpty());
-        assertTrue(lookup.searchCategories(mapFile, null, Set.of("amenity"), 10).pois().isEmpty());
+        assertTrue(lookup.searchCategories(List.of(mapFile), VISIBLE_BOUNDS, Set.of(), 10).pois().isEmpty());
+        assertTrue(lookup.searchCategories(List.of(mapFile), null, Set.of("amenity"), 10).pois().isEmpty());
         verifyNoInteractions(mapFile);
     }
 
@@ -221,5 +221,54 @@ public class MapsforgeMapLookupTest {
     private Way way(LatLong[][] latLongs, LatLong labelPosition, Tag... tags) {
         return new Way((byte) 0, asList(tags), latLongs, labelPosition);
     }
-}
 
+    @Test
+    public void searchesSeveralMapFilesWithoutTheirSharedFeatures() {
+        PointOfInterest shared = poi(13.41, 52.51, new Tag("name", "Test Border"));
+        MapFile west = mapFile(new org.mapsforge.core.model.BoundingBox(52.0, 13.0, 53.0, 13.42),
+                shared, poi(13.39, 52.51, new Tag("name", "Test West")));
+        MapFile east = mapFile(new org.mapsforge.core.model.BoundingBox(52.0, 13.38, 53.0, 14.0),
+                shared, poi(13.45, 52.51, new Tag("name", "Test East")));
+        MapFile elsewhere = mapFile(new org.mapsforge.core.model.BoundingBox(10.0, 10.0, 11.0, 11.0));
+        MapsforgeMapLookup lookup = new MapsforgeMapLookup();
+        List<MapFile> mapFiles = List.of(west, east, elsewhere);
+
+        List<CategorizedNavigationPosition> results = lookup.search(mapFiles, normalize("test"), MAP_BOUNDS,
+                new SimpleNavigationPosition(13.411, 52.51));
+
+        assertEquals(List.of("Test Border", "Test West", "Test East"),
+                results.stream().map(CategorizedNavigationPosition::getDescription).toList());
+        verify(elsewhere, never()).readNamedItems(any(Tile.class), any(Tile.class));
+        assertEquals("Test East", lookup.lookup(mapFiles, new SimpleNavigationPosition(13.4501, 52.51)));
+    }
+
+    @Test
+    public void mergesTheCategoriesOfSeveralMapFiles() {
+        PointOfInterest shared = poi(13.40, 52.52, new Tag("name", "Shared Bank"), new Tag("amenity", "bank"));
+        MapFile west = mapFile(null);
+        MapFile east = mapFile(null);
+        when(west.readPoiData(any(Tile.class), any(Tile.class))).thenReturn(readResult(shared));
+        when(east.readPoiData(any(Tile.class), any(Tile.class))).thenReturn(readResult(shared,
+                poi(13.41, 52.52, new Tag("name", "Bakery"), new Tag("shop", "bakery"))));
+        MapsforgeMapLookup lookup = spy(new MapsforgeMapLookup());
+        doReturn(new Tag[]{new Tag("shop", "bakery")}).when(lookup).readPoiTags(east);
+        doReturn(new Tag[]{new Tag("amenity", "bank"), new Tag("shop", "books")}).when(lookup).readPoiTags(west);
+        doReturn((byte) 20).when(lookup).readMaximumZoomLevel(any());
+
+        List<PoiCategory> categories = lookup.readCategories(List.of(west, east));
+        assertEquals(List.of("amenity", "shop"), categories.stream().map(PoiCategory::key).toList());
+        assertEquals(List.of("shop=bakery", "shop=books"), categories.get(1).children().stream().map(PoiCategory::key).toList());
+
+        CategoryPoiResult result = lookup.searchCategories(List.of(west, east), VISIBLE_BOUNDS, Set.of("amenity", "shop"), 10);
+        assertEquals(List.of("Shared Bank", "Bakery"), result.pois().stream().map(poi -> poi.position().getDescription()).toList());
+        // the index refers to the merged categories, not to those of a single file
+        assertEquals(List.of(0, 1), result.pois().stream().map(CategoryPoi::group).toList());
+    }
+
+    private MapFile mapFile(org.mapsforge.core.model.BoundingBox boundingBox, PointOfInterest... pois) {
+        MapFile mapFile = mock(MapFile.class);
+        when(mapFile.boundingBox()).thenReturn(boundingBox);
+        when(mapFile.readNamedItems(any(Tile.class), any(Tile.class))).thenReturn(readResult(pois));
+        return mapFile;
+    }
+}
