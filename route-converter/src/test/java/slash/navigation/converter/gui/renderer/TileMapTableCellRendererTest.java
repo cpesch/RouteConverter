@@ -49,7 +49,7 @@ public class TileMapTableCellRendererTest {
         }
     };
 
-    private final TileMapTableCellRenderer renderer = new TileMapTableCellRenderer();
+    private final TileMapTableCellRenderer renderer = new TileMapTableCellRenderer(map -> false);
     private final JTable table = new JTable();
     private MockedStatic<BaseRouteConverter> mockedBaseRouteConverter;
 

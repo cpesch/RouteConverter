@@ -58,10 +58,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.logging.Logger;
 
 import static java.awt.event.KeyEvent.VK_ESCAPE;
 import static java.text.MessageFormat.format;
+import static java.util.stream.Collectors.toSet;
 import static javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT;
 import static javax.swing.KeyStroke.getKeyStroke;
 import static slash.common.io.Transfer.formatSize;
@@ -98,6 +100,9 @@ public class MapsDialog extends SimpleDialog {
     private JCheckBox checkBoxDownloadPoiData;
     private final ChangeListener routingPreferencesListener = e -> updateLabel();
     private final Action displayOfflineMapAction;
+    private final TableSelectionKeeper offlineMapsSelectionKeeper;
+    private final ChangeListener displayedMapListener = e -> updateDisplayedMaps();
+    private Set<String> displayedMapUrls = Set.of();
 
     public MapsDialog() {
         super(BaseRouteConverter.getInstance().getFrame(), "maps");
@@ -108,7 +113,7 @@ public class MapsDialog extends SimpleDialog {
         final BaseRouteConverter r = BaseRouteConverter.getInstance();
 
         tableAvailableOnlineMaps.setModel(getMapsforgeMapManager().getAvailableOnlineMapsModel());
-        tableAvailableOnlineMaps.setDefaultRenderer(Object.class, new TileMapTableCellRenderer());
+        tableAvailableOnlineMaps.setDefaultRenderer(Object.class, new TileMapTableCellRenderer(this::isDisplayed));
         TableCellRenderer availableMapsHeaderRenderer = new SimpleHeaderRenderer("description", "active");
         TableColumnModel onlineMapsColumns = tableAvailableOnlineMaps.getColumnModel();
         for (int i = 0; i < onlineMapsColumns.getColumnCount(); i++) {
@@ -142,7 +147,7 @@ public class MapsDialog extends SimpleDialog {
 
         displayOfflineMapAction = new DisplayMapAction(this, tableAvailableOfflineMaps, getMapsforgeMapManager());
         tableAvailableOfflineMaps.setModel(getMapsforgeMapManager().getAvailableOfflineMapsModel());
-        tableAvailableOfflineMaps.setDefaultRenderer(Object.class, new LocalMapTableCellRenderer());
+        tableAvailableOfflineMaps.setDefaultRenderer(Object.class, new LocalMapTableCellRenderer(this::isDisplayed));
         TableColumnModel offlineMapsColumns = tableAvailableOfflineMaps.getColumnModel();
         for (int i = 0; i < offlineMapsColumns.getColumnCount(); i++) {
             TableColumn column = offlineMapsColumns.getColumn(i);
@@ -153,10 +158,9 @@ public class MapsDialog extends SimpleDialog {
         sorterAvailableOfflineMaps.setComparator(LocalMapTableCellRenderer.DESCRIPTION_COLUMN,
                 (Comparator<LocalMap>) (m1, m2) -> m1.description().compareToIgnoreCase(m2.description()));
         tableAvailableOfflineMaps.setRowSorter(sorterAvailableOfflineMaps);
-        final LocalMap selectedMap = getMapsforgeMapManager().getDisplayedMapModel().getItem();
-        List<? extends LocalMap> selectedMaps = selectedMap instanceof MapsforgeMapSet mapSet ? mapSet.getMaps() :
-                selectedMap != null ? List.of(selectedMap) : List.of();
-        for (LocalMap map : selectedMaps) {
+        // a scan replaces all offline maps, for example after a download
+        offlineMapsSelectionKeeper = new TableSelectionKeeper(tableAvailableOfflineMaps, map -> ((LocalMap) map).getUrl());
+        for (LocalMap map : getDisplayedMaps()) {
             int selectedMapIndex = getMapsforgeMapManager().getAvailableOfflineMapsModel().getIndex(map);
             if (selectedMapIndex != -1) {
                 int selectedRow = tableAvailableOfflineMaps.convertRowIndexToView(selectedMapIndex);
@@ -170,7 +174,7 @@ public class MapsDialog extends SimpleDialog {
             }
             List<LocalMap> maps = getSelectedMaps(tableAvailableOfflineMaps);
             updateDisplayOfflineMap(maps);
-            if (maps.isEmpty()) {
+            if (maps.isEmpty() || offlineMapsSelectionKeeper.isRestoring()) {
                 return;
             }
             LocalMap map = toDisplayedMap(maps);
@@ -231,6 +235,8 @@ public class MapsDialog extends SimpleDialog {
         });
 
         r.getRoutingServiceFacade().getRoutingPreferencesModel().addChangeListener(routingPreferencesListener);
+        getMapsforgeMapManager().getDisplayedMapModel().addChangeListener(displayedMapListener);
+        updateDisplayedMaps();
         updateLabel();
 
         final ActionManager actionManager = r.getContext().getActionManager();
@@ -267,6 +273,21 @@ public class MapsDialog extends SimpleDialog {
                 close();
             }
         }, getKeyStroke(VK_ESCAPE, 0), WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+    }
+
+    private List<? extends LocalMap> getDisplayedMaps() {
+        LocalMap map = getMapsforgeMapManager().getDisplayedMapModel().getItem();
+        return map instanceof MapsforgeMapSet mapSet ? mapSet.getMaps() : map != null ? List.of(map) : List.of();
+    }
+
+    private void updateDisplayedMaps() {
+        displayedMapUrls = getDisplayedMaps().stream().map(LocalMap::getUrl).collect(toSet());
+        tableAvailableOfflineMaps.repaint();
+        tableAvailableOnlineMaps.repaint();
+    }
+
+    private boolean isDisplayed(LocalMap map) {
+        return displayedMapUrls.contains(map.getUrl());
     }
 
     private void updateDisplayOfflineMap(List<LocalMap> maps) {
@@ -342,6 +363,8 @@ public class MapsDialog extends SimpleDialog {
         BaseRouteConverter r = BaseRouteConverter.getInstance();
         r.showMapBorder(null);
         r.getRoutingServiceFacade().getRoutingPreferencesModel().removeChangeListener(routingPreferencesListener);
+        getMapsforgeMapManager().getDisplayedMapModel().removeChangeListener(displayedMapListener);
+        offlineMapsSelectionKeeper.dispose();
 
         ActionManager actionManager = r.getContext().getActionManager();
         actionManager.unregister("display-online-map");

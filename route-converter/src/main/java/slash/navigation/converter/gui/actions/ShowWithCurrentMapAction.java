@@ -45,6 +45,9 @@ import static slash.navigation.maps.mapsforge.impl.MapsforgeMapSet.getMapsforgeF
  */
 
 public class ShowWithCurrentMapAction extends FrameAction {
+    // a download can take minutes: long enough to notice the offer when coming back to the window
+    private static final int OFFER_DISPLAY_TIMEOUT = 30 * 1000;
+
     private final MapsforgeMapManager mapManager;
     private final MapsforgeMapSet mapSet;
 
@@ -78,7 +81,7 @@ public class ShowWithCurrentMapAction extends FrameAction {
         String names = asDialogString(added.stream().map(LocalMap::description).toList()).replace("\n", "<br>");
         getNotificationManager().showImportantNotification(
                 format(BaseRouteConverter.getBundle().getString("show-with-current-map"), names),
-                new ShowWithCurrentMapAction(mapManager, mapSet));
+                new ShowWithCurrentMapAction(mapManager, mapSet), OFFER_DISPLAY_TIMEOUT);
     }
 
     /**

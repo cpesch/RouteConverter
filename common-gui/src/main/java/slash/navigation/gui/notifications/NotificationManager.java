@@ -135,6 +135,13 @@ public class NotificationManager {
         queue.add(new Notification(message, action, true));
     }
 
+    /**
+     * @param displayTimeout how long to show the message in milliseconds
+     */
+    public void showImportantNotification(String message, Action action, int displayTimeout) {
+        queue.add(new Notification(message, action, true, displayTimeout));
+    }
+
     public void dispose() {
         synchronized (notificationMutex) {
             this.running = false;
