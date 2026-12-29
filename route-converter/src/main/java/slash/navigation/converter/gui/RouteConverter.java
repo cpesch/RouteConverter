@@ -20,6 +20,7 @@
 package slash.navigation.converter.gui;
 
 import slash.navigation.brouter.BRouter;
+import slash.navigation.converter.gui.actions.EnterApiKeyAction;
 import slash.navigation.converter.gui.actions.SelectCoverageAction;
 import slash.navigation.converter.gui.actions.ShowMapsAction;
 import slash.navigation.converter.gui.actions.ShowPoisAction;
@@ -45,6 +46,7 @@ import slash.navigation.hgt.HgtFiles;
 import slash.navigation.hgt.HgtFilesService;
 import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
+import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 import slash.navigation.mapview.MapView;
 import slash.navigation.mapview.mapsforge.MapsforgeMapViewCallback;
 import slash.navigation.mapview.mapsforge.MapsforgeMapView;
@@ -293,13 +295,6 @@ public class RouteConverter extends BaseRouteConverter {
                 });
             }
 
-            if (getMapsforgeMapManager().isDisplayedOnlineMapMissing()) {
-                getNotificationManager().showNotification(BaseRouteConverter.getBundle().getString("map-no-longer-available"),
-                        Application.getInstance().getContext().getActionManager().get("show-maps"));
-                LocalMap openStreetMap = getMapsforgeMapManager().getAvailableOnlineMapsModel().getItemByUrl(OPENSTREETMAP_URL);
-                getMapsforgeMapManager().getDisplayedMapModel().setItem(openStreetMap);
-            }
-
             LocalMap mapAfterScan = getMapsforgeMapManager().getDisplayedMapModel().getItem();
             if (mapAfterStart != mapAfterScan) {
                 MapView mapView = getMapView();
@@ -307,6 +302,21 @@ public class RouteConverter extends BaseRouteConverter {
                     ((MapsforgeMapView) mapView).updateMapAndThemesAfterDirectoryScanning();
             }
         }, "DirectoryScanner").start();
+    }
+
+    protected void handleTileServersScanned() {
+        if (getMapsforgeMapManager().isDisplayedOnlineMapMissing()) {
+            getNotificationManager().showImportantNotification(BaseRouteConverter.getBundle().getString("map-no-longer-available"),
+                    Application.getInstance().getContext().getActionManager().get("show-maps"));
+            LocalMap openStreetMap = getMapsforgeMapManager().getAvailableOnlineMapsModel().getItemByUrl(OPENSTREETMAP_URL);
+            getMapsforgeMapManager().getDisplayedMapModel().setItem(openStreetMap);
+        }
+
+        TileDownloadMap mapWithoutKey = getMapsforgeMapManager().getDisplayedMapWithoutKey();
+        if (mapWithoutKey != null)
+            getNotificationManager().showImportantNotification(MessageFormat.format(
+                    BaseRouteConverter.getBundle().getString("map-needs-key"), mapWithoutKey.description()),
+                    new EnterApiKeyAction(mapWithoutKey.getProviderId()));
     }
 
     protected void installBackgroundMap() {

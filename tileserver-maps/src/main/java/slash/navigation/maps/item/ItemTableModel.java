@@ -173,6 +173,17 @@ public class ItemTableModel<T extends Item> extends AbstractTableModel {
         fireTableRowsDeleted(firstIndex, lastIndex);
     }
 
+    /**
+     * Replaces all items with a single event.
+     */
+    public void setItems(Collection<? extends T> items) {
+        this.items.clear();
+        this.items.addAll(items);
+        if (comparator != null)
+            this.items.sort(comparator);
+        fireTableDataChanged();
+    }
+
     public void clear() {
         items.clear();
         fireTableDataChanged();

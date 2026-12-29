@@ -102,10 +102,6 @@ public class ExternalPrograms {
         startBrowser(window, url);
     }
 
-    public static void startBrowserForGoogleApiKey(Window window) {
-        startBrowser(window, "https://developers.google.com/maps/documentation/javascript/get-api-key");
-    }
-
     public static void startBrowserForGeonamesUserName(Window window) {
         startBrowser(window, "https://www.geonames.org/create-account");
     }

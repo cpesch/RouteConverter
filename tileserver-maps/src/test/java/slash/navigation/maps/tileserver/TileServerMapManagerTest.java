@@ -75,6 +75,21 @@ public class TileServerMapManagerTest {
     }
 
     @Test
+    public void testOverlaysAreSortedAlphabetically() throws Exception {
+        writeCatalog("overlayservers.xml", OVERLAY_NS,
+                entry("overlayServer", "OpenSeaMap", ""),
+                entry("overlayServer", "OpenFlightMap", ""),
+                entry("overlayServer", "basemap.at Overlay", ""));
+
+        TileServerMapManager manager = scan();
+        try {
+            assertEquals(List.of("basemap.at Overlay", "OpenFlightMap", "OpenSeaMap"), ids(manager));
+        } finally {
+            manager.dispose();
+        }
+    }
+
+    @Test
     public void testOverlayWithoutActiveAttributeIsAvailable() throws Exception {
         writeCatalog("overlayservers.xml", OVERLAY_NS, entry("overlayServer", "unflagged", ""));
 

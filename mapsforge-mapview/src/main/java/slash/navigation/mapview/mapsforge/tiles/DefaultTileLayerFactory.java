@@ -20,6 +20,7 @@
 package slash.navigation.mapview.mapsforge.tiles;
 
 import org.mapsforge.core.graphics.GraphicFactory;
+import org.mapsforge.map.datastore.MapDataStore;
 import org.mapsforge.map.layer.Layer;
 import org.mapsforge.map.layer.cache.FileSystemTileCache;
 import org.mapsforge.map.layer.cache.InMemoryTileCache;
@@ -39,6 +40,7 @@ import slash.navigation.maps.mapsforge.LocalTheme;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
 import slash.navigation.maps.mapsforge.impl.MBTilesFileMap;
 import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
+import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 import slash.navigation.maps.mapsforge.mbtiles.TileMBTilesLayer;
 import slash.navigation.maps.mapsforge.models.TileServerMapSource;
@@ -193,17 +195,17 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
                 tileSource instanceof TileServerMapSource mapSource && mapSource.isOpenStreetMapTileServer();
     }
 
-    private TileRendererLayer createTileRendererLayer(MapFile mapFile, String cacheId) {
+    private TileRendererLayer createTileRendererLayer(MapDataStore mapDataStore, String cacheId) {
         // a plain TileRendererLayer stops rendering once it has been removed from and re-added to
         // the Layers, which happens to the background layer when the displayed map goes away and
         // comes back (see ReattachableTileRendererLayer)
-        return new ReattachableTileRendererLayer(createTileCache(cacheId), mapFile,
+        return new ReattachableTileRendererLayer(createTileCache(cacheId), mapDataStore,
                 mapViewPosition, true, true, true,
                 graphicFactory, hillsRenderConfig);
     }
 
-    private TileRendererLayer createMapLayer(MapFile mapFile, String cacheId) {
-        TileRendererLayer tileRendererLayer = createTileRendererLayer(mapFile, cacheId);
+    private TileRendererLayer createMapLayer(MapDataStore mapDataStore, String cacheId) {
+        TileRendererLayer tileRendererLayer = createTileRendererLayer(mapDataStore, cacheId);
 
         LocalTheme theme = mapManager.getAppliedThemeModel().getItem();
         XmlRenderTheme xmlRenderTheme = theme.getXmlRenderTheme();
@@ -212,9 +214,13 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
         return tileRendererLayer;
     }
 
+    private static MapDataStore getMapDataStore(LocalMap map) {
+        return map instanceof MapsforgeMapSet mapSet ? mapSet.createMapDataStore() : ((MapsforgeFileMap) map).getMapFile();
+    }
+
     public Layer createLayerForMap(LocalMap map) {
         return switch (map.getType()) {
-            case Mapsforge -> createMapLayer(((MapsforgeFileMap) map).getMapFile(), map.getUrl());
+            case Mapsforge -> createMapLayer(getMapDataStore(map), map.getUrl());
             case MBTiles -> new TileMBTilesLayer(createTileCache(map.getUrl()), mapViewPosition, true, ((MBTilesFileMap) map).getMBTilesFile(), graphicFactory);
             case Download -> createDownloadLayer(((TileDownloadMap) map).getTileSource(), map.getUrl());
         };

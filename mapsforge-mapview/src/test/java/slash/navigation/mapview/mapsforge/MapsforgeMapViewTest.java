@@ -82,7 +82,6 @@ public class MapsforgeMapViewTest {
         when(tileServerMapManager.getAvailableMapsModel()).thenReturn(new ItemTableModel<>(1));
 
         mapManager = new MapsforgeMapManager(mock(), tileServerMapManager);
-        mapManager.getAppliedThemeModel().setItem(mapManager.getAvailableThemesModel().getItem(0));
 
         MapsforgeMapViewCallback callback = mock(MapsforgeMapViewCallback.class);
         when(callback.getMapsforgeMapManager()).thenReturn(mapManager);
