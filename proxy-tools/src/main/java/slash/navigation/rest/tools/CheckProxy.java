@@ -25,10 +25,13 @@ import org.apache.hc.client5.http.auth.AuthScope;
 import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
-import org.apache.hc.client5.http.impl.classic.BasicHttpClientResponseHandler;
+import org.apache.hc.client5.http.impl.classic.AbstractHttpClientResponseHandler;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
+import org.apache.hc.client5.http.impl.routing.DefaultRoutePlanner;
+import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpHost;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
 
 import java.io.IOException;
 import java.net.*;
@@ -127,7 +130,8 @@ public class CheckProxy {
         return proxyList;
     }
 
-    private void apacheCommonsHttpRequest(URI uri, Proxy proxy, String userName, char[] password) throws IOException {
+    // package-private so CheckProxyTest can exercise the DefaultRoutePlanner(null) fallback directly
+    void apacheCommonsHttpRequest(URI uri, Proxy proxy, String userName, char[] password) throws IOException {
         HttpClientBuilder clientBuilder = HttpClientBuilder.create();
         if (proxy != NO_PROXY && !proxy.type().equals(DIRECT)) {
             SocketAddress address = proxy.address();
@@ -142,14 +146,27 @@ public class CheckProxy {
                 clientBuilder.setDefaultCredentialsProvider(credentialsProvider);
                 log.info("Using credentials " + credentialsProvider);
             }
+        } else {
+            // otherwise the client asks the proxy selector itself and may use a proxy
+            clientBuilder.setRoutePlanner(new DefaultRoutePlanner(null));
         }
 
         log.info(format("Apache Commons HTTP request to %s with proxy %s", uri, proxy));
         try(CloseableHttpClient httpClient = clientBuilder.build()) {
-            String response = httpClient.execute(new HttpGet(uri), new BasicHttpClientResponseHandler());
+            String response = httpClient.execute(new HttpGet(uri), new StringResponseHandler());
             log.info(format("Apache Commons HTTP code 2xx length %s", response.length()));
         } catch (SocketException e) {
             log.info(format("Failed to execute Apache Commons HTTP request %s with proxy %s: %s", uri, proxy, e));
+        }
+    }
+
+    private static class StringResponseHandler extends AbstractHttpClientResponseHandler<String> {
+        public String handleEntity(HttpEntity entity) throws IOException {
+            try {
+                return EntityUtils.toString(entity, Integer.MAX_VALUE);
+            } catch (org.apache.hc.core5.http.ParseException e) {
+                throw new IOException(e);
+            }
         }
     }
 
