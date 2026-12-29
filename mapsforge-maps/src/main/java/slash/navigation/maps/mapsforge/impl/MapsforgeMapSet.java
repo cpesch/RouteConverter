@@ -98,6 +98,15 @@ public class MapsforgeMapSet extends LocaleResourceImpl implements LocalMap {
         return maps;
     }
 
+    /**
+     * @return the maps of a map set, a single {@link MapsforgeFileMap} itself or an empty list for every other map
+     */
+    public static List<MapsforgeFileMap> getMapsforgeFileMaps(LocalMap map) {
+        if (map instanceof MapsforgeMapSet mapSet)
+            return mapSet.getMaps();
+        return map instanceof MapsforgeFileMap fileMap && fileMap.getType() == Mapsforge ? List.of(fileMap) : List.of();
+    }
+
     public MapType getType() {
         return Mapsforge;
     }

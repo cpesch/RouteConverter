@@ -3,6 +3,7 @@ package slash.navigation.pois.mapsforge;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mapsforge.map.reader.MapFile;
 import slash.navigation.common.BoundingBox;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.common.SimpleNavigationPosition;
@@ -15,6 +16,8 @@ import slash.navigation.maps.item.ItemModel;
 import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.MapType;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
+import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
+import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 
 import java.io.File;
 import java.io.IOException;
@@ -137,6 +140,45 @@ public class MapsforgePoiGeocodingServiceTest {
 		verify(dataSourceManager, never()).queueForDownload(any(), any());
 	}
 
+	@Test
+	public void searchesDownloadedPoiFilesOfAllMapsOfDisplayedMapSet() throws Exception {
+		String dataSourceDirectory = createDataSourceDirectory();
+		File west = createPoiFile(dataSourceDirectory, "west.poi");
+		insertPoi(west, 1, 52.1000, 13.0500, tags("name", "Test Far West"));
+		insertPoi(west, 2, 52.9000, 13.5500, tags("name", "Test Border"));
+		File east = createPoiFile(dataSourceDirectory, "east.poi");
+		insertPoi(east, 1, 52.9000, 13.5500, tags("name", "Test Border"));
+		insertPoi(east, 2, 52.1000, 14.9000, tags("name", "Test Far East"));
+		DataSourceManager dataSourceManager = mockDataSourceManager(dataSourceDirectory);
+		addRemotePoiFile(dataSourceManager, "elsewhere.poi", new BoundingBox(21.0, 11.0, 20.0, 10.0));
+		LocalMap mapSet = MapsforgeMapSet.of(List.of(
+				fileMap("west.map", new BoundingBox(13.6, 53.0, 13.0, 52.0)),
+				fileMap("east.map", new BoundingBox(15.0, 53.0, 13.5, 52.0)),
+				fileMap("elsewhere.map", new BoundingBox(21.0, 11.0, 20.0, 10.0))));
+		MapsforgePoiGeocodingService service = new MapsforgePoiGeocodingService(new MapsforgePoiLookup(dataSourceManager), mockMapManager(mapSet), () -> null);
+
+		List<GeocodingResult> results = service.getPositionsFor("test");
+
+		assertEquals(List.of("Test Border", "Test Far East", "Test Far West"),
+				results.stream().map(result -> result.getPosition().getDescription()).sorted().toList());
+		assertEquals("Test Far East", service.getAddressFor(new SimpleNavigationPosition(14.9001, 52.1000)));
+		assertNull(service.getAddressFor(new SimpleNavigationPosition(20.5, 10.5)));
+		verify(dataSourceManager, never()).queueForDownload(any(), any());
+	}
+
+	private MapsforgeFileMap fileMap(String description, BoundingBox boundingBox) {
+		MapFile mapFile = mock(MapFile.class);
+		when(mapFile.boundingBox()).thenReturn(new org.mapsforge.core.model.BoundingBox(
+				boundingBox.southWest().getLatitude(), boundingBox.southWest().getLongitude(),
+				boundingBox.northEast().getLatitude(), boundingBox.northEast().getLongitude()));
+		MapsforgeFileMap map = mock(MapsforgeFileMap.class);
+		when(map.description()).thenReturn(description);
+		when(map.getUrl()).thenReturn("file:/" + description);
+		when(map.getMapFile()).thenReturn(mapFile);
+		when(map.getBoundingBox()).thenReturn(boundingBox);
+		return map;
+	}
+
 	private MapsforgePoiGeocodingService serviceFor(String dataSourceDirectory, BoundingBox visibleBounds) throws Exception {
 		File mapFile = newFile(temporaryFolder, "test.map");
 		return new MapsforgePoiGeocodingService(new MapsforgePoiLookup(mockDataSourceManager(dataSourceDirectory)), mockMapManager(new TestLocalMap(MAP_BOUNDS, mapFile.toURI().toString())), () -> visibleBounds);
@@ -194,7 +236,11 @@ public class MapsforgePoiGeocodingServiceTest {
 	}
 
 	private File createPoiFile(String dataSourceDirectory) throws Exception {
-		File file = new File(getApplicationDirectory(dataSourceDirectory), "test.poi");
+		return createPoiFile(dataSourceDirectory, "test.poi");
+	}
+
+	private File createPoiFile(String dataSourceDirectory, String name) throws Exception {
+		File file = new File(getApplicationDirectory(dataSourceDirectory), name);
 		try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath()); Statement statement = connection.createStatement()) {
 			statement.executeUpdate("CREATE TABLE poi_index (id INTEGER, lat REAL, lon REAL, PRIMARY KEY (id))");
 			statement.executeUpdate("CREATE TABLE poi_data (id INTEGER, data TEXT, PRIMARY KEY (id))");

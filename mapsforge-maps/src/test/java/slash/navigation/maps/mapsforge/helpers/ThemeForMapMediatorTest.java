@@ -26,7 +26,10 @@ import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.LocalTheme;
 import slash.navigation.maps.mapsforge.MapType;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
+import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
+import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.file.FileVisitResult;
@@ -34,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.List;
 import java.util.UUID;
 import java.util.prefs.Preferences;
 
@@ -294,5 +298,39 @@ public class ThemeForMapMediatorTest {
             return item != null ? item.getUrl() : "";
         }
     }
-}
 
+    @Test
+    public void testMapSetUsesTheThemeOfItsProvider() throws Exception {
+        Path themesDirectory = Files.createTempDirectory("theme-mediator-set");
+        String provider = "provider-" + UUID.randomUUID();
+        String providerKey = "mapProvider" + provider;
+        MapsforgeMapSet mapSet = MapsforgeMapSet.of(List.of(createFileMap(provider, "a.map"), createFileMap(provider, "b.map")));
+        // another map set of this provider could have the same description
+        String mapKey = "map" + mapSet.description();
+        Preferences preferences = Preferences.userNodeForPackage(ThemeForMapMediator.class);
+        String storedForMapKey = preferences.get(mapKey, null);
+        try {
+            preferences.put(providerKey, "Provider Theme");
+            LocalTheme providerTheme = createTheme("Provider Theme", "provider-url");
+            MapsforgeMapManager manager = createMapManager(themesDirectory, mapSet, createTheme("Current Theme", "theme-url"));
+            manager.getAvailableThemesModel().addOrUpdateItem(providerTheme);
+
+            ThemeForMapMediator mediator = new ThemeForMapMediator(manager);
+            try {
+                ((TestMapModel) manager.getDisplayedMapModel()).fireChangedExternally();
+                assertEquals(1, ((CountingThemeModel) manager.getAppliedThemeModel()).getSetInvocations());
+                assertEquals(storedForMapKey, preferences.get(mapKey, null));
+            } finally {
+                mediator.dispose();
+            }
+        } finally {
+            preferences.remove(providerKey);
+            deleteRecursively(themesDirectory);
+        }
+    }
+
+    private static MapsforgeFileMap createFileMap(String provider, String name) {
+        String description = provider + "/" + name;
+        return new MapsforgeFileMap(description, "file:/" + description, new File(description), provider, null);
+    }
+}

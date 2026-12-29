@@ -24,6 +24,7 @@ import slash.navigation.maps.item.ItemTableModel;
 import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.LocalTheme;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
+import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -61,7 +62,8 @@ public class ThemeForMapMediator {
                 if (map == null || !map.getType().isThemed())
                     return;
 
-                String themeId = preferences.get(getMapKey(map), getMapTheme(map));
+                // the description of a map set doesn't identify its maps: it uses the theme of its provider
+                String themeId = map instanceof MapsforgeMapSet ? getMapTheme(map) : preferences.get(getMapKey(map), getMapTheme(map));
                 LocalTheme theme = getAvailableThemesModel().getItemByDescription(themeId);
                 LocalTheme currentTheme = getAppliedThemeModel().getItem();
                 if (theme != null && (currentTheme == null || !Objects.equals(currentTheme.getUrl(), theme.getUrl())))
@@ -81,7 +83,8 @@ public class ThemeForMapMediator {
                     return;
 
                 String themeId = theme.description();
-                preferences.put(getMapKey(map), themeId);
+                if (!(map instanceof MapsforgeMapSet))
+                    preferences.put(getMapKey(map), themeId);
                 preferences.put(getMapProviderKey(map), themeId);
             }
         };
