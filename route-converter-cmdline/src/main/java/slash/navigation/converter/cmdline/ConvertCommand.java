@@ -27,6 +27,7 @@ import slash.navigation.base.NavigationFormat;
 import slash.navigation.base.NavigationFormatParser;
 import slash.navigation.base.NavigationFormatRegistry;
 import slash.navigation.base.ParserResult;
+import slash.navigation.common.NavigationPosition;
 
 import java.io.File;
 import java.io.IOException;
@@ -147,11 +148,13 @@ public class ConvertCommand {
         }
 
         List<BaseRoute<?, ?>> routes = result.getAllRoutes();
-        int positions = 0;
-        for (BaseRoute<?, ?> route : routes)
-            positions += route.getPositionCount();
+        // a spreadsheet row with a name but no coordinates is a position, too, which most formats leave out
+        long positions = routes.stream()
+                .flatMap(route -> route.getPositions().stream())
+                .filter(NavigationPosition::hasCoordinates)
+                .count();
         if (positions == 0) {
-            log.severe("Source contains no positions; stopping.");
+            log.severe("Source contains no positions with coordinates; stopping.");
             return NOTHING_TO_CONVERT;
         }
 

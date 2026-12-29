@@ -24,12 +24,13 @@ import org.apache.hc.client5.http.auth.AuthScope;
 import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.client5.http.config.RequestConfig;
-import org.apache.hc.client5.http.impl.DefaultHttpRequestRetryStrategy;
+import org.apache.hc.client5.http.impl.DefaultRequestRetryStrategy;
 import org.apache.hc.client5.http.impl.auth.BasicAuthCache;
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
 import org.apache.hc.client5.http.impl.auth.BasicScheme;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
+import org.apache.hc.client5.http.impl.routing.DefaultRoutePlanner;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.core5.http.*;
 import org.apache.hc.core5.http.io.HttpClientResponseHandler;
@@ -41,6 +42,7 @@ import java.net.*;
 import java.util.List;
 import java.util.logging.Logger;
 
+import static java.lang.Integer.MAX_VALUE;
 import static java.lang.String.format;
 import static java.net.Proxy.NO_PROXY;
 import static java.net.Proxy.Type.HTTP;
@@ -70,7 +72,7 @@ public abstract class HttpRequest {
         this.log = Logger.getLogger(getClass().getName());
         requestConfigBuilder.setConnectionRequestTimeout(15, SECONDS);
         requestConfigBuilder.setResponseTimeout(30, SECONDS);
-        clientBuilder.setRetryStrategy(new DefaultHttpRequestRetryStrategy(0, ZERO_MILLISECONDS));
+        clientBuilder.setRequestRetryStrategy(new DefaultRequestRetryStrategy(0, ZERO_MILLISECONDS));
         setUserAgent("RouteConverter REST Client/" + System.getProperty("rest", "3.0"));
         this.method = method;
     }
@@ -156,6 +158,9 @@ public abstract class HttpRequest {
                 clientBuilder.setProxy(new HttpHost(inetSocketAddress.getHostName(), inetSocketAddress.getPort()));
                 log.info(format("Using proxy %s for %s", proxy, withoutQuery(uri)));
             }
+        } else {
+            // otherwise the client asks the proxy selector again and fails if that throws an exception
+            clientBuilder.setRoutePlanner(new DefaultRoutePlanner(null));
         }
 
         RequestConfig requestConfig = requestConfigBuilder.build();
@@ -200,7 +205,8 @@ public abstract class HttpRequest {
             try {
                 HttpEntity entity = response.getEntity();
                 // HEAD requests don't have a body
-                return entity != null ? EntityUtils.toString(entity) : null;
+                // without a default charset, since that would take precedence over the one of the content type
+                return entity != null ? EntityUtils.toString(entity, MAX_VALUE) : null;
             } catch (ParseException e) {
                 throw new IOException(e);
             }

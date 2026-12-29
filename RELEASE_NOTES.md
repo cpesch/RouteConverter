@@ -13,12 +13,15 @@
 - The Maps dialog keeps the selected offline maps after a map download
 - Options → API Keys has a link to a help page that explains which keys there are, what they cost and how to get one; "Get key" for Google opens the RouteConverter help page about Google API keys (#540)
 - If the online map shown at startup needs an API key and none is entered, a message says so; click it to enter the key (#540)
+- Downloads and requests to web services now use Apache HttpClient 5.7, up from 5.6.6
 
 ### Fixes
 
 - The message that the online map used last is no longer available was often skipped or gone at once; it now shows reliably and for 10 seconds (#540)
 - Map files stayed open after the maps directory was scanned again, for example after each map download; unchanged maps are now kept and the others are closed
 - Deleting an offline map switched to OpenStreetMap even if another online map was displayed
+- CSV files saved by Excel as "CSV UTF-8" lost their first column, often the latitude; it is now read
+- CSV and Excel files: a column named "long" is read as longitude
 
 ## 3.9 — 2026-12-27
 

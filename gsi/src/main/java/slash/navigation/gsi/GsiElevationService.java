@@ -220,7 +220,7 @@ public class GsiElevationService implements ElevationService {
         Get get = new Get(url);
         byte[] bytes = get.execute(response -> {
             HttpEntity entity = response.getEntity();
-            return entity != null ? EntityUtils.toByteArray(entity) : null;
+            return entity != null ? EntityUtils.toByteArray(entity, Integer.MAX_VALUE) : null;
         });
 
         if (get.isNotFound())

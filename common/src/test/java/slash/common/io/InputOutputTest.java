@@ -130,6 +130,13 @@ public class InputOutputTest {
     }
 
     @Test
+    public void testReadAsReaderPreferringUtf8SkipsByteOrderMark() throws IOException {
+        // Excel's "CSV UTF-8" export starts with one
+        Reader reader = InputOutput.readAsReaderPreferringUtf8(new ByteArrayInputStream("\uFEFFGrün".getBytes(StandardCharsets.UTF_8)));
+        assertEquals("Grün", toString(reader));
+    }
+
+    @Test
     public void testReadAsReaderPreferringUtf8PlainAscii() throws IOException {
         String text = "plain ascii 123";
         Reader reader = InputOutput.readAsReaderPreferringUtf8(new ByteArrayInputStream(text.getBytes(StandardCharsets.US_ASCII)));
