@@ -91,8 +91,8 @@ class GoogleJsonClient {
         return post.execute(GoogleJsonClient::toResponse);
     }
 
-    private static Response toResponse(ClassicHttpResponse response) throws IOException, ParseException {
-        return new Response(response.getCode(), response.getEntity() != null ? EntityUtils.toString(response.getEntity()) : "");
+    static Response toResponse(ClassicHttpResponse response) throws IOException, ParseException {
+        return new Response(response.getCode(), response.getEntity() != null ? EntityUtils.toString(response.getEntity(), Integer.MAX_VALUE) : "");
     }
 
     /**

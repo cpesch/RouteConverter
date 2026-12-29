@@ -9,6 +9,7 @@
 - View → Show Map Overlays lists the overlays alphabetically
 - Options → API Keys has a link to a help page that explains which keys there are, what they cost and how to get one; "Get key" for Google opens the RouteConverter help page about Google API keys (#540)
 - If the online map shown at startup needs an API key and none is entered, a message says so; click it to enter the key (#540)
+- Downloads and requests to web services now use Apache HttpClient 5.7, up from 5.6.6
 
 ### Fixes
 
