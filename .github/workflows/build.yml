@@ -82,7 +82,7 @@ jobs:
       # Upload coverage once per build (Java 25 only — avoid duplicate uploads from the matrix)
       - name: Upload coverage to Codecov
         if: matrix.java == 25
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
