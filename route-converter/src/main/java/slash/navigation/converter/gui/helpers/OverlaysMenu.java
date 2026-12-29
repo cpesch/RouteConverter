@@ -91,7 +91,8 @@ public class OverlaysMenu {
         item.setAction(new ToggleOverlayAction(appliedOverlaysModel, tileServer));
         item.setText(getMenuText(tileServer));
         item.setToolTipText(tileServer.description());
-        menu.add(item);
+        // the model is sorted: keep the menu entries at the index of their row
+        menu.insert(item, row);
 
         menu.setEnabled(!tileServers.isEmpty());
     }

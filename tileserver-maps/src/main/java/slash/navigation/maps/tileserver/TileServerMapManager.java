@@ -26,6 +26,7 @@ import slash.navigation.maps.tileserver.helpers.ItemPreferencesMediator;
 import slash.navigation.maps.tileserver.helpers.TileServerService;
 
 import java.io.File;
+import java.util.Comparator;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
@@ -47,7 +48,9 @@ public class TileServerMapManager {
     private static final String APPLIED_OVERLAY_PREFERENCE = "appliedOverlay";
     private final TileServerService tileServerService;
     private final ItemTableModel<TileServer> availableMapsModel = new ItemTableModel<>(1);
-    private final ItemTableModel<TileServer> availableOverlaysModel = new ItemTableModel<>(1);
+    // sorted by the id, since that's the text of the overlays menu
+    private final ItemTableModel<TileServer> availableOverlaysModel = new ItemTableModel<>(1,
+            Comparator.comparing(TileServer::id, String.CASE_INSENSITIVE_ORDER));
     private final ItemTableModel<TileServer> appliedOverlaysModel = new ItemTableModel<>(1);
     private ItemPreferencesMediator<TileServer> itemPreferencesMediator;
 
