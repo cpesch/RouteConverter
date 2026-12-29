@@ -41,7 +41,7 @@ public class SnapshotCatalogIT {
     }
 
     private File createDataSourceXml(SnapshotCatalog snapshotCatalog) {
-        return new File(snapshotCatalog.getDataSourcesDirectory(), "androidmaps.xml");
+        return new File(snapshotCatalog.getDataSourcesDirectory(), "mapsforge-maps.xml");
     }
 
     private void snapshotEditions(boolean reset) throws IOException, JAXBException {
