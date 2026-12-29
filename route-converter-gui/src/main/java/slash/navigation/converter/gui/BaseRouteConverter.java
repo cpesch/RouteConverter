@@ -90,6 +90,7 @@ import static javax.swing.KeyStroke.getKeyStroke;
 import static javax.swing.SwingUtilities.invokeLater;
 import static slash.common.helpers.ExceptionHelper.getLocalizedMessage;
 import static slash.common.helpers.ExceptionHelper.printStackTrace;
+import static slash.common.helpers.ThreadHelper.invokeInAwtEventQueue;
 import static slash.common.io.Directories.getApplicationDirectory;
 import static slash.common.io.Directories.getTemporaryDirectory;
 import static slash.common.io.Files.*;
@@ -352,7 +353,11 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
                             File overlayServers = new File(getApplicationDirectory("tileservers"), "overlayservers.xml");
                             getDownloadManager().executeDownload("RouteConverter Overlay Servers",
                                     getApiUrl() + V1 + "overlayservers/" + FORMAT_XML + FEATURES_APIKEY, Copy, overlayServers,
-                                    () -> getTileServerMapManager().scanTileServers());
+                                    () -> {
+                                        getTileServerMapManager().scanTileServers();
+                                        // the scan adds the maps in the AWT event queue, too
+                                        invokeInAwtEventQueue(this::handleTileServersScanned);
+                                    });
                         });
             } catch (Exception e) {
                 log.warning("Could not download tile servers: " + e);
@@ -1443,6 +1448,11 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
     }
 
     protected abstract void scanLocalMapsAndThemes();
+
+    /**
+     * Called in the AWT event queue when the online maps are available.
+     */
+    protected abstract void handleTileServersScanned();
 
     protected abstract void installBackgroundMap();
 

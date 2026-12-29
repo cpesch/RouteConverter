@@ -64,6 +64,7 @@ import static slash.common.io.Transfer.isEmpty;
 import static slash.navigation.datasources.DataSourceManager.*;
 import static slash.navigation.maps.mapsforge.helpers.MapUtil.removePrefix;
 import static slash.navigation.maps.mapsforge.models.OpenStreetMap.OPENSTREETMAP_URL;
+import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.MISSING;
 import static slash.navigation.maps.tileserver.TileServerMapManager.retrieveCopyrightText;
 
 /**
@@ -441,6 +442,17 @@ public class MapsforgeMapManager {
             availableUrls.add(availableMapsModel.getItem(i).getUrl());
 
         return isMissingOnlineMap(displayedMapModel.getStoredValue(), availableUrls, OPENSTREETMAP_URL);
+    }
+
+    /**
+     * @return the displayed online map if it needs an API key and none is stored, else null
+     */
+    public TileDownloadMap getDisplayedMapWithoutKey() {
+        return onlineMapWithoutKey(displayedMapModel.getItem());
+    }
+
+    static TileDownloadMap onlineMapWithoutKey(LocalMap map) {
+        return map instanceof TileDownloadMap onlineMap && onlineMap.getKeyState() == MISSING ? onlineMap : null;
     }
 
     public void delete(List<? extends LocalMap> maps) throws IOException {

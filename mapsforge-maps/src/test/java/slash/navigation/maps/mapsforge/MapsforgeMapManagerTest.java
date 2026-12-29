@@ -22,7 +22,12 @@ package slash.navigation.maps.mapsforge;
 
 import org.junit.jupiter.api.Test;
 import org.mapsforge.map.rendertheme.internal.MapsforgeThemes;
+import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 import slash.navigation.maps.mapsforge.impl.VectorTheme;
+import slash.navigation.maps.mapsforge.models.OpenStreetMap;
+import slash.navigation.maps.mapsforge.models.TileServerMapSource;
+import slash.navigation.maps.tileserver.ApiKeyProvider;
+import slash.navigation.maps.tileserver.TileServer;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -39,12 +44,15 @@ import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mapsforge.map.rendertheme.internal.MapsforgeThemes.HILLSHADING;
 import static slash.navigation.maps.mapsforge.MapsforgeMapManager.createBuiltinThemes;
 import static slash.navigation.maps.mapsforge.MapsforgeMapManager.isDeletable;
 import static slash.navigation.maps.mapsforge.MapsforgeMapManager.isMapsforgeMapFile;
 import static slash.navigation.maps.mapsforge.MapsforgeMapManager.isMissingOnlineMap;
+import static slash.navigation.maps.mapsforge.MapsforgeMapManager.onlineMapWithoutKey;
 
 public class MapsforgeMapManagerTest {
     private static final String DEFAULT_URL = "https://openstreetmap.org/tiles";
@@ -105,6 +113,35 @@ public class MapsforgeMapManagerTest {
     @Test
     public void testStoredNotAvailableIsMissing() {
         assertTrue(isMissingOnlineMap("https://gone/tiles", asList("https://a/tiles"), DEFAULT_URL));
+    }
+
+    private static TileDownloadMap onlineMap(ApiKeyProvider provider) {
+        TileServer server = new TileServer("test", "Test", "https://#{host}/#{zoom}/#{tilex}/#{tiley}.png", null,
+                List.of("tiles.example.org"), true, 0, 18, "copyright", "copyright", provider);
+        return new TileDownloadMap("Test", "test", true, new TileServerMapSource(server), "copyright");
+    }
+
+    // the id has no stored key: tests must not depend on the keys of the user who runs them
+    private static ApiKeyProvider provider(boolean keyOptional) {
+        return new ApiKeyProvider("mapsforge-map-manager-test", "Test", "apikey", "query", null, null, null, null, keyOptional);
+    }
+
+    @Test
+    public void testOnlineMapThatNeedsAKeyIsWithoutKey() {
+        TileDownloadMap map = onlineMap(provider(false));
+        assertSame(map, onlineMapWithoutKey(map));
+    }
+
+    @Test
+    public void testOnlineMapWithWatermarkIsNotWithoutKey() {
+        assertNull(onlineMapWithoutKey(onlineMap(provider(true))));
+    }
+
+    @Test
+    public void testOtherMapsAreNotWithoutKey() {
+        assertNull(onlineMapWithoutKey(onlineMap(null)));
+        assertNull(onlineMapWithoutKey(new OpenStreetMap()));
+        assertNull(onlineMapWithoutKey(null));
     }
 
     @Test
