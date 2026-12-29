@@ -25,6 +25,7 @@ import slash.navigation.base.NavigationFormatRegistry;
 import slash.navigation.base.ParserContextImpl;
 import slash.navigation.base.ParserResult;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,6 +33,7 @@ import java.io.StringReader;
 import java.nio.file.Files;
 import java.util.List;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -93,6 +95,32 @@ public class CsvFormatTest {
         assertEquals(10.0, position.getSpeed(), 0.0);
         assertEquals(calendar(2017, 12, 14, 19, 38, 0), position.getTime());
         assertEquals("Berlin", position.getDescription());
+    }
+
+    private static CsvPosition readFirstPosition(CsvFormat format, String content) throws IOException {
+        ParserContextImpl<CsvRoute> context = new ParserContextImpl<>();
+        format.read(new ByteArrayInputStream(content.getBytes(UTF_8)), context);
+        return context.getRoutes().get(0).getPositions().get(0);
+    }
+
+    @Test
+    public void readsFirstColumnBehindAByteOrderMark() throws IOException {
+        CsvPosition comma = readFirstPosition(new CsvCommaFormat(), "\uFEFFLatitude,Longitude\n48.1,11.5\n");
+        assertEquals(48.1, comma.getLatitude(), 0.0);
+        assertEquals(11.5, comma.getLongitude(), 0.0);
+
+        CsvPosition semicolon = readFirstPosition(new CsvSemicolonFormat(), "\uFEFFLatitude;Longitude\n48,1;11,5\n");
+        assertEquals(48.1, semicolon.getLatitude(), 0.0);
+        assertEquals(11.5, semicolon.getLongitude(), 0.0);
+    }
+
+    @Test
+    public void readsLongColumnAsLongitude() throws IOException {
+        for (String header : List.of("lat,long", "Lat,Long", "LAT,LONG")) {
+            CsvPosition position = readFirstPosition(new CsvCommaFormat(), header + "\n48.1,11.5\n");
+            assertEquals(48.1, position.getLatitude(), 0.0, header);
+            assertEquals(11.5, position.getLongitude(), 0.0, header);
+        }
     }
 
     @Test

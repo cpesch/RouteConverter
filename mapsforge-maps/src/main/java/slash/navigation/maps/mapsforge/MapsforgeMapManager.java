@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.function.Predicate;
 import java.util.logging.Logger;
 import java.util.prefs.Preferences;
+import java.util.stream.Collectors;
 
 import static java.lang.String.format;
 import static java.lang.System.currentTimeMillis;
@@ -101,9 +102,22 @@ public class MapsforgeMapManager {
     private final ItemTableModel<RemoteMap> downloadableMapsModel = new ItemTableModel<>(3);
     private final ItemTableModel<RemoteTheme> downloadableThemesModel = new ItemTableModel<>(3);
 
+    // the map set displayed last, it stays selectable while another map is displayed
+    private final ItemTableModel<LocalMap> mapSetsModel = new ItemTableModel<>(1);
+    private final JoinedItemTableModel<LocalMap> selectableMapsModel = new JoinedItemTableModel<>(mapSetsModel, availableMapsModel);
+
     private final ItemModel<LocalMap> displayedMapModel = new ItemModel<>(DISPLAYED_MAP_PREFERENCE, OPENSTREETMAP_URL) {
+        public void setItem(LocalMap map) {
+            if (map instanceof MapsforgeMapSet mapSet) {
+                String urls = toStoredUrls(mapSet);
+                preferences.put(DISPLAYED_MAP_SET_PREFERENCE, urls);
+                updateMapSets(urls);
+            }
+            super.setItem(map);
+        }
+
         protected LocalMap stringToItem(String url) {
-            return isMapSetUrl(url) ? findMapSet(preferences.get(DISPLAYED_MAP_SET_PREFERENCE, "")) : getAvailableMapsModel().getItemByUrl(url);
+            return isMapSetUrl(url) ? findMapSet(getStoredMapSetUrls()) : getAvailableMapsModel().getItemByUrl(url);
         }
 
         protected String itemToString(LocalMap map) {
@@ -143,6 +157,7 @@ public class MapsforgeMapManager {
         tileServerToTileMapMediator = new TileServerToTileMapMediator(tileServerMapManager.getAvailableMapsModel(), availableOnlineMapsModel);
         initializeOpenStreetMap();
         initializeBuiltinThemes();
+        availableOfflineMapsModel.addTableModelListener(e -> updateMapSets(getStoredMapSetUrls()));
     }
 
     public void clearThemeStyles() {
@@ -192,6 +207,13 @@ public class MapsforgeMapManager {
 
     public JoinedItemTableModel<LocalMap> getAvailableMapsModel() {
         return availableMapsModel;
+    }
+
+    /**
+     * @return the available maps after the map set displayed last, if there is one
+     */
+    public JoinedItemTableModel<LocalMap> getSelectableMapsModel() {
+        return selectableMapsModel;
     }
 
     public ItemTableModel<TileDownloadMap> getAvailableOnlineMapsModel() {
@@ -265,6 +287,22 @@ public class MapsforgeMapManager {
         return getDirectory(getThemePath(), "themes");
     }
 
+    private static String getStoredMapSetUrls() {
+        return preferences.get(DISPLAYED_MAP_SET_PREFERENCE, "");
+    }
+
+    // visible for testing
+    static String toStoredUrls(MapsforgeMapSet mapSet) {
+        return mapSet.getMaps().stream().map(LocalMap::getUrl).collect(Collectors.joining("\n"));
+    }
+
+    // visible for testing
+    void updateMapSets(String storedUrls) {
+        List<LocalMap> mapSets = findMapSet(storedUrls) instanceof MapsforgeMapSet mapSet ? List.of(mapSet) : List.of();
+        if (!mapSetsModel.getItems().equals(mapSets))
+            mapSetsModel.setItems(mapSets);
+    }
+
     /**
      * The displayed map set is not in the list of the available maps: its maps are stored, so that it can be
      * restored from those that are still available.
@@ -285,9 +323,8 @@ public class MapsforgeMapManager {
 
         // always return the same instance for the same maps: the map view renders a different one anew
         synchronized (displayedMapSetLock) {
-            MapsforgeMapSet mapSet = MapsforgeMapSet.of(maps);
-            if (displayedMapSet == null || !displayedMapSet.getMaps().equals(mapSet.getMaps()))
-                displayedMapSet = mapSet;
+            if (displayedMapSet == null || displayedMapSet.getMaps().size() != maps.size() || !displayedMapSet.getMaps().containsAll(maps))
+                displayedMapSet = MapsforgeMapSet.of(maps);
             return displayedMapSet;
         }
     }

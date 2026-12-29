@@ -49,6 +49,7 @@ public class ConvertCommandTest {
     private static final String GPX_IN = "Gpx11Format,Gpx10Format";
     private static final String KML_IN = "Kml22Format,Kml22BetaFormat,Kml21Format,Kml20Format";
     private static final String KMZ_IN = "Kmz22Format,Kmz22BetaFormat,Kmz21Format,Kmz20Format";
+    private static final String CSV_IN = "CsvCommaFormat,CsvSemicolonFormat";
     private static final String TCX_IN = "Tcx2Format,Tcx1Format";
 
     private File dir;
@@ -205,6 +206,27 @@ public class ConvertCommandTest {
         File junk = target("junk.gpx");
         Files.write(junk.toPath(), new byte[]{1, 2, 3, 4, 5});
         assertEquals(SOURCE_NOT_READABLE, convert(junk, GPX_IN, "Kml22Format", target("out.kml")));
+    }
+
+    @Test
+    public void positionsWithoutCoordinatesAreNothingToConvert() throws Exception {
+        // a name alone makes a position, but the GPX would hold an empty track
+        File csv = target("in.csv");
+        Files.writeString(csv.toPath(), "Description,Latitude,Longitude\nHome,,\nWork,,\n");
+        File out = target("out.gpx");
+        assertEquals(NOTHING_TO_CONVERT, convert(csv, CSV_IN, "Gpx11Format", out));
+        assertFalse(out.exists());
+        assertEquals("", lastOutput);
+    }
+
+    @Test
+    public void onlyPositionsWithCoordinatesAreCounted() throws Exception {
+        File csv = target("in.csv");
+        Files.writeString(csv.toPath(), "Description,Latitude,Longitude\nHome,48.1,11.5\nWork,,\n");
+        File out = target("out.gpx");
+        assertEquals(OK, convert(csv, CSV_IN, "Gpx11Format", out));
+        assertTrue(lastOutput.contains("\"positions\":1"), lastOutput);
+        assertTrue(text(out).contains("lat=\"48.1\""));
     }
 
     @Test

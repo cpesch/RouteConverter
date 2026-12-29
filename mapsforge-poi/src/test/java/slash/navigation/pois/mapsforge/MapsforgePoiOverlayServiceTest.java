@@ -26,6 +26,7 @@ import slash.navigation.maps.item.ItemModel;
 import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
 import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
+import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 
 import java.io.File;
 import java.util.List;
@@ -88,9 +89,9 @@ public class MapsforgePoiOverlayServiceTest {
     @Test
     public void fallsBackToDisplayedMapFile() throws Exception {
         MapFile mapFile = mock(MapFile.class);
-        when(mapLookup.readCategories(mapFile)).thenReturn(CATEGORIES);
+        when(mapLookup.readCategories(List.of(mapFile))).thenReturn(CATEGORIES);
         CategoryPoiResult result = new CategoryPoiResult(emptyList(), false);
-        when(mapLookup.searchCategories(mapFile, VIEWPORT, Set.of("amenity"), 10)).thenReturn(result);
+        when(mapLookup.searchCategories(List.of(mapFile), VIEWPORT, Set.of("amenity"), 10)).thenReturn(result);
         MapsforgePoiOverlayService service = new MapsforgePoiOverlayService(poiLookup,
                 mapManagerDisplaying(displayedMap(mapFile, MAP_BOUNDS)), mapLookup);
 
@@ -114,5 +115,26 @@ public class MapsforgePoiOverlayServiceTest {
         // the null viewport never reaches the lookup
         verify(poiLookup, times(2)).findPoiFile(any(BoundingBox.class), anyBoolean());
         verifyNoInteractions(mapLookup);
+    }
+
+    @Test
+    public void fallsBackToAllFilesOfDisplayedMapSet() throws Exception {
+        MapFile berlin = mock(MapFile.class);
+        when(berlin.boundingBox()).thenReturn(new org.mapsforge.core.model.BoundingBox(52.0, 13.0, 52.6, 13.5));
+        MapFile brandenburg = mock(MapFile.class);
+        when(brandenburg.boundingBox()).thenReturn(new org.mapsforge.core.model.BoundingBox(51.0, 11.0, 53.0, 14.0));
+        MapsforgeFileMap first = displayedMap(berlin, MAP_BOUNDS);
+        when(first.getUrl()).thenReturn("file:/berlin.map");
+        MapsforgeFileMap second = displayedMap(brandenburg, MAP_BOUNDS);
+        when(second.description()).thenReturn("brandenburg.map");
+        when(second.getUrl()).thenReturn("file:/brandenburg.map");
+        when(mapLookup.readCategories(List.of(berlin, brandenburg))).thenReturn(CATEGORIES);
+        MapsforgePoiOverlayService service = new MapsforgePoiOverlayService(poiLookup,
+                mapManagerDisplaying(MapsforgeMapSet.of(List.of(second, first))), mapLookup);
+
+        PoiCatalog catalog = service.getCatalog(VIEWPORT, false);
+
+        assertEquals("berlin.map + 1", catalog.sourceName());
+        assertEquals(CATEGORIES, catalog.categories());
     }
 }

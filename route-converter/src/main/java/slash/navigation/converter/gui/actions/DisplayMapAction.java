@@ -25,14 +25,22 @@ import slash.navigation.gui.Application;
 import slash.navigation.gui.actions.DialogAction;
 import slash.navigation.gui.notifications.NotificationManager;
 import slash.navigation.maps.mapsforge.LocalMap;
+import slash.navigation.maps.mapsforge.MapCombination;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
+import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
+import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 
 import javax.swing.*;
+import java.util.Arrays;
+import java.util.List;
 
 import static java.text.MessageFormat.format;
+import static slash.navigation.maps.mapsforge.MapCombination.POSSIBLE;
+import static slash.navigation.maps.mapsforge.impl.MapsforgeMapSet.getMapsforgeFileMaps;
 
 /**
- * {@link Action} that displays a {@link LocalMap} from the {@link MapsforgeMapManager}.
+ * {@link Action} that displays the selected {@link LocalMap} from the {@link MapsforgeMapManager}
+ * or several selected ones together as one {@link MapsforgeMapSet}.
  *
  * @author Christian Pesch
  */
@@ -55,11 +63,22 @@ public class DisplayMapAction extends DialogAction {
         return Application.getInstance().getContext().getNotificationManager();
     }
 
+    public static List<LocalMap> getSelectedMaps(JTable table) {
+        return Arrays.stream(table.getSelectedRows())
+                .mapToObj(row -> (LocalMap) table.getModel().getValueAt(table.convertRowIndexToModel(row), 0))
+                .toList();
+    }
+
+    public static LocalMap toDisplayedMap(List<LocalMap> maps) {
+        List<MapsforgeFileMap> fileMaps = maps.stream().flatMap(map -> getMapsforgeFileMaps(map).stream()).toList();
+        return fileMaps.size() > 1 && MapCombination.of(maps) == POSSIBLE ? MapsforgeMapSet.of(fileMaps) : maps.get(0);
+    }
+
     public void run() {
-        int selectedRow = table.getSelectedRow();
-        if (selectedRow == -1)
+        List<LocalMap> maps = getSelectedMaps(table);
+        if (maps.isEmpty())
             return;
-        LocalMap map = (LocalMap) table.getModel().getValueAt(table.convertRowIndexToModel(selectedRow), 0);
+        LocalMap map = toDisplayedMap(maps);
         mapManager.getDisplayedMapModel().setItem(map);
         getNotificationManager().showNotification(format(BaseRouteConverter.getBundle().getString("map-displayed"), map.description()), getAction());
     }

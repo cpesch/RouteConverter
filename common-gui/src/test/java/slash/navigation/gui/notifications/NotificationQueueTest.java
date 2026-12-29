@@ -73,6 +73,15 @@ public class NotificationQueueTest {
     }
 
     @Test
+    public void testNotificationWithItsOwnTimeout() {
+        Notification offer = new Notification("offer", null, true, 3 * IMPORTANT_DISPLAY_TIMEOUT);
+        queue.add(offer);
+        assertSame(offer, queue.update(NOW));
+        assertSame(offer, queue.update(NOW + 3 * IMPORTANT_DISPLAY_TIMEOUT));
+        assertNull(queue.update(NOW + 1 + 3 * IMPORTANT_DISPLAY_TIMEOUT));
+    }
+
+    @Test
     public void testClickReturnsActionOfTheShownNotification() {
         Notification important = notification("important", true);
         queue.add(important);

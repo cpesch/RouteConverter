@@ -8,11 +8,10 @@ name: Build Mac JRE
 # _build-linux-mac.yml — curl + sha256 verify + unzip into
 # target/Runtime-<arch>, then maven-assembly-plugin produces per-arch app zips.
 #
-# Single macos-latest (arm64) runner links both arches: setup-java is called
-# twice (architecture: aarch64 + x64) and each JDK's own jlink links from its
-# run-time image (Temurin 24+ ships no jmods, JEP 493); the x64 one runs under
-# Rosetta.
-# Avoids macos-13 (Intel) runner queue (10–60 min waits, deprecated).
+# One Intel runner links both arches with the x64 JDK's jlink. x64 is linked from
+# that JDK's own run-time image (Temurin 24+ ships no jmods inside the JDK, JEP
+# 493). An Intel host cannot run the aarch64 JDK, so aarch64 is cross-linked from
+# the jmods archive Temurin publishes separately for the same build.
 #
 # Triggers:
 #   workflow_dispatch — manual rebuild
@@ -45,7 +44,16 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Intel on purpose: macos-latest is arm64, and GitHub is short of those
+    # runners since 2026-12 ("not acquired by Runner of type hosted", cancelled
+    # after 15 min in the queue). Same label as _sign-mac.yml.
+    runs-on: macos-26-intel
+    env:
+      # Checksum of Temurin's aarch64 jmods archive for the pinned <jre.build>.
+      # Update both together with <jre.build> in pom.xml; the download step fails
+      # and prints the published checksum when they are out of step.
+      JMODS_BUILD:  '25.0.5+8'
+      JMODS_SHA256: '7a6f29625e7df123f33ad8b0d2253fc2d786bad74fe34c1f36346ee676abed53'
     steps:
       - uses: actions/checkout@v7
 
@@ -70,20 +78,6 @@ jobs:
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "JDK version: $ver, build $build"
 
-      - name: Install Temurin JDK (aarch64)
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: ${{ steps.jdk.outputs.build }}
-          architecture: aarch64
-      - name: Capture aarch64 JAVA_HOME
-        id: jdk-aarch64
-        shell: bash
-        run: |
-          [[ -x "$JAVA_HOME/bin/jlink" ]] || { echo "::error::aarch64 jlink missing at $JAVA_HOME"; exit 1; }
-          echo "home=$JAVA_HOME" >> "$GITHUB_OUTPUT"
-          echo "aarch64 JAVA_HOME: $JAVA_HOME"
-
       - name: Install Temurin JDK (x64)
         uses: actions/setup-java@v6
         with:
@@ -95,19 +89,45 @@ jobs:
         shell: bash
         run: |
           [[ -x "$JAVA_HOME/bin/jlink" ]] || { echo "::error::x64 jlink missing at $JAVA_HOME"; exit 1; }
+          rt=$(sed -nE 's/^JAVA_RUNTIME_VERSION="(.*)"$/\1/p' "$JAVA_HOME/release")
+          [[ -n "$rt" ]] || { echo "::error::no JAVA_RUNTIME_VERSION in $JAVA_HOME/release"; exit 1; }
           echo "home=$JAVA_HOME" >> "$GITHUB_OUTPUT"
-          echo "x64 JAVA_HOME: $JAVA_HOME"
+          echo "runtime=$rt" >> "$GITHUB_OUTPUT"
+          echo "x64 JAVA_HOME: $JAVA_HOME ($rt)"
 
-      - name: Both arches must be the same JDK build
+      - name: Download aarch64 jmods of the same build
+        id: jmods
         shell: bash
         env:
-          AARCH64_HOME: ${{ steps.jdk-aarch64.outputs.home }}
-          X64_HOME:     ${{ steps.jdk-x64.outputs.home }}
+          RUNTIME:  ${{ steps.jdk-x64.outputs.runtime }}
+          OVERRIDE: ${{ inputs.jdk_version }}
         run: |
-          rt() { sed -nE 's/^JAVA_RUNTIME_VERSION="(.*)"$/\1/p' "$1/release"; }
-          a=$(rt "$AARCH64_HOME"); x=$(rt "$X64_HOME")
-          echo "aarch64: $a, x64: $x"
-          [[ -n "$a" && "$a" == "$x" ]] || { echo "::error::aarch64 JDK $a and x64 JDK $x differ -- pin <jre.build> in pom.xml to a build both have"; exit 1; }
+          set -euo pipefail
+          build="${RUNTIME%-LTS}"            # 25.0.5+8-LTS -> 25.0.5+8
+          feature="${build%%[.+]*}"          # 25
+          file="OpenJDK${feature}U-jmods_aarch64_mac_hotspot_${build/+/_}.tar.gz"
+          url="https://github.com/adoptium/temurin${feature}-binaries/releases/download/jdk-${build/+/%2B}/${file}"
+          fetch() { curl -fsSL --retry 3 --connect-timeout 20 --max-time 300 "$@"; }
+
+          if [[ "$build" == "$JMODS_BUILD" ]]; then
+            sha="$JMODS_SHA256"
+          else
+            sha=$(fetch "$url.sha256.txt" | awk '{print $1}')
+            [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::no published checksum at $url.sha256.txt"; exit 1; }
+            if [[ -z "$OVERRIDE" ]]; then
+              echo "::error::jmods checksum is pinned for $JMODS_BUILD, the JDK is $build -- set JMODS_BUILD and JMODS_SHA256 in build-mac-jre.yml (published: $sha)"
+              exit 1
+            fi
+            echo "::warning::jdk_version override: no pinned checksum for $build, using the published one"
+          fi
+
+          fetch -o "$RUNNER_TEMP/$file" "$url"
+          echo "$sha  $RUNNER_TEMP/$file" | shasum -a 256 -c -
+          dir="$RUNNER_TEMP/jmods-aarch64"
+          mkdir -p "$dir"
+          tar -xzf "$RUNNER_TEMP/$file" -C "$dir" --strip-components 1
+          [[ -f "$dir/java.base.jmod" ]] || { echo "::error::no java.base.jmod in $file"; exit 1; }
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
       - name: Resolve module list
         id: modules
@@ -124,38 +144,49 @@ jobs:
         shell: bash
         env:
           VER:           ${{ steps.jdk.outputs.version }}
-          AARCH64_HOME:  ${{ steps.jdk-aarch64.outputs.home }}
           X64_HOME:      ${{ steps.jdk-x64.outputs.home }}
+          RUNTIME:       ${{ steps.jdk-x64.outputs.runtime }}
+          AARCH64_JMODS: ${{ steps.jmods.outputs.dir }}
           MODULES:       ${{ steps.modules.outputs.list }}
         run: |
           set -euo pipefail
 
-          # Temurin 24+ ships no jmods (JEP 493): jlink links from the JDK's own
-          # run-time image, so each arch is linked by its own JDK's jlink. The
-          # x64 jlink runs under Rosetta on the arm64 runner.
-
+          # jlink options and trimming are the same for both arches; only the
+          # source of the modules differs (see the header of this file).
           for arch in aarch64 x64; do
             case "$arch" in
-              aarch64) jdk_home="$AARCH64_HOME" ;;
-              x64)     jdk_home="$X64_HOME"    ;;
+              aarch64) source=(--module-path "$AARCH64_JMODS"); macho=arm64  ;;
+              x64)     source=();                               macho=x86_64 ;;
             esac
-            echo "--- jlink $arch from $jdk_home ---"
+            echo "--- jlink $arch ---"
 
             OUT="jre-${VER}-${arch}"
             rm -rf "$OUT"
-            "$jdk_home/bin/jlink" \
+            # ${source[@]+...}: bash 3.2 on macOS calls an empty array unbound
+            "$X64_HOME/bin/jlink" ${source[@]+"${source[@]}"} \
               --add-modules "$MODULES" \
               --output "$OUT" \
               --strip-debug --compress zip-6 --no-header-files --no-man-pages
+
+            # Neither jlink nor the archive name proves what was linked: check
+            # the architecture and the JDK build in the output itself.
+            for f in bin/java lib/server/libjvm.dylib; do
+              got=$(lipo -archs "$OUT/$f")
+              [[ "$got" == "$macho" ]] || { echo "::error::$OUT/$f is $got, expected $macho"; exit 1; }
+            done
+            hits=$(strings -a "$OUT/lib/server/libjvm.dylib" | grep -cxF "$RUNTIME" || true)
+            [[ "$hits" -gt 0 ]] || { echo "::error::$OUT/lib/server/libjvm.dylib is not JDK build $RUNTIME"; exit 1; }
+            echo "$arch: $macho, JDK build $RUNTIME"
+
             rm -rf "$OUT/legal"
             rm -f  "$OUT/release"
             rm -f  "$OUT/bin/keytool"
             rm -f  "$OUT/conf/security/policy/README.txt"
             rm -f  "$OUT/lib/server/Xusage.txt"
             # Drop distrusted CA roots (eMudhra emSign, CVE-2026-111943) and
-            # fail if one survives. cacerts is arch-independent, so the host
+            # fail if one survives. cacerts is arch-independent, so the x64
             # JDK runs the tool for both arches.
-            "$AARCH64_HOME/bin/java" scripts/CacertsStrip.java "$OUT/lib/security/cacerts"
+            "$X64_HOME/bin/java" scripts/CacertsStrip.java "$OUT/lib/security/cacerts"
           done
 
       - name: Compile universal launcher stub
@@ -169,7 +200,7 @@ jobs:
         #
         # -mmacosx-version-min is NOT optional: without it clang stamps
         # LC_BUILD_VERSION.minos with the host SDK, so the floor silently follows
-        # whatever `macos-latest` currently is. That shipped a minos 26.0 stub in
+        # whatever the runner image currently is. That shipped a minos 26.0 stub in
         # 3.6..3.6.5, which macOS 15 and earlier refuse to exec -- crossed-out
         # greyed Finder icon, no dialog, no log (#393). 11.0 is the app's real
         # floor anyway: the bundled JRE above is itself minos 11.0, and arm64 has

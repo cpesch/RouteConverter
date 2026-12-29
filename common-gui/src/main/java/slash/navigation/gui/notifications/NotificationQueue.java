@@ -33,7 +33,13 @@ class NotificationQueue {
     // long enough to read the message and click it
     static final int IMPORTANT_DISPLAY_TIMEOUT = 10 * 1000;
 
-    record Notification(String message, Action action, boolean important) {
+    /**
+     * @param displayTimeout how long to show the notification in milliseconds
+     */
+    record Notification(String message, Action action, boolean important, int displayTimeout) {
+        Notification(String message, Action action, boolean important) {
+            this(message, action, important, important ? IMPORTANT_DISPLAY_TIMEOUT : DISPLAY_TIMEOUT);
+        }
     }
 
     private Notification next;
@@ -54,19 +60,19 @@ class NotificationQueue {
      */
     synchronized Notification update(long now) {
         if (nextImportant != null) {
-            show(nextImportant, now + IMPORTANT_DISPLAY_TIMEOUT);
+            show(nextImportant, now);
             nextImportant = null;
         } else if (next != null && (shown == null || !shown.important() || now > hideAt)) {
-            show(next, now + DISPLAY_TIMEOUT);
+            show(next, now);
             next = null;
         } else if (now > hideAt)
             shown = null;
         return shown;
     }
 
-    private void show(Notification notification, long hideAt) {
+    private void show(Notification notification, long now) {
         this.shown = notification;
-        this.hideAt = hideAt;
+        this.hideAt = now + notification.displayTimeout();
     }
 
     /**

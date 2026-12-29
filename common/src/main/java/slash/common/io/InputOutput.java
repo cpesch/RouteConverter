@@ -61,16 +61,19 @@ public class InputOutput {
     }
 
     private static final Charset WINDOWS_1252 = Charset.forName("windows-1252");
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
 
     /**
      * Returns a {@link Reader} for legacy/garbled XML that carries no encoding declaration: decodes as
      * UTF-8 when the bytes are valid UTF-8, otherwise falls back to Windows-1252 (the common legacy code
      * page). Deterministic and independent of the platform default charset, which changed to UTF-8 in
-     * JDK 18 (JEP 400) and previously made this depend on the host locale.
+     * JDK 18 (JEP 400) and previously made this depend on the host locale. Skips a leading byte order
+     * mark, which Java keeps as a character and which would become part of the first CSV column name.
      */
     public static Reader readAsReaderPreferringUtf8(InputStream input) throws IOException {
         byte[] bytes = readBytes(input);
-        return new StringReader(new String(bytes, isValidUtf8(bytes) ? UTF_8 : WINDOWS_1252));
+        String text = new String(bytes, isValidUtf8(bytes) ? UTF_8 : WINDOWS_1252);
+        return new StringReader(text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text);
     }
 
     private static boolean isValidUtf8(byte[] bytes) {

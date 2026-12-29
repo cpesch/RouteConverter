@@ -37,10 +37,14 @@ import static java.awt.RenderingHints.VALUE_STROKE_PURE;
  * @author Christian Pesch
  */
 
-public record MarkIcon(boolean valid, int size) implements Icon {
+public record MarkIcon(boolean valid, int size, Color color) implements Icon {
     // readable on light and dark backgrounds
     static final Color GREEN = new Color(46, 160, 67);
     static final Color RED = new Color(218, 54, 51);
+
+    public MarkIcon(boolean valid, int size) {
+        this(valid, size, valid ? GREEN : RED);
+    }
 
     public int getIconWidth() {
         return size;
@@ -55,7 +59,7 @@ public record MarkIcon(boolean valid, int size) implements Icon {
         try {
             g2.setRenderingHint(KEY_ANTIALIASING, VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(KEY_STROKE_CONTROL, VALUE_STROKE_PURE);
-            g2.setColor(valid ? GREEN : RED);
+            g2.setColor(color);
             g2.setStroke(new BasicStroke(size * 0.17f, CAP_ROUND, JOIN_ROUND));
             Path2D path = new Path2D.Double();
             if (valid) {

@@ -20,11 +20,13 @@
 
 package slash.navigation.converter.gui.renderer;
 
+import slash.navigation.converter.gui.helpers.DisplayedMapIcon;
 import slash.navigation.gui.Application;
 import slash.navigation.maps.mapsforge.LocalMap;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.function.Predicate;
 
 /**
  * Renders the table cells of the available offline {@link LocalMap} table.
@@ -35,6 +37,12 @@ import java.awt.*;
 public class LocalMapTableCellRenderer extends AlternatingColorTableCellRenderer {
     public static final int DESCRIPTION_COLUMN = 0;
 
+    private final Predicate<LocalMap> isDisplayed;
+
+    public LocalMapTableCellRenderer(Predicate<LocalMap> isDisplayed) {
+        this.isDisplayed = isDisplayed;
+    }
+
     public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int rowIndex, int columnIndex) {
         JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, rowIndex, columnIndex);
         LocalMap map = (LocalMap) value;
@@ -44,6 +52,7 @@ public class LocalMapTableCellRenderer extends AlternatingColorTableCellRenderer
                 if (map.getType().isDownload())
                     text = text + " (" + Application.getInstance().getContext().getBundle().getString("online") + ")";
                 label.setText(text);
+                label.setIcon(new DisplayedMapIcon(isDisplayed.test(map), isSelected, label.getFont().getSize()));
                 label.setToolTipText(map.getUrl());
             }
             default ->
