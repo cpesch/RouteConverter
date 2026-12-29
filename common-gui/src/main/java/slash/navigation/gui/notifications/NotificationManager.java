@@ -20,6 +20,7 @@
 package slash.navigation.gui.notifications;
 
 import slash.navigation.gui.Application;
+import slash.navigation.gui.notifications.NotificationQueue.Notification;
 
 import javax.swing.*;
 import javax.swing.border.CompoundBorder;
@@ -43,15 +44,12 @@ import static slash.navigation.gui.helpers.WindowHelper.getFrame;
  */
 
 public class NotificationManager {
-    private static final int DISPLAY_TIMEOUT = 2 * 1000;
-
     private final JWindow window;
     private final JLabel label = new JLabel();
 
     private static final Object notificationMutex = new Object();
     private boolean running = true;
-    private String nextMessage;
-    private Action nextAction;
+    private final NotificationQueue queue = new NotificationQueue();
     private Thread notificationUpdater;
 
     public NotificationManager() {
@@ -59,8 +57,9 @@ public class NotificationManager {
         label.setFont(label.getFont().deriveFont(13f));
         label.addMouseListener(new MouseAdapter() {
             public void mouseClicked(MouseEvent e) {
-                if (nextAction != null)
-                    nextAction.actionPerformed(new ActionEvent(e, 4711, "notify"));
+                Action action = queue.click();
+                if (action != null)
+                    action.actionPerformed(new ActionEvent(e, 4711, "notify"));
             }
         });
 
@@ -75,25 +74,20 @@ public class NotificationManager {
 
     private void initializeNotificationUpdater() {
         notificationUpdater = new Thread(() -> {
-            long hideAt = 0;
+            Notification shown = null;
 
             while (true) {
                 synchronized (notificationMutex) {
                     if (!running)
                         break;
 
-                    if (nextMessage != null) {
-                        final String showMessage = nextMessage;
-                        nextMessage = null;
-                        hideAt = currentTimeMillis() + DISPLAY_TIMEOUT;
-
-                        if (!label.getText().equals(showMessage)) {
-                            invokeInAwtEventQueue(() -> show(showMessage));
-                        }
-                    } else if (currentTimeMillis() > hideAt) {
+                    // during startup, keep the notifications until there is a window to show them in
+                    Notification notification = isFrameShowing() ? queue.update(currentTimeMillis()) : null;
+                    if (notification == null && shown != null)
                         invokeInAwtEventQueue(this::hide);
-                        hideAt = Long.MAX_VALUE;
-                    }
+                    else if (notification != null && (shown == null || !shown.message().equals(notification.message())))
+                        invokeInAwtEventQueue(() -> show(notification.message()));
+                    shown = notification;
                 }
 
                 try {
@@ -104,6 +98,11 @@ public class NotificationManager {
             }
         }, "NotificationUpdater");
         notificationUpdater.start();
+    }
+
+    private static boolean isFrameShowing() {
+        JFrame frame = getFrame();
+        return frame != null && frame.isShowing();
     }
 
     private void show(String message) {
@@ -126,11 +125,14 @@ public class NotificationManager {
     }
 
     public void showNotification(String message, Action action) {
-        synchronized (notificationMutex) {
-            this.nextMessage = message;
-            this.nextAction = action;
-            notificationMutex.notifyAll();
-        }
+        queue.add(new Notification(message, action, false));
+    }
+
+    /**
+     * Shows a message that asks the user to do something: longer than others, which don't replace it.
+     */
+    public void showImportantNotification(String message, Action action) {
+        queue.add(new Notification(message, action, true));
     }
 
     public void dispose() {

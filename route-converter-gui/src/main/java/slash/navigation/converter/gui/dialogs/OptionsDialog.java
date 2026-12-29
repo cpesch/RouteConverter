@@ -150,6 +150,7 @@ public class OptionsDialog extends SimpleDialog {
     private JComboBox<GeocodingService> comboBoxGeocodingService;
     private JCheckBox checkBoxPlaceService;
     private JPanel providersPanel;
+    private JLabel labelApiKeyHelp;
     private final Map<String, JTextField> providerKeyFields = new HashMap<>();
     private JCheckBox checkBoxSendCrashReports;
     private JComboBox<String> comboBoxLookAndFeel;
@@ -289,6 +290,7 @@ public class OptionsDialog extends SimpleDialog {
             r.getMapPreferencesModel().getFixMapModeModel().setFixMapMode(fixMapMode);
         });
 
+        initializeLink(labelApiKeyHelp, "api-key-help", () -> openHelpTopic("api-keys"));
         initializeApiKeyRows();
 
         checkBoxSendCrashReports.setSelected(isSendCrashReportsEnabled());
@@ -578,7 +580,7 @@ public class OptionsDialog extends SimpleDialog {
         providersPanel.setLayout(new GridLayoutManager(usages.size() + 2, 5, new Insets(0, 0, 0, 0), -1, -1));
         Border validApiKeyBorder = new JTextField().getBorder();
         addApiKeyRow(0, getBundle().getString("api-key-google"), "api-key-get-key",
-                () -> startBrowserForGoogleApiKey(this), "google", "api-key-google-hint",
+                () -> openHelpTopic("google-api-keys"), "google", "api-key-google-hint",
                 key -> ServiceKeyTester.testGoogle(getGoogleMapsServer().getApiUrl(), key), true, validApiKeyBorder);
         addApiKeyRow(1, getBundle().getString("api-key-geonames"), "api-key-geonames-signup",
                 () -> startBrowserForGeonamesUserName(this), "geonames", "api-key-geonames-hint",
@@ -597,6 +599,20 @@ public class OptionsDialog extends SimpleDialog {
         }
     }
 
+    private static void openHelpTopic(String topicId) {
+        Application.getInstance().getContext().getHelpManager().openTopic(topicId);
+    }
+
+    private static void initializeLink(JLabel label, String textKey, Runnable openLink) {
+        label.setText("<html><a href=\"\">" + escapeHtml(getBundle().getString(textKey)) + "</a> \u2197</html>");
+        label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        label.addMouseListener(new MouseAdapter() {
+            public void mouseClicked(MouseEvent me) {
+                openLink.run();
+            }
+        });
+    }
+
     /**
      * One row: name, link to get a key, key field, Test button and its status.
      *
@@ -609,16 +625,10 @@ public class OptionsDialog extends SimpleDialog {
         providersPanel.add(new JLabel(nameText), new GridConstraints(row, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
                 GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
 
-        JLabel linkLabel = new JLabel("<html><a href=\"\">" + escapeHtml(getBundle().getString(linkKey)) + "</a> \u2197</html>");
-        linkLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        JLabel linkLabel = new JLabel();
         linkLabel.setVisible(openLink != null);
-        if (openLink != null) {
-            linkLabel.addMouseListener(new MouseAdapter() {
-                public void mouseClicked(MouseEvent me) {
-                    openLink.run();
-                }
-            });
-        }
+        if (openLink != null)
+            initializeLink(linkLabel, linkKey, openLink);
         providersPanel.add(linkLabel, new GridConstraints(row, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE,
                 GridConstraints.SIZEPOLICY_FIXED, GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
 
@@ -1454,7 +1464,11 @@ public class OptionsDialog extends SimpleDialog {
         this.$$$loadLabelText$$$(label46,
                 this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "api-key-options"));
         panel34.add(label46,
-                new GridConstraints(0, 0, 1, 2, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
+                new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
+                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
+        labelApiKeyHelp = new JLabel();
+        panel34.add(labelApiKeyHelp,
+                new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_WANT_GROW,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
     }
 
