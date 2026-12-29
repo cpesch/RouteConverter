@@ -35,7 +35,7 @@ import static org.apache.poi.ss.usermodel.CellType.STRING;
 
 enum ColumnType {
     Latitude(NUMERIC, "Breite", "Breitengrad", "lat"),
-    Longitude(NUMERIC, "L\u00e4nge", "L\u00e4ngengrad", "lon", "lng"),
+    Longitude(NUMERIC, "L\u00e4nge", "L\u00e4ngengrad", "lon", "lng", "long"),
     Elevation(NUMERIC, "H\u00f6he", "Altitude"),
     Speed(NUMERIC, "Geschwindigkeit"),
     Heading(NUMERIC, "Richtung", "Kurs", "Heading", "Course", "Direction"),
