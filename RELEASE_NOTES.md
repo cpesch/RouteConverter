@@ -6,6 +6,8 @@
 
 ### Changes
 
+- View → Show Map Overlays lists the overlays alphabetically
+
 ### Fixes
 
 ## 3.9 — 2026-12-27
