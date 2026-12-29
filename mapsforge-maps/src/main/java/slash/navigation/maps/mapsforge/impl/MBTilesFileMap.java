@@ -25,7 +25,6 @@ import slash.navigation.maps.mapsforge.MapType;
 import slash.navigation.maps.mapsforge.mbtiles.MBTilesFile;
 
 import java.io.File;
-import java.io.IOException;
 
 import static slash.navigation.maps.mapsforge.MapType.MBTiles;
 import static slash.navigation.maps.mapsforge.helpers.MapUtil.toBoundingBox;
@@ -37,28 +36,20 @@ import static slash.navigation.maps.mapsforge.helpers.MapUtil.toBoundingBox;
  * @author Christian Pesch
  */
 
-public class MBTilesFileMap extends LocaleResourceImpl implements LocalMap {
-    private final File file;
-    private final String provider;
+public class MBTilesFileMap extends LocalFileMap {
     private MBTilesFile mbTilesFile = null;
 
     public MBTilesFileMap(String description, String url, File file, String provider, String copyrightText) {
-        super(description, url, copyrightText);
-        this.file = file;
-        this.provider = provider;
+        super(description, url, file, provider, copyrightText);
     }
 
     public MapType getType() {
         return MBTiles;
     }
 
-    public String getProvider() {
-        return provider;
-    }
-
     public synchronized MBTilesFile getMBTilesFile() {
         if (mbTilesFile == null) {
-            mbTilesFile = new MBTilesFile(file);
+            mbTilesFile = new MBTilesFile(getFile());
         }
         return mbTilesFile;
     }
@@ -80,11 +71,5 @@ public class MBTilesFileMap extends LocaleResourceImpl implements LocalMap {
             mbTilesFile.close();
             mbTilesFile = null;
         }
-    }
-
-    public void delete() throws IOException {
-        close();
-        if(!file.delete())
-            throw new IOException("Cannot delete " + file);
     }
 }

@@ -25,7 +25,6 @@ import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.MapType;
 
 import java.io.File;
-import java.io.IOException;
 
 import static slash.navigation.maps.mapsforge.MapType.Mapsforge;
 import static slash.navigation.maps.mapsforge.helpers.MapUtil.toBoundingBox;
@@ -37,28 +36,20 @@ import static slash.navigation.maps.mapsforge.helpers.MapUtil.toBoundingBox;
  * @author Christian Pesch
  */
 
-public class MapsforgeFileMap extends LocaleResourceImpl implements LocalMap {
-    private final File file;
-    private final String provider;
+public class MapsforgeFileMap extends LocalFileMap {
     private NotClosingMapFile mapFile = null;
 
     public MapsforgeFileMap(String description, String url, File file, String provider, String copyrightText) {
-        super(description, url, copyrightText);
-        this.file = file;
-        this.provider = provider;
+        super(description, url, file, provider, copyrightText);
     }
 
     public MapType getType() {
         return Mapsforge;
     }
 
-    public String getProvider() {
-        return provider;
-    }
-
     public synchronized MapFile getMapFile() {
         if(mapFile == null) {
-            mapFile = new NotClosingMapFile(file);
+            mapFile = new NotClosingMapFile(getFile());
         }
         return mapFile;
     }
@@ -80,11 +71,5 @@ public class MapsforgeFileMap extends LocaleResourceImpl implements LocalMap {
             mapFile.destroy();
             mapFile = null;
         }
-    }
-
-    public void delete() throws IOException {
-        close();
-        if(!file.delete())
-            throw new IOException("Cannot delete " + file);
     }
 }

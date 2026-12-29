@@ -13,6 +13,8 @@
 ### Fixes
 
 - The message that the online map used last is no longer available was often skipped or gone at once; it now shows reliably and for 10 seconds (#540)
+- Map files stayed open after the maps directory was scanned again, for example after each map download; unchanged maps are now kept and the others are closed
+- Deleting an offline map switched to OpenStreetMap even if another online map was displayed
 
 ## 3.9 — 2026-12-27
 
