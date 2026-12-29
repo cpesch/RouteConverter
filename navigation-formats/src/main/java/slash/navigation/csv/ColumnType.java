@@ -31,7 +31,7 @@ import static java.util.Arrays.asList;
 
 enum ColumnType {
     Latitude(true, "Breite", "Breitengrad", "lat"),
-    Longitude(true, "L\u00e4nge", "L\u00e4ngengrad", "lon", "lng"),
+    Longitude(true, "L\u00e4nge", "L\u00e4ngengrad", "lon", "lng", "long"),
     // the hemisphere of an unsigned latitude or longitude, as in INDEX,LATITUDE,N/S,LONGITUDE,E/W
     LatitudeHemisphere(true, "N/S"),
     LongitudeHemisphere(true, "E/W"),

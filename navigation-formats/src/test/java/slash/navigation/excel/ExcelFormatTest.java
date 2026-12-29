@@ -105,6 +105,25 @@ public class ExcelFormatTest {
         assertEquals(7.0, secondPosition.getSpeed(), 0.0);
     }
 
+    @Test
+    public void readsLongColumnAsLongitude() {
+        Workbook workbook = new HSSFWorkbook();
+        Sheet sheet = workbook.createSheet("Data");
+        Row header = sheet.createRow(0);
+        header.createCell(0).setCellValue("lat");
+        header.createCell(1).setCellValue("long");
+        Row first = sheet.createRow(1);
+        first.createCell(0).setCellValue(48.1);
+        first.createCell(1).setCellValue(11.5);
+
+        ParserContextImpl<ExcelRoute> context = new ParserContextImpl<>();
+        new MicrosoftExcel97Format().parseWorkbook(workbook, context);
+
+        ExcelPosition position = context.getRoutes().get(0).getPositions().get(0);
+        assertEquals(48.1, position.getLatitude(), 0.0);
+        assertEquals(11.5, position.getLongitude(), 0.0);
+    }
+
     private static Workbook createWorkbookWithEnglishHeaders() {
         Workbook workbook = new HSSFWorkbook();
         Sheet sheet = workbook.createSheet("Data");
