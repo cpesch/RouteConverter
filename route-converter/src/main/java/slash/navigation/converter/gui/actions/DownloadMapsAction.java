@@ -27,6 +27,7 @@ import slash.navigation.converter.gui.helpers.RemoteMapDescriptor;
 import slash.navigation.gui.Application;
 import slash.navigation.gui.actions.DialogAction;
 import slash.navigation.gui.notifications.NotificationManager;
+import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
 import slash.navigation.maps.mapsforge.RemoteMap;
 
@@ -102,10 +103,15 @@ public class DownloadMapsAction extends DialogAction {
         }
         getNotificationManager().showNotification(format(BaseRouteConverter.getBundle().getString("download-started"), asDialogString(selectedMapsNames)), getAction());
 
+        List<LocalMap> mapsBeforeDownload = List.copyOf(mapManager.getAvailableOfflineMapsModel().getItems());
         executor.execute(new Runnable() {
             public void run() {
                 try {
                     mapManager.queueForDownload(selectedMaps);
+                    // before the additional data, which could take much longer than the maps
+                    mapManager.scanMaps();
+                    // the scan updates the offline maps in the event queue, too
+                    invokeLater(() -> ShowWithCurrentMapAction.offer(mapManager, mapsBeforeDownload));
 
                     List<MapDescriptor> mapDescriptors = selectedMaps.stream()
                             .map(RemoteMapDescriptor::new)
@@ -116,8 +122,6 @@ public class DownloadMapsAction extends DialogAction {
                         r.getElevationServiceFacade().getElevationService().downloadElevationData(mapDescriptors);
                     if (checkBoxDownloadPoiData.isSelected())
                         ((RouteConverter) r).getMapsforgePoiLookup().downloadPoiData(mapDescriptors);
-
-                    mapManager.scanMaps();
 
                     if (onDownloadComplete != null)
                         invokeLater(onDownloadComplete);
