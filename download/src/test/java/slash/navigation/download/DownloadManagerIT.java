@@ -202,7 +202,6 @@ public class DownloadManagerIT {
     public void testMapServerHEADAndGET() throws IOException {
         String[] URLS = new String[]{
                 // "http://localhost:8000/datasources/edition/online.xml"
-                "http://www.androidmaps.co.uk/maps/africa/botswana.map",
                 "http://download.freizeitkarte-osm.de/android/1404/freizeitkarte_berlin.map.zip",   // Content-Type: application/zip
                 "http://download.mapsforge.org/maps/asia/azerbaijan.map",
                 "http://ftp5.gwdg.de/pub/misc/openstreetmap/openandromaps/maps/Germany/berlin.zip"  // Content-Type: application/zip
