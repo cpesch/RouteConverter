@@ -172,4 +172,37 @@ public class MapsforgeMapManagerOfflineMapsTest {
     public void testMapSetIsNotAMissingOnlineMap() {
         assertFalse(isMissingOnlineMap("mapset:0123", List.of("https://a/tiles"), "https://openstreetmap.org/tiles"));
     }
+
+    @Test
+    public void testStoredMapSetIsFoundAgain() throws IOException {
+        ClosableMap a = scan("a.map", "a");
+        ClosableMap b = scan("b.map", "b");
+        mapManager.replaceOfflineMaps(List.of(a, b, scan("c.map", "c")), null);
+        MapsforgeMapSet mapSet = MapsforgeMapSet.of(List.of(b, a));
+
+        LocalMap found = mapManager.findMapSet(MapsforgeMapManager.toStoredUrls(mapSet));
+
+        assertEquals(mapSet.getUrl(), found.getUrl());
+        assertEquals(mapSet.getMaps(), assertInstanceOf(MapsforgeMapSet.class, found).getMaps());
+    }
+
+    @Test
+    public void testMapSetIsSelectableBeforeTheAvailableMaps() throws IOException {
+        ClosableMap a = scan("a.map", "a");
+        ClosableMap b = scan("b.map", "b");
+        mapManager.replaceOfflineMaps(List.of(a, b), null);
+        int availableMaps = mapManager.getAvailableMapsModel().getRowCount();
+        String storedUrls = a.getUrl() + "\n" + b.getUrl();
+
+        mapManager.updateMapSets(storedUrls);
+        assertSame(mapManager.findMapSet(storedUrls), mapManager.getSelectableMapsModel().getItem(0));
+        assertSame(a, mapManager.getSelectableMapsModel().getItem(1));
+        assertEquals(availableMaps + 1, mapManager.getSelectableMapsModel().getRowCount());
+        // the available maps don't change, the map view listens to them
+        assertEquals(availableMaps, mapManager.getAvailableMapsModel().getRowCount());
+
+        // a single map is no map set
+        mapManager.updateMapSets(a.getUrl());
+        assertEquals(availableMaps, mapManager.getSelectableMapsModel().getRowCount());
+    }
 }

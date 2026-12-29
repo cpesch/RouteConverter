@@ -115,7 +115,7 @@ public class MapSelector {
                 () -> zoomChanged(mapViewPosition.getZoomLevelMin(), mapViewPosition.getZoomLevelMax(), mapViewPosition.getZoomLevel()));
 
         comboBoxMap.setModel(new JoinedListComboBoxModel<>(
-                new TableModelToComboBoxModelAdapter<>(mapManager.getAvailableMapsModel(), mapManager.getDisplayedMapModel()),
+                new TableModelToComboBoxModelAdapter<>(mapManager.getSelectableMapsModel(), mapManager.getDisplayedMapModel()),
                 asList(SEPARATOR_TO_DOWNLOAD_MAP, DOWNLOAD_MAP))
         );
         comboBoxMap.setKeySelectionManager(new DescriptionKeySelectionManager(SEPARATOR_TO_DOWNLOAD_MAP, DOWNLOAD_MAP));

@@ -22,12 +22,14 @@ package slash.navigation.mapview.mapsforge.renderer;
 import slash.navigation.gui.Application;
 import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
+import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 import slash.navigation.maps.tileserver.ApiKeyResolver.KeyState;
 
 import javax.swing.*;
 import java.awt.*;
 import java.util.ResourceBundle;
+import java.util.stream.Collectors;
 
 import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.MISSING;
 import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.NOT_KEYED;
@@ -61,7 +63,7 @@ public class LocalMapListCellRenderer extends DefaultListCellRenderer {
                 String suffix = keyStateSuffix(keyState, Application.getInstance().getContext().getBundle());
                 text = text + (suffix.isEmpty() ? " (" + Application.getInstance().getContext().getBundle().getString("online") + ")" : suffix);
             }
-            tooltip = map.getUrl();
+            tooltip = map instanceof MapsforgeMapSet mapSet ? createToolTip(mapSet) : map.getUrl();
         }
 
         JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
@@ -73,6 +75,11 @@ public class LocalMapListCellRenderer extends DefaultListCellRenderer {
                 label.setForeground(disabled);
         }
         return label;
+    }
+
+    // visible for testing
+    static String createToolTip(MapsforgeMapSet mapSet) {
+        return mapSet.getMaps().stream().map(LocalMap::description).collect(Collectors.joining("<br>", "<html>", ""));
     }
 
     /**

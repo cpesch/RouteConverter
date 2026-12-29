@@ -32,7 +32,7 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import static slash.navigation.maps.mapsforge.MapType.Mapsforge;
+import static slash.navigation.maps.mapsforge.impl.MapsforgeMapSet.getMapsforgeFileMaps;
 
 /**
  * Finds the POIs of categories for the POI overlay of the map, offline only: from the
@@ -90,14 +90,15 @@ public class MapsforgePoiOverlayService {
 
     private PoiSource findDisplayedMapFile(BoundingBox viewport) {
         LocalMap localMap = mapsforgeMapManager.getDisplayedMapModel().getItem();
-        if (localMap == null || localMap.getType() != Mapsforge || !(localMap instanceof MapsforgeFileMap mapsforgeFileMap))
+        List<MapsforgeFileMap> maps = getMapsforgeFileMaps(localMap);
+        if (maps.isEmpty())
             return null;
 
         try {
             BoundingBox mapBoundingBox = localMap.getBoundingBox();
             if (mapBoundingBox == null || mapBoundingBox.intersect(viewport) == null)
                 return null;
-            return new MapFileSource(mapLookup, mapsforgeFileMap.getMapFile(), localMap.description());
+            return new MapFileSource(mapLookup, maps.stream().map(MapsforgeFileMap::getMapFile).toList(), localMap.description());
         } catch (RuntimeException e) {
             log.log(Level.FINE, "Cannot access displayed Mapsforge map for POI overlay", e);
             return null;
@@ -122,13 +123,13 @@ public class MapsforgePoiOverlayService {
         }
     }
 
-    private record MapFileSource(MapsforgeMapLookup mapLookup, MapFile mapFile, String name) implements PoiSource {
+    private record MapFileSource(MapsforgeMapLookup mapLookup, List<MapFile> mapFiles, String name) implements PoiSource {
         public List<PoiCategory> categories() {
-            return mapLookup.readCategories(mapFile);
+            return mapLookup.readCategories(mapFiles);
         }
 
         public CategoryPoiResult search(BoundingBox viewport, Set<String> keys, int limitPerGroup) {
-            return mapLookup.searchCategories(mapFile, viewport, keys, limitPerGroup);
+            return mapLookup.searchCategories(mapFiles, viewport, keys, limitPerGroup);
         }
     }
 }
