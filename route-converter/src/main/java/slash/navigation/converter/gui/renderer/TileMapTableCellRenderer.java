@@ -21,10 +21,13 @@
 package slash.navigation.converter.gui.renderer;
 
 import slash.navigation.converter.gui.BaseRouteConverter;
+import slash.navigation.converter.gui.helpers.DisplayedMapIcon;
+import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.function.Predicate;
 
 import static slash.navigation.mapview.mapsforge.renderer.LocalMapListCellRenderer.keyStateSuffix;
 import static slash.navigation.maps.mapsforge.models.TileMapTableModel.DESCRIPTION_COLUMN;
@@ -36,6 +39,12 @@ import static slash.navigation.maps.mapsforge.models.TileMapTableModel.DESCRIPTI
  */
 
 public class TileMapTableCellRenderer extends AlternatingColorTableCellRenderer {
+    private final Predicate<LocalMap> isDisplayed;
+
+    public TileMapTableCellRenderer(Predicate<LocalMap> isDisplayed) {
+        this.isDisplayed = isDisplayed;
+    }
+
     public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int rowIndex, int columnIndex) {
         Component component = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, rowIndex, columnIndex);
         switch (columnIndex) {
@@ -43,6 +52,7 @@ public class TileMapTableCellRenderer extends AlternatingColorTableCellRenderer 
                 TileDownloadMap map = (TileDownloadMap) value;
                 JLabel label = (JLabel) component;
                 label.setText(map.description() + keyStateSuffix(map.getKeyState(), BaseRouteConverter.getBundle()));
+                label.setIcon(new DisplayedMapIcon(isDisplayed.test(map), isSelected, label.getFont().getSize()));
                 label.setToolTipText(map.getUrl());
             }
             default -> {

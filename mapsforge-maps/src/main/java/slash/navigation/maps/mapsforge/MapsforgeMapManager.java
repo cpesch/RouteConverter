@@ -323,9 +323,8 @@ public class MapsforgeMapManager {
 
         // always return the same instance for the same maps: the map view renders a different one anew
         synchronized (displayedMapSetLock) {
-            MapsforgeMapSet mapSet = MapsforgeMapSet.of(maps);
-            if (displayedMapSet == null || !displayedMapSet.getMaps().equals(mapSet.getMaps()))
-                displayedMapSet = mapSet;
+            if (displayedMapSet == null || displayedMapSet.getMaps().size() != maps.size() || !displayedMapSet.getMaps().containsAll(maps))
+                displayedMapSet = MapsforgeMapSet.of(maps);
             return displayedMapSet;
         }
     }
