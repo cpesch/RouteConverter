@@ -63,6 +63,7 @@ import static slash.common.io.Files.*;
 import static slash.common.io.Transfer.isEmpty;
 import static slash.navigation.datasources.DataSourceManager.*;
 import static slash.navigation.maps.mapsforge.helpers.MapUtil.removePrefix;
+import static slash.navigation.maps.mapsforge.impl.MapsforgeMapSet.isMapSetUrl;
 import static slash.navigation.maps.mapsforge.models.OpenStreetMap.OPENSTREETMAP_URL;
 import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.MISSING;
 import static slash.navigation.maps.tileserver.TileServerMapManager.retrieveCopyrightText;
@@ -79,6 +80,7 @@ public class MapsforgeMapManager {
     private static final String MAP_DIRECTORY_PREFERENCE = "mapDirectory";
     private static final String THEME_DIRECTORY_PREFERENCE = "themeDirectory";
     private static final String DISPLAYED_MAP_PREFERENCE = "displayedMap";
+    private static final String DISPLAYED_MAP_SET_PREFERENCE = "displayedMapSet";
     private static final String APPLIED_THEME_PREFERENCE = "appliedTheme";
     private static final String APPLIED_STYLE_PREFERENCE = "appliedStyle";
     private static final String MAPSFORGE_MAGIC_BYTE = "mapsforge binary OSM";
@@ -101,7 +103,7 @@ public class MapsforgeMapManager {
 
     private final ItemModel<LocalMap> displayedMapModel = new ItemModel<>(DISPLAYED_MAP_PREFERENCE, OPENSTREETMAP_URL) {
         protected LocalMap stringToItem(String url) {
-            return getAvailableMapsModel().getItemByUrl(url);
+            return isMapSetUrl(url) ? findMapSet(preferences.get(DISPLAYED_MAP_SET_PREFERENCE, "")) : getAvailableMapsModel().getItemByUrl(url);
         }
 
         protected String itemToString(LocalMap map) {
@@ -129,6 +131,8 @@ public class MapsforgeMapManager {
         }
     };
 
+    private final Object displayedMapSetLock = new Object();
+    private MapsforgeMapSet displayedMapSet;
     private ThemeForMapMediator themeForMapMediator;
     private TileServerToTileMapMediator tileServerToTileMapMediator;
 
@@ -261,6 +265,33 @@ public class MapsforgeMapManager {
         return getDirectory(getThemePath(), "themes");
     }
 
+    /**
+     * The displayed map set is not in the list of the available maps: its maps are stored, so that it can be
+     * restored from those that are still available.
+     *
+     * @param storedUrls the URLs of the maps, separated by newlines
+     * @return the map set, the only map left of it or {@code null} if none of its maps is available
+     */
+    // visible for testing
+    LocalMap findMapSet(String storedUrls) {
+        List<String> urls = List.of(storedUrls.split("\n"));
+        List<MapsforgeFileMap> maps = new ArrayList<>();
+        for (LocalMap map : new ArrayList<>(availableOfflineMapsModel.getItems())) {
+            if (map instanceof MapsforgeFileMap fileMap && urls.contains(map.getUrl()))
+                maps.add(fileMap);
+        }
+        if (maps.size() < 2)
+            return maps.isEmpty() ? null : maps.get(0);
+
+        // always return the same instance for the same maps: the map view renders a different one anew
+        synchronized (displayedMapSetLock) {
+            MapsforgeMapSet mapSet = MapsforgeMapSet.of(maps);
+            if (displayedMapSet == null || !displayedMapSet.getMaps().equals(mapSet.getMaps()))
+                displayedMapSet = mapSet;
+            return displayedMapSet;
+        }
+    }
+
     private void initializeOpenStreetMap() {
         availableOnlineMapsModel.addOrUpdateItem(OPEN_STREET_MAP);
     }
@@ -302,12 +333,11 @@ public class MapsforgeMapManager {
     }
 
     public synchronized void scanMaps() throws IOException {
-        invokeInAwtEventQueue(availableOfflineMapsModel::clear);
-
         long start = currentTimeMillis();
 
         File mapsDirectory = getMapsDirectory();
         List<File> mapFiles = collectFiles(mapsDirectory, DOT_MAP, DOT_MBTILES);
+        List<LocalFileMap> maps = new ArrayList<>();
         for (final File file : mapFiles) {
             // avoid directory with world.map
             if(file.getParent().endsWith("routeconverter"))
@@ -321,15 +351,37 @@ public class MapsforgeMapManager {
                 continue;
             }
 
-            LocalMap map = isMapFile ?
+            maps.add(isMapFile ?
                     new MapsforgeFileMap(removePrefix(mapsDirectory, file), file.toURI().toString(), file, extractMapProvider(file), retrieveCopyrightText("OpenStreetMap")) :
-                    new MBTilesFileMap(removePrefix(mapsDirectory, file), file.toURI().toString(), file, extractMapProvider(file), retrieveCopyrightText("OpenStreetMap"));
-            invokeInAwtEventQueue(() -> availableOfflineMapsModel.addOrUpdateItem(map));
+                    new MBTilesFileMap(removePrefix(mapsDirectory, file), file.toURI().toString(), file, extractMapProvider(file), retrieveCopyrightText("OpenStreetMap")));
         }
+        invokeInAwtEventQueue(() -> replaceOfflineMaps(maps, displayedMapModel.getItem()));
 
         long end = currentTimeMillis();
         log.info(format("Collected %d map files %s from %s in %d milliseconds",
                 mapFiles.size(), asLogString(mapFiles), mapsDirectory, (end - start)));
+    }
+
+    /**
+     * Replaces the offline maps in one step, since every single change could make the map view render again.
+     * Maps whose file hasn't changed are kept, the others are closed. The displayed map is an exception:
+     * the map view might still read from it.
+     */
+    // visible for testing
+    void replaceOfflineMaps(List<? extends LocalFileMap> scanned, LocalMap displayed) {
+        List<LocalMap> before = new ArrayList<>(availableOfflineMapsModel.getItems());
+        List<LocalMap> after = new ArrayList<>();
+        for (LocalFileMap map : scanned)
+            after.add(before.stream().
+                    filter(existing -> existing instanceof LocalFileMap fileMap && fileMap.isSameFile(map)).
+                    findFirst().orElse(map));
+        availableOfflineMapsModel.setItems(after);
+
+        for (LocalMap map : before) {
+            boolean isDisplayed = map == displayed || displayed instanceof MapsforgeMapSet mapSet && mapSet.getMaps().contains(map);
+            if (!after.contains(map) && !isDisplayed)
+                map.close();
+        }
     }
 
     public synchronized void scanThemes() throws IOException {
@@ -428,7 +480,7 @@ public class MapsforgeMapManager {
     }
 
     static boolean isMissingOnlineMap(String storedUrl, Collection<String> availableUrls, String defaultUrl) {
-        return storedUrl != null && !storedUrl.equals(defaultUrl) && !storedUrl.startsWith("file:") &&
+        return storedUrl != null && !storedUrl.equals(defaultUrl) && !storedUrl.startsWith("file:") && !isMapSetUrl(storedUrl) &&
                 !availableUrls.contains(storedUrl);
     }
 
@@ -464,7 +516,8 @@ public class MapsforgeMapManager {
             invokeInAwtEventQueue(() -> availableOfflineMapsModel.removeItem(map));
         }
 
-        if (!availableOfflineMapsModel.contains(displayed)) {
+        // a map set that loses some of its maps shows the others
+        if (maps.contains(displayed)) {
             invokeInAwtEventQueue(() -> displayedMapModel.setItem(OPEN_STREET_MAP));
         }
     }

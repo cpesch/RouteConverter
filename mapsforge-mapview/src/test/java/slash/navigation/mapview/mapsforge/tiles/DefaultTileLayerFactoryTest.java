@@ -23,7 +23,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mapsforge.core.graphics.TileBitmap;
+import org.mapsforge.core.model.BoundingBox;
 import org.mapsforge.core.model.Tile;
+import org.mapsforge.map.datastore.MapDataStore;
+import org.mapsforge.map.datastore.MultiMapDataStore;
 import org.mapsforge.map.layer.Layer;
 import org.mapsforge.map.layer.cache.TileCache;
 import org.mapsforge.map.layer.download.DownloadJob;
@@ -32,8 +35,13 @@ import org.mapsforge.map.layer.download.tilesource.OpenStreetMapMapnik;
 import org.mapsforge.map.layer.hills.HillsRenderConfig;
 import org.mapsforge.map.model.DisplayModel;
 import org.mapsforge.map.model.MapViewPosition;
+import org.mapsforge.map.reader.MapFile;
 import org.mapsforge.map.rendertheme.XmlRenderThemeMenuCallback;
+import slash.navigation.maps.item.ItemModel;
+import slash.navigation.maps.mapsforge.LocalTheme;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
+import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
+import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 import slash.navigation.maps.mapsforge.models.TileServerMapSource;
 import slash.navigation.maps.tileserver.TileServer;
@@ -45,18 +53,25 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mapsforge.map.awt.graphics.AwtGraphicFactory.INSTANCE;
+import static org.mapsforge.map.rendertheme.internal.MapsforgeThemes.OSMARENDER;
 import static slash.navigation.maps.mapsforge.MapType.Download;
+import static slash.navigation.maps.mapsforge.MapType.Mapsforge;
 
 public class DefaultTileLayerFactoryTest {
     @TempDir
     public File temporaryFolder;
     private File persistentTileCacheDirectory;
     private DefaultTileLayerFactory factory;
+
+    private final MapsforgeMapManager mapManager = mock(MapsforgeMapManager.class);
 
     @BeforeEach
     public void setUp() throws IOException {
@@ -70,7 +85,7 @@ public class DefaultTileLayerFactoryTest {
 
     private DefaultTileLayerFactory createFactory(int tileSize, String hiDpiTiles) {
         MapViewPosition mapViewPosition = new MapViewPosition(new DisplayModel());
-        return new DefaultTileLayerFactory(mock(MapsforgeMapManager.class), mapViewPosition,
+        return new DefaultTileLayerFactory(mapManager, mapViewPosition,
                 mock(HillsRenderConfig.class), mock(XmlRenderThemeMenuCallback.class), INSTANCE, tileSize) {
             File getPersistentTileCacheDirectory() {
                 return persistentTileCacheDirectory;
@@ -265,5 +280,41 @@ public class DefaultTileLayerFactoryTest {
         assertEquals(1024, DefaultTileLayerFactory.getPersistentTileCount(512));
         assertEquals(1024, DefaultTileLayerFactory.getPersistentTileCount(768));
         assertEquals(4096, DefaultTileLayerFactory.getPersistentTileCount(128));
+    }
+
+    private static MapsforgeFileMap mapsforgeMap(String name, BoundingBox boundingBox) {
+        MapFile mapFile = mock(MapFile.class);
+        when(mapFile.boundingBox()).thenReturn(boundingBox);
+        when(mapFile.startZoomLevel()).thenReturn((byte) 8);
+        MapsforgeFileMap map = mock(MapsforgeFileMap.class);
+        when(map.getType()).thenReturn(Mapsforge);
+        when(map.description()).thenReturn(name);
+        when(map.getUrl()).thenReturn("file:/maps/" + name);
+        when(map.getMapFile()).thenReturn(mapFile);
+        return map;
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    public void createLayerForMapRendersAMapSetInOneLayer() {
+        LocalTheme theme = mock(LocalTheme.class);
+        when(theme.getXmlRenderTheme()).thenReturn(OSMARENDER);
+        ItemModel<LocalTheme> appliedThemeModel = mock(ItemModel.class);
+        when(appliedThemeModel.getItem()).thenReturn(theme);
+        when(mapManager.getAppliedThemeModel()).thenReturn(appliedThemeModel);
+        MapsforgeFileMap germany = mapsforgeMap("germany.map", new BoundingBox(47, 5, 55, 15));
+        MapsforgeFileMap austria = mapsforgeMap("austria.map", new BoundingBox(46, 9, 49, 17));
+
+        Layer layer = factory.createLayerForMap(MapsforgeMapSet.of(List.of(germany, austria)));
+
+        try {
+            MapDataStore mapDataStore = assertInstanceOf(ReattachableTileRendererLayer.class, layer).getMapDataStore();
+            assertInstanceOf(MultiMapDataStore.class, mapDataStore);
+            assertEquals(new BoundingBox(46, 5, 55, 17), mapDataStore.boundingBox());
+        } finally {
+            layer.onDestroy();
+        }
+        verify(germany, never()).close();
+        verify(austria, never()).close();
     }
 }
