@@ -28,6 +28,9 @@
 - CSV files saved by Excel as "CSV UTF-8" lost their first column, often the latitude; it is now read
 - CSV and Excel files: a column named "long" is read as longitude
 - The credits of a map were cut off on the right; they are now shown in full below the map
+- Some Garmin FIT recordings, for example from a fēnix watch, showed no track on the map
+- Garmin FIT courses with course points: the course line and the course points are now read as two position lists instead of one mixed list, and course points keep their names without an appended number
+- Only the first part of a Garmin FIT file made of several chained FIT files was read
 - If a file was opened while RouteConverter was still starting, the map sometimes stayed zoomed out instead of showing the whole route
 - A click on the credits of a map always opened the last link; it now opens the link under the mouse, also in the credits of map overlays
 
