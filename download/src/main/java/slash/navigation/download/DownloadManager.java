@@ -188,6 +188,15 @@ public class DownloadManager {
 
     public void dispose() {
         pool.shutdownNow();
+        try {
+            // an interrupted executor still finishes its current statement (e.g. the saveQueue()
+            // that a terminal state fires) before noticing the interrupt; wait for that so a
+            // caller that disposes right after waitForCompletion() does not race the in-flight
+            // write to the queue file (it stays open and, on Windows, locked, until it does)
+            pool.awaitTermination(10, SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     public DownloadTableModel getModel() {
