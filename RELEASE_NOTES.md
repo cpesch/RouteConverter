@@ -25,6 +25,7 @@
 - CSV files saved by Excel as "CSV UTF-8" lost their first column, often the latitude; it is now read
 - CSV and Excel files: a column named "long" is read as longitude
 - The credits of a map were cut off on the right; they are now shown in full below the map
+- If a file was opened while RouteConverter was still starting, the map sometimes stayed zoomed out instead of showing the whole route
 - A click on the credits of a map always opened the last link; it now opens the link under the mouse, also in the credits of map overlays
 
 ## 3.9 — 2026-12-27

@@ -22,7 +22,9 @@ package slash.navigation.mapview.mapsforge;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mapsforge.core.graphics.GraphicFactory;
+import org.mapsforge.core.model.Dimension;
 import org.mapsforge.core.model.LatLong;
+import org.mapsforge.core.model.MapPosition;
 import org.mapsforge.map.reader.MapFile;
 import org.mapsforge.map.rendertheme.XmlRenderThemeMenuCallback;
 import org.mapsforge.map.rendertheme.XmlRenderThemeStyleLayer;
@@ -35,6 +37,7 @@ import slash.navigation.converter.gui.models.FixMapMode;
 import slash.navigation.converter.gui.models.FixMapModeModel;
 import slash.navigation.converter.gui.models.MapPreferencesModel;
 import slash.navigation.converter.gui.models.PositionListsModel;
+import slash.navigation.converter.gui.models.PositionsModel;
 import slash.navigation.gui.models.BooleanModel;
 import slash.navigation.gui.models.IntegerModel;
 import slash.navigation.maps.item.ItemTableModel;
@@ -43,6 +46,7 @@ import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
 import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 import slash.navigation.maps.tileserver.TileServerMapManager;
+import slash.navigation.mapview.mapsforge.helpers.MapViewMoverAndZoomer;
 import slash.navigation.mapview.mapsforge.lines.Line;
 import slash.navigation.mapview.mapsforge.lines.Polyline;
 import slash.navigation.mapview.mapsforge.renderer.NonSelectedPositionListsRenderer;
@@ -51,6 +55,7 @@ import slash.navigation.mapview.mapsforge.updater.UpdateDecoupler;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.ListDataListener;
+import java.awt.event.ComponentEvent;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
@@ -66,13 +71,16 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static java.awt.EventQueue.invokeAndWait;
+import static java.awt.event.ComponentEvent.COMPONENT_RESIZED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mapsforge.core.util.LatLongUtils.zoomForBounds;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static slash.navigation.maps.mapsforge.helpers.MapUtil.toBoundingBox;
@@ -488,6 +496,106 @@ public class MapsforgeMapViewTest {
     public void testIsPannedSinceFitWithNullTargetIsNotAPan() {
         LatLong current = new LatLong(1.0, 1.0);
         assertEquals(false, MapsforgeMapView.isPannedSinceFit(false, current, null));
+    }
+
+    // --- fit requested before the map has its first dimension ----------------------------------
+    // a file given at startup can be loaded before the map is laid out; the fit must then happen
+    // as soon as the first dimension arrives instead of leaving the map at its initial zoom.
+
+    private AwtGraphicMapView createMapViewWithoutDimension() throws Exception {
+        AwtGraphicMapView view = new AwtGraphicMapView();
+        view.getModel().mapViewPosition.setMapPosition(new MapPosition(new LatLong(35.0, -25.0), (byte) 2), false);
+        setField(mapView, "mapView", view);
+        return view;
+    }
+
+    private void showAllPositionsOf(BoundingBox boundingBox) throws Exception {
+        BaseRoute<?, ?> route = mock(BaseRoute.class);
+        doReturn(List.of(boundingBox.northEast(), boundingBox.southWest())).when(route).getPositions();
+        PositionsModel positionsModel = mock(PositionsModel.class);
+        doReturn(route).when(positionsModel).getRoute();
+        setField(mapView, "positionsModel", positionsModel);
+        mapView.showAllPositions();
+    }
+
+    private void layOut(AwtGraphicMapView view, int width, int height) {
+        view.setSize(width, height);
+        mapView.createResizer(view).componentResized(new ComponentEvent(view, COMPONENT_RESIZED));
+    }
+
+    private byte zoomToFit(BoundingBox boundingBox, int width, int height) {
+        return zoomForBounds(new Dimension(width, height), mapView.asMapsforgeBoundingBox(boundingBox), mapView.getTileSize());
+    }
+
+    @Test
+    public void testFitBeforeFirstDimensionIsCarriedOutWhenItArrives() throws Exception {
+        AwtGraphicMapView view = createMapViewWithoutDimension();
+        try {
+            showAllPositionsOf(BERLIN);
+            assertEquals(2, view.getModel().mapViewPosition.getZoomLevel());
+
+            layOut(view, 800, 600);
+
+            byte expected = zoomToFit(BERLIN, 800, 600);
+            assertTrue(expected > 2);
+            assertEquals(expected, view.getModel().mapViewPosition.getZoomLevel());
+        } finally {
+            view.destroy();
+        }
+    }
+
+    @Test
+    public void testLatestFitBeforeFirstDimensionWins() throws Exception {
+        AwtGraphicMapView view = createMapViewWithoutDimension();
+        try {
+            showAllPositionsOf(BRANDENBURG);
+            showAllPositionsOf(BERLIN);
+            layOut(view, 800, 600);
+            assertEquals(zoomToFit(BERLIN, 800, 600), view.getModel().mapViewPosition.getZoomLevel());
+        } finally {
+            view.destroy();
+        }
+    }
+
+    @Test
+    public void testDeferredFitIsCarriedOutOnlyOnce() throws Exception {
+        AwtGraphicMapView view = createMapViewWithoutDimension();
+        try {
+            showAllPositionsOf(BERLIN);
+            layOut(view, 800, 600);
+
+            view.getModel().mapViewPosition.setZoomLevel((byte) 5, false);
+            layOut(view, 1000, 800);
+            assertEquals(5, view.getModel().mapViewPosition.getZoomLevel());
+        } finally {
+            view.destroy();
+        }
+    }
+
+    @Test
+    public void testDeferredFitDoesNotOverrideTheUser() throws Exception {
+        AwtGraphicMapView view = createMapViewWithoutDimension();
+        try {
+            showAllPositionsOf(BERLIN);
+            new MapViewMoverAndZoomer(view, view.getLayerManager(), mapView::cancelDeferredFit).animateCenter(0, 0);
+            layOut(view, 800, 600);
+            assertEquals(2, view.getModel().mapViewPosition.getZoomLevel());
+        } finally {
+            view.destroy();
+        }
+    }
+
+    @Test
+    public void testDeferredFitDoesNotOverrideAnExplicitCenter() throws Exception {
+        AwtGraphicMapView view = createMapViewWithoutDimension();
+        try {
+            showAllPositionsOf(BERLIN);
+            mapView.setCenter(new SimpleNavigationPosition(2.35, 48.85));
+            layOut(view, 800, 600);
+            assertEquals(2, view.getModel().mapViewPosition.getZoomLevel());
+        } finally {
+            view.destroy();
+        }
     }
 
     // --- tolerating a null layer when adding/removing (issue #297) -----------------------------

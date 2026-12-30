@@ -52,18 +52,23 @@ public class MapViewMoverAndZoomer extends MouseAdapter {
     private final AwtGraphicMapView mapView;
     private final MapViewProjection projection;
     private final LayerManager layerManager;
+    private final Runnable movedByUser;
     private Point lastMousePressPoint;
     private GrabbedMarker grabbedMarker;
     private boolean dragging;
 
-    public MapViewMoverAndZoomer(AwtGraphicMapView mapView, LayerManager layerManager) {
-        this(mapView, layerManager, mapView.getMapViewProjection());
+    /**
+     * @param movedByUser called whenever the user is about to move or zoom the map
+     */
+    public MapViewMoverAndZoomer(AwtGraphicMapView mapView, LayerManager layerManager, Runnable movedByUser) {
+        this(mapView, layerManager, mapView.getMapViewProjection(), movedByUser);
     }
 
-    MapViewMoverAndZoomer(AwtGraphicMapView mapView, LayerManager layerManager, MapViewProjection projection) {
+    MapViewMoverAndZoomer(AwtGraphicMapView mapView, LayerManager layerManager, MapViewProjection projection, Runnable movedByUser) {
         this.mapView = mapView;
         this.projection = projection;
         this.layerManager = layerManager;
+        this.movedByUser = movedByUser;
         mapView.addMouseListener(this);
         mapView.addMouseMotionListener(this);
         mapView.addMouseWheelListener(this);
@@ -93,6 +98,7 @@ public class MapViewMoverAndZoomer extends MouseAdapter {
                 Point point = mapView.toDevicePoint(e.getPoint());
                 int moveHorizontal = point.x - lastMousePressPoint.x;
                 int moveVertical = point.y - lastMousePressPoint.y;
+                movedByUser.run();
                 mapView.getModel().mapViewPosition.moveCenter(moveHorizontal, moveVertical);
                 lastMousePressPoint = point;
             }
@@ -192,6 +198,7 @@ public class MapViewMoverAndZoomer extends MouseAdapter {
     }
 
     public void animateCenter(final int horizontalDiff, final int verticalDiff) {
+        movedByUser.run();
         new Thread(() -> {
             double stepSizeX = horizontalDiff / (double) STEPS_TO_MOVE_CENTER;
             double stepSizeY = verticalDiff / (double) STEPS_TO_MOVE_CENTER;
@@ -226,6 +233,7 @@ public class MapViewMoverAndZoomer extends MouseAdapter {
             Dimension dimension = mapView.getDimension();
             int horizontalDiff = (int) ((dimension.width / 2.0 - point.x) * (zoomLevelDiff > 0 ? 0.5 : -1.0));
             int verticalDiff = (int) ((dimension.height / 2.0 - point.y) * (zoomLevelDiff > 0 ? 0.5 : -1.0));
+            movedByUser.run();
             mapViewPosition.moveCenterAndZoom(horizontalDiff, verticalDiff, zoomLevelDiff);
         }
     }

@@ -251,6 +251,13 @@ public class MapsforgeMapView extends BaseMapView {
     private LatLong pendingFitCenter;
     private long pendingFitTimestamp;
 
+    // a fit requested before the map got its first dimension, e.g. for a file that is loaded during
+    // startup; refitAfterResize() carries it out unless the user moved the map in the meantime
+    private DeferredFit deferredFit;
+
+    private record DeferredFit(BoundingBox boundingBox, boolean alwaysRecenter, byte maximumZoomLevel) {
+    }
+
     // initialization
 
     public void initialize(PositionsModel positionsModel,
@@ -528,7 +535,7 @@ public class MapsforgeMapView extends BaseMapView {
         });
 
         mapSelector = new MapSelector(getMapManager(), mapView, mapViewCallback.getTileServerMapManager().getAppliedOverlaysModel());
-        mapViewMoverAndZoomer = new MapViewMoverAndZoomer(mapView, getLayerManager());
+        mapViewMoverAndZoomer = new MapViewMoverAndZoomer(mapView, getLayerManager(), this::cancelDeferredFit);
         mapViewCoordinateDisplayer.initialize(mapView, mapViewCallback);
         // the listener only reacts to changes, so apply the stored setting once
         mapViewCoordinateDisplayer.setShowCoordinates(preferencesModel.getShowCoordinatesModel().getBoolean());
@@ -680,10 +687,14 @@ public class MapsforgeMapView extends BaseMapView {
                 deviceScaleFactor, Toolkit.getDefaultToolkit().getScreenResolution(), getDefaultScreenScale()));
 
         AwtGraphicMapView mapView = new AwtGraphicMapView();
-        new MapViewResizer(mapView, mapView.getModel().mapViewDimension, this::refitAfterResize);
+        createResizer(mapView);
         mapView.getMapScaleBar().setVisible(true);
         ((DefaultMapScaleBar) mapView.getMapScaleBar()).setScaleBarMode(SINGLE);
         return mapView;
+    }
+
+    MapViewResizer createResizer(AwtGraphicMapView mapView) {
+        return new MapViewResizer(mapView, mapView.getModel().mapViewDimension, this::refitAfterResize);
     }
 
     private static final int MAGNIFIER_ICON_HASH = 1234567891;
@@ -1336,8 +1347,10 @@ public class MapsforgeMapView extends BaseMapView {
     }
 
     public void setCenter(NavigationPosition position) {
-        if (position != null)
+        if (position != null) {
+            cancelDeferredFit();
             setCenter(position, true);
+        }
     }
 
     // returns the center the map is actually heading for: the requested center if this call
@@ -1374,7 +1387,7 @@ public class MapsforgeMapView extends BaseMapView {
 
     // sets the five pendingFit* fields together, so refitAfterResize() never sees a half-written
     // fit, and only once the fit actually ran -- a null dimension means the layout is not
-    // realized yet, so there is nothing to refit later
+    // realized yet, so the fit is deferred until the first dimension arrives
     private void fitAndCenter(BoundingBox both, boolean alwaysRecenter) {
         fitAndCenter(both, alwaysRecenter, MAXIMUM_ZOOM_LEVEL);
     }
@@ -1384,6 +1397,7 @@ public class MapsforgeMapView extends BaseMapView {
         Dimension dimension = mapView.getModel().mapViewDimension.getDimension();
         if (dimension == null) {
             setCenter(both.getCenter(), alwaysRecenter);
+            deferredFit = new DeferredFit(both, alwaysRecenter, maximumZoomLevel);
             return;
         }
 
@@ -1398,9 +1412,25 @@ public class MapsforgeMapView extends BaseMapView {
         pendingFitCenter = targetCenter;
     }
 
-    // redoes a pending fit against the corrected dimension; shouldRefitAfterResize() decides,
-    // based on the window from the original fit and whether the user has zoomed or panned since
+    // the user moved or zoomed the map, or a position was explicitly centered, before the map got
+    // its first dimension
+    void cancelDeferredFit() {
+        deferredFit = null;
+    }
+
+    // carries out a deferred fit, or redoes a pending fit against the corrected dimension; for the
+    // latter shouldRefitAfterResize() decides, based on the window from the original fit and
+    // whether the user has zoomed or panned since
     private void refitAfterResize(Dimension newDimension) {
+        // runs after the observer of the first dimension has set up the map and maybe fitted it, too:
+        // the deferred fit wins, as it does if the file is loaded after the map got its dimension
+        DeferredFit deferred = deferredFit;
+        if (deferred != null) {
+            deferredFit = null;
+            fitAndCenter(deferred.boundingBox(), deferred.alwaysRecenter(), deferred.maximumZoomLevel());
+            return;
+        }
+
         if (pendingFitBoundingBox == null)
             return;
 
