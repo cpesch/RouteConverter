@@ -118,6 +118,17 @@ public class TileServerToTileMapMediatorSortTest {
     }
 
     @Test
+    public void testUpdateWithNewNameMovesTheRow() {
+        new TileServerToTileMapMediator(source, destination);
+        addZetaAlphaMid();
+
+        source.update(0, ts("z-id", "Beta"));
+
+        assertEquals(of("alpha", "Beta", "Mid"), descriptions(destination));
+        assertEquals(of("a-id", "z-id", "m-id"), urls(destination));
+    }
+
+    @Test
     public void testRemoveDeletesTheMatchingRowNotTheRowAtTheSameIndex() {
         new TileServerToTileMapMediator(source, destination);
         addZetaAlphaMid();
