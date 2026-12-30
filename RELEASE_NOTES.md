@@ -15,6 +15,8 @@
 - Options → API Keys has a link to a help page that explains which keys there are, what they cost and how to get one; "Get key" for Google opens the RouteConverter help page about Google API keys (#540)
 - If the online map shown at startup needs an API key and none is entered, a message says so; click it to enter the key (#540)
 - Downloads and requests to web services now use Apache HttpClient 5.7, up from 5.6.6
+- The log file is usually less than half as long: one line per message with a sortable time, the same in every language, and one line per download. That makes error reports smaller, too
+- The log file shows how many tiles were requested and downloaded from each online map and overlay, for the session and in total
 
 ### Fixes
 
@@ -22,6 +24,7 @@
 - Map files stayed open after the maps directory was scanned again, for example after each map download; unchanged maps are now kept and the others are closed
 - Deleting an offline map switched to OpenStreetMap even if another online map was displayed
 - Downloads failed with a ChecksumError although the file was complete, if the provider had published a newer version than RouteConverter's catalog knew, for example the monthly OpenAndroMaps maps
+- Downloads from the Maps and Themes dialogs were checked against the catalog of the last session until the next start, so a new version of a map failed with a ChecksumError although the updated catalog knew it
 - CSV files saved by Excel as "CSV UTF-8" lost their first column, often the latitude; it is now read
 - CSV and Excel files: a column named "long" is read as longitude
 - The credits of a map were cut off on the right; they are now shown in full below the map

@@ -44,11 +44,18 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import static java.io.File.createTempFile;
 import static java.util.Collections.singletonList;
+import static java.util.logging.Level.INFO;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -121,6 +128,47 @@ public class GetPerformerTest {
 
     private String url(String path) {
         return "http://127.0.0.1:" + server.getAddress().getPort() + path;
+    }
+
+    private List<String> downloadAndCollectInfoMessages(String url) {
+        List<String> messages = new CopyOnWriteArrayList<>();
+        Handler handler = new Handler() {
+            public void publish(LogRecord record) {
+                if (record.getLevel().intValue() >= INFO.intValue())
+                    messages.add(record.getMessage());
+            }
+
+            public void flush() {
+            }
+
+            public void close() {
+            }
+        };
+        Logger logger = Logger.getLogger(GetPerformer.class.getName());
+        logger.addHandler(handler);
+        try {
+            Download download = manager.queueForDownload("logged", url, Copy, new FileAndChecksum(target, null), null);
+            manager.waitForCompletion(singletonList(download));
+        } finally {
+            logger.removeHandler(handler);
+        }
+        return messages;
+    }
+
+    @Test
+    public void testLogsOneLineForDownload() {
+        String url = url("/ok");
+        List<String> messages = downloadAndCollectInfoMessages(url);
+        assertEquals(1, messages.size(), messages.toString());
+        assertTrue(messages.get(0).matches("200 " + Pattern.quote(url) + ", " + BODY.length() + " bytes, \\d+ ms"), messages.get(0));
+    }
+
+    @Test
+    public void testLogsOneLineForFailedDownload() {
+        String url = url("/missing");
+        List<String> messages = downloadAndCollectInfoMessages(url);
+        assertEquals(1, messages.size(), messages.toString());
+        assertTrue(messages.get(0).startsWith("404 " + url + ", "), messages.get(0));
     }
 
     @Test
