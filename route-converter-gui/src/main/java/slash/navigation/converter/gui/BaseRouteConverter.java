@@ -49,6 +49,7 @@ import slash.navigation.gui.actions.*;
 import slash.navigation.gui.helpers.BackgroundExecutor;
 import slash.navigation.gui.models.BooleanModel;
 import slash.navigation.maps.tileserver.TileServerMapManager;
+import slash.navigation.maps.tileserver.helpers.TileUsage;
 import slash.navigation.mapview.MapView;
 import slash.navigation.mapview.MapViewCallback;
 import slash.navigation.mapview.PoiMarker;
@@ -329,6 +330,7 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
         initializeHelp();
         getContext().getActionManager().logUsage();
         APIKeyRegistry.getInstance().logUsage();
+        TileUsage.getInstance().logUsage();
     }
 
     private void openFrame() {
@@ -468,6 +470,8 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
 
     protected void shutdown() {
         services.dispose();
+        // after the map view is disposed, so that no more tiles are downloaded
+        TileUsage.getInstance().saveSession();
         if (geoTagger != null) {
             geoTagger.dispose();
         }

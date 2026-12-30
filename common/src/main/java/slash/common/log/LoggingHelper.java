@@ -37,6 +37,9 @@ public class LoggingHelper {
     private static final PrintStream stdout = System.out, stderr = System.err;
     private static final int LOG_SIZE = 5 * 1024 * 1024;
     private static final String ROUTE_CONVERTER_LOG_FILE = "RouteConverter.log";
+    // the loggers standard output and error are redirected to
+    private static final String STDOUT_LOGGER = "stdout";
+    private static final String STDERR_LOGGER = "stderr";
 
     private LoggingHelper() {
     }
@@ -53,7 +56,7 @@ public class LoggingHelper {
         FileHandler fileHandler = new FileHandler(getLogFile().getAbsolutePath(), LOG_SIZE, 1, true);
         fileHandler.setLevel(ALL);
         fileHandler.setFilter(FILTER);
-        fileHandler.setFormatter(new SimpleFormatter());
+        fileHandler.setFormatter(new OneLineFormatter());
         return fileHandler;
     }
 
@@ -61,7 +64,7 @@ public class LoggingHelper {
         Handler consoleHandler = new ConsoleHandler();
         consoleHandler.setLevel(ALL);
         consoleHandler.setFilter(FILTER);
-        consoleHandler.setFormatter(new SimpleFormatter());
+        consoleHandler.setFormatter(new OneLineFormatter());
         return consoleHandler;
     }
 
@@ -150,11 +153,19 @@ public class LoggingHelper {
         logToFile();
     }
 
-    private static final Filter FILTER = record ->
-            record.getLoggerName().startsWith("slash") ||
-                    record.getLoggerName().startsWith("com.graphhopper") ||
-                    record.getLoggerName().startsWith("com.kitfox") ||
-                    record.getLoggerName().startsWith("org.mapsforge");
+    // visible for testing
+    static final Filter FILTER = record -> isLogged(record.getLoggerName());
+
+    private static boolean isLogged(String loggerName) {
+        // anonymous loggers have no name
+        return loggerName != null &&
+                (loggerName.startsWith("slash") ||
+                        loggerName.startsWith("com.graphhopper") ||
+                        loggerName.startsWith("com.kitfox") ||
+                        loggerName.startsWith("org.mapsforge") ||
+                        loggerName.equals(STDOUT_LOGGER) ||
+                        loggerName.equals(STDERR_LOGGER));
+    }
 
     private File getLogFile() {
         return new File(getTemporaryDirectory(), ROUTE_CONVERTER_LOG_FILE);
@@ -176,11 +187,11 @@ public class LoggingHelper {
     }
 
     private void redirectStdOutAndErrToLog() {
-        Logger logger = Logger.getLogger("stdout");
+        Logger logger = Logger.getLogger(STDOUT_LOGGER);
         LoggingOutputStream los = new LoggingOutputStream(logger, INFO);
         System.setOut(new PrintStream(los, true));
 
-        logger = Logger.getLogger("stderr");
+        logger = Logger.getLogger(STDERR_LOGGER);
         los = new LoggingOutputStream(logger, SEVERE);
         System.setErr(new PrintStream(los, true));
     }

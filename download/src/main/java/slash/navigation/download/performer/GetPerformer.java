@@ -42,6 +42,9 @@ import java.io.InputStream;
 import java.util.logging.Logger;
 
 import static java.lang.String.format;
+import static java.lang.System.currentTimeMillis;
+import static java.util.logging.Level.FINE;
+import static java.util.logging.Level.INFO;
 import static java.util.logging.Logger.getLogger;
 import static slash.common.io.Directories.ensureDirectory;
 import static slash.common.io.Files.setLastModified;
@@ -114,7 +117,8 @@ public class GetPerformer implements ActionPerformer {
         downloadExecutor.updateState(Downloading);
 
         Long contentLength = getDownload().getFile().getExpectedChecksum() != null ? getDownload().getFile().getExpectedChecksum().getContentLength() : null;
-        log.info(format("Downloading %s from %s with ETag %s", contentLength != null ? contentLength + " bytes" : "an unknown number of bytes", getDownload().getUrl(), getDownload().getETag()));
+        // announce catalog files, which may be large; for all others the line at the end is enough
+        log.log(contentLength != null ? INFO : FINE, format("Downloading %s from %s with ETag %s", contentLength != null ? contentLength + " bytes" : "an unknown number of bytes", getDownload().getUrl(), getDownload().getETag()));
 
         Get request = new Get(getDownload().getUrl());
         request.setCacheControlNoCache();
@@ -124,12 +128,9 @@ public class GetPerformer implements ActionPerformer {
         if (new Validator(getDownload()).isExistsTargets() && getDownload().getETag() != null)
             request.setIfNoneMatch(getDownload().getETag());
 
-        return request.execute(response -> {
+        long start = currentTimeMillis();
+        Result result = request.execute(response -> {
             HttpEntity entity = response.getEntity();
-            log.info(format("Download from %s returned with status code %s", getDownload().getUrl(), request.getStatusCode()));
-            if(request.getContentLength() != null)
-                log.info(format("Download from %s returned has content length %d", getDownload().getUrl(), request.getContentLength()));
-
             // 304 results don't have a body
             if (request.isSuccessful() && entity != null) {
                 InputStream inputStream = entity.getContent();
@@ -150,6 +151,10 @@ public class GetPerformer implements ActionPerformer {
             }
             return new Result(request, request.isSuccessful(), request.isNotModified());
         });
+        log.info(format("%d %s%s, %d ms", request.getStatusCode(), getDownload().getUrl(),
+                request.getContentLength() != null ? ", " + request.getContentLength() + " bytes" : "",
+                currentTimeMillis() - start));
+        return result;
     }
 
     public void run() throws IOException {

@@ -38,7 +38,6 @@ import static java.lang.System.currentTimeMillis;
 import static java.util.Collections.singletonList;
 import static slash.common.io.Directories.ensureDirectory;
 import static slash.common.io.Directories.getApplicationDirectory;
-import static slash.common.io.Files.asLogString;
 import static slash.common.io.Files.collectFiles;
 import static slash.navigation.download.Action.*;
 
@@ -117,7 +116,7 @@ public class DataSourceManager {
     private void loadDataSources(List<DataSource> dataSources, java.io.File dataSourceDirectory) throws IOException, JAXBException {
         long start = currentTimeMillis();
 
-        List<File> dataSourceFiles = new ArrayList<>();
+        int dataSourceFileCount = 0;
         DataSourceService dataSourceService = new DataSourceService();
         for (DataSource dataSource : new ArrayList<>(dataSources)) {
             java.io.File file = new java.io.File(dataSourceDirectory, dataSource.getId() + DOT_XML);
@@ -127,7 +126,7 @@ public class DataSourceManager {
                 continue;
             }
 
-            dataSourceFiles.add(file);
+            dataSourceFileCount++;
 
             try (InputStream inputStream = new FileInputStream(file)) {
                 dataSourceService.load(inputStream);
@@ -136,8 +135,8 @@ public class DataSourceManager {
         this.dataSourceService = dataSourceService;
 
         long end = currentTimeMillis();
-        log.info(format("Initialized %d data source files %s from %s in %d milliseconds",
-                dataSourceFiles.size(), asLogString(dataSourceFiles), dataSourceDirectory, (end - start)));
+        log.info(format("Initialized %d data source files from %s in %d milliseconds",
+                dataSourceFileCount, dataSourceDirectory, (end - start)));
     }
 
     public void update(String editionId, String url, java.io.File directory) throws IOException, JAXBException {
