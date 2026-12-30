@@ -44,7 +44,6 @@ class MesgParser implements CourseMesgListener, CoursePointMesgListener, FileIdM
     private final List<Wgs84Position> linePositions = new ArrayList<>();
     private final List<Wgs84Position> coursePoints = new ArrayList<>();
     private boolean hasRecords = false;
-    private File fileType = null;
     private int index = 1;
     private String name = null;
     private RouteCharacteristics characteristics = Waypoints;
@@ -71,10 +70,6 @@ class MesgParser implements CourseMesgListener, CoursePointMesgListener, FileIdM
 
     public List<Wgs84Position> getCoursePoints() {
         return coursePoints;
-    }
-
-    public File getFileType() {
-        return fileType;
     }
 
     /**
@@ -131,7 +126,6 @@ class MesgParser implements CourseMesgListener, CoursePointMesgListener, FileIdM
 
     public void onMesg(FileIdMesg mesg) {
         // the file type does not decide about the characteristics: a course line stays a Track
-        fileType = mesg.getType();
     }
 
     public void onMesg(GpsMetadataMesg mesg) {
