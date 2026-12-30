@@ -451,7 +451,8 @@ public class UpdateCatalog extends BaseDownloadTool {
     }
 
     private java.io.File createMirrorFile(String url) {
-        String filePath = url.substring(url.indexOf("//") + 2, url.lastIndexOf('/'));
+        // Windows does not allow the colon in front of a port in a path
+        String filePath = url.substring(url.indexOf("//") + 2, url.lastIndexOf('/')).replace(":", "");
         String fileName = url.substring(url.lastIndexOf('/') + 1);
         java.io.File directory = new java.io.File(mirror, filePath);
         return new java.io.File(ensureDirectory(directory), fileName);
