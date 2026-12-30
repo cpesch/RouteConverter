@@ -21,9 +21,13 @@ package slash.common.helpers;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
@@ -31,7 +35,7 @@ import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 import java.util.regex.Pattern;
 
-import static java.lang.String.format;
+import static java.lang.String.join;
 import static java.util.Locale.ROOT;
 import static slash.common.helpers.ExceptionHelper.getLocalizedMessage;
 import static slash.common.helpers.PreferencesHelper.count;
@@ -72,41 +76,33 @@ public class APIKeyRegistry {
         APIKeyRegistry.preferences = preferences;
     }
 
-    private Set<String> determineServiceNames() throws BackingStoreException {
-        Set<String> result = new HashSet<>();
-        for (String key : preferences.keys()) {
-            if(key.endsWith(API_KEY_PREFERENCE))
-                result.add(key.substring(0, key.length() - API_KEY_PREFERENCE.length()));
+    /**
+     * The usages of each service that has a key entry or has been used, also without a key.
+     */
+    private Map<String, List<String>> determineUsages() throws BackingStoreException {
+        Map<String, List<String>> result = new TreeMap<>();
+        for (String key : new TreeSet<>(List.of(preferences.keys()))) {
+            int index = key.indexOf(API_USAGES + "-");
+            if (index != -1) {
+                String apiType = key.substring(index + API_USAGES.length() + 1);
+                // counted the logging itself until 3.9
+                if (!apiType.equals("usage"))
+                    result.computeIfAbsent(key.substring(0, index), name -> new ArrayList<>()).
+                            add(apiType + "=" + preferences.getInt(key, 0));
+            } else if (key.endsWith(API_KEY_PREFERENCE))
+                result.computeIfAbsent(key.substring(0, key.length() - API_KEY_PREFERENCE.length()), name -> new ArrayList<>());
         }
         return result;
     }
 
     public void logUsage() {
         try {
-            for (String serviceName : determineServiceNames()) {
-
-                StringBuilder builder = new StringBuilder();
-                for (String key : preferences.keys()) {
-                    if(!key.startsWith(serviceName))
-                        continue;
-
-                    int count = preferences.getInt(key, 0);
-                    if (count > 0) {
-                        int index = key.indexOf('-');
-                        String action = index != -1 ? key.substring(index + 1) : key;
-                        builder.append(format("%n%s, count: %d", action, count));
-                    }
-                }
-
-                // the log ends up in error reports and forum posts, so name the source of the key, not the key
-                String apiKey = getAPIKey(serviceName, "usage");
-                if (apiKey != null)
-                    log.info(serviceName + " API key: " + (apiKey.equals(trim(getAPIKeyPreference(serviceName))) ? "own" : "built-in") +
-                            " usage:" + builder);
-            }
-
+            // the log ends up in error reports and forum posts, so tell whether there is a key, not the key
+            determineUsages().forEach((serviceName, usages) ->
+                    log.info(serviceName + " API key: " + (hasAPIKey(serviceName) ? "present" : "not present") +
+                            (usages.isEmpty() ? "" : ", usage: " + join(" ", usages))));
         } catch (BackingStoreException e) {
-            log.severe("Could not log API usages: " + getLocalizedMessage(e));
+            log.severe("Could not log API keys: " + getLocalizedMessage(e));
         }
     }
 
