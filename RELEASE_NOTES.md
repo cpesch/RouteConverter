@@ -17,6 +17,7 @@
 - Downloads and requests to web services now use Apache HttpClient 5.7, up from 5.6.6
 - The log file is usually less than half as long: one line per message with a sortable time, the same in every language, and one line per download. That makes error reports smaller, too
 - The log file shows how many tiles were requested and downloaded from each online map and overlay, for the session and in total
+- The log file shows how often each web service such as GeoNames or Google was used, also if there is no API key for it
 
 ### Fixes
 
