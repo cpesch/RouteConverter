@@ -24,6 +24,7 @@
 - Downloads failed with a ChecksumError although the file was complete, if the provider had published a newer version than RouteConverter's catalog knew, for example the monthly OpenAndroMaps maps
 - CSV files saved by Excel as "CSV UTF-8" lost their first column, often the latitude; it is now read
 - CSV and Excel files: a column named "long" is read as longitude
+- Quitting RouteConverter while a download was still writing could save an incomplete download queue, losing track of in-progress downloads
 
 ## 3.9 — 2026-12-27
 
