@@ -24,6 +24,7 @@
 - Map files stayed open after the maps directory was scanned again, for example after each map download; unchanged maps are now kept and the others are closed
 - Deleting an offline map switched to OpenStreetMap even if another online map was displayed
 - Downloads failed with a ChecksumError although the file was complete, if the provider had published a newer version than RouteConverter's catalog knew, for example the monthly OpenAndroMaps maps
+- Downloads from the Maps and Themes dialogs were checked against the catalog of the last session until the next start, so a new version of a map failed with a ChecksumError although the updated catalog knew it
 - CSV files saved by Excel as "CSV UTF-8" lost their first column, often the latitude; it is now read
 - CSV and Excel files: a column named "long" is read as longitude
 - The credits of a map were cut off on the right; they are now shown in full below the map

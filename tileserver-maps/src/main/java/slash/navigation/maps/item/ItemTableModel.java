@@ -120,20 +120,16 @@ public class ItemTableModel<T extends Item> extends AbstractTableModel {
         fireTableRowsInserted(index, index);
     }
 
-    private void updateItem(T item) {
-        final int index = getIndex(item);
-        if (index == -1)
-            throw new IllegalArgumentException("Item " + item + " not found in " + items);
-
-        fireTableRowsUpdated(index, index);
-    }
-
+    /**
+     * Adds the item or puts it in the place of the item it equals: equal items can differ in content,
+     * for example a map of the updated catalog has other checksums than the same map before the update.
+     */
     public void addOrUpdateItem(T item) {
         int index = getIndex(item);
         if (index == -1)
             addItem(item);
         else
-            updateItem(item);
+            update(index, item);
     }
 
     public void removeItem(T item) {
