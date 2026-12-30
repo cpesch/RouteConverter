@@ -25,9 +25,17 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 import static com.intellij.uiDesigner.core.GridConstraints.*;
+import static java.util.Arrays.asList;
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class WrappingHtmlLabelTest {
@@ -84,6 +92,70 @@ public class WrappingHtmlLabelTest {
             assertEquals(width, label.getWidth());
             assertEquals(label.getPreferredSize().height, label.getHeight());
             assertEquals(400, map.getHeight() + label.getHeight());
+        }
+    }
+
+    private static WrappingHtmlLabel createSizedLabel(String text, int width) {
+        WrappingHtmlLabel label = new WrappingHtmlLabel();
+        label.setText(text);
+        label.setSize(width, 10);
+        label.setSize(width, label.getPreferredSize().height);
+        return label;
+    }
+
+    /** Returns the links from left to right in the middle of the given line, null for plain text. */
+    private static List<String> linksInLine(WrappingHtmlLabel label, int line, int lineCount) {
+        int y = label.getHeight() * (2 * line + 1) / (2 * lineCount);
+        List<String> links = new ArrayList<>();
+        for (int x = 0; x < label.getWidth(); x++) {
+            String link = label.getLinkAt(new Point(x, y));
+            if (links.isEmpty() || !Objects.equals(links.getLast(), link))
+                links.add(link);
+        }
+        return links;
+    }
+
+    @Test
+    public void findsTheLinkUnderThePoint() {
+        WrappingHtmlLabel label = createSizedLabel(CREDITS, 2000);
+        assertEquals(asList(null, "https://a.b", null, "https://c.d", null), linksInLine(label, 0, 2));
+        assertEquals(asList(null, "https://e.f", null), linksInLine(label, 1, 2));
+    }
+
+    @Test
+    public void findsTheLinkInCreditsHigherThanTheText() {
+        WrappingHtmlLabel label = createSizedLabel(CREDITS, 2000);
+        int textHeight = label.getHeight();
+        label.setSize(2000, 3 * textHeight);
+        // the text is centered vertically
+        assertEquals(List.of("https://e.f"), linksInLine(label, 3, 6).stream().filter(Objects::nonNull).toList());
+        assertEquals(singletonList(null), linksInLine(label, 0, 6));
+        assertEquals(singletonList(null), linksInLine(label, 5, 6));
+    }
+
+    @Test
+    public void findsAllLinksInWrappedCredits() {
+        WrappingHtmlLabel label = createSizedLabel(CREDITS, 120);
+        Set<String> links = new LinkedHashSet<>();
+        for (int y = 0; y < label.getHeight(); y++)
+            for (int x = 0; x < label.getWidth(); x++)
+                links.add(label.getLinkAt(new Point(x, y)));
+        links.remove(null);
+        assertEquals(List.of("https://a.b", "https://c.d", "https://e.f"), List.copyOf(links));
+    }
+
+    @Test
+    public void linkTargetIsUnescaped() {
+        WrappingHtmlLabel label = createSizedLabel("<html><a href=\"https://a.b/?c=d&amp;e=f\" target=\"_blank\">Link</a>", 500);
+        assertEquals("https://a.b/?c=d&e=f", label.getLinkAt(new Point(3, label.getHeight() / 2)));
+    }
+
+    @Test
+    public void noLinkInPlainOrEmptyText() {
+        for (String text : new String[]{"", "<html>", "plain", "<html>plain <b>text</b>", "<html><a name=\"x\">anchor</a>"}) {
+            WrappingHtmlLabel label = createSizedLabel(text, 200);
+            for (int x = 0; x < 200; x++)
+                assertNull(label.getLinkAt(new Point(x, label.getHeight() / 2)), text);
         }
     }
 }

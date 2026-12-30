@@ -21,7 +21,12 @@ package slash.navigation.mapview.mapsforge.helpers;
 
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicHTML;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.Position;
+import javax.swing.text.StyledDocument;
 import javax.swing.text.View;
+import javax.swing.text.html.HTML;
 import java.awt.*;
 
 /**
@@ -56,5 +61,57 @@ public class WrappingHtmlLabel extends JLabel {
         // and marks the parents as valid when it is done, which would drop this request
         if (widthChanged)
             SwingUtilities.invokeLater(this::revalidate);
+    }
+
+    /**
+     * Returns the target of the link that is drawn at the given point.
+     *
+     * @param point a point in the coordinates of this label
+     * @return the target of the link or null, if there is no link at the point
+     */
+    public String getLinkAt(Point point) {
+        View view = (View) getClientProperty(BasicHTML.propertyKey);
+        if (view == null)
+            return null;
+
+        Rectangle textBounds = getTextBounds();
+        if (!textBounds.contains(point))
+            return null;
+
+        // the closest position is before or after the character at the point, or far away, if there is no text at the point
+        int position = view.viewToModel(point.x, point.y, textBounds, new Position.Bias[1]);
+        for (int offset = Math.max(0, position - 1); offset <= position; offset++) {
+            String link = getLink(view, offset);
+            if (link != null && isCharacterAt(view, offset, textBounds, point))
+                return link;
+        }
+        return null;
+    }
+
+    private Rectangle getTextBounds() {
+        Insets insets = getInsets();
+        Rectangle available = new Rectangle(insets.left, insets.top,
+                getWidth() - insets.left - insets.right, getHeight() - insets.top - insets.bottom);
+        Rectangle textBounds = new Rectangle();
+        // the same calculation the look and feel does to paint the text
+        SwingUtilities.layoutCompoundLabel(this, getFontMetrics(getFont()), getText(), getIcon(),
+                getVerticalAlignment(), getHorizontalAlignment(), getVerticalTextPosition(), getHorizontalTextPosition(),
+                available, new Rectangle(), textBounds, getIconTextGap());
+        return textBounds;
+    }
+
+    private static String getLink(View view, int offset) {
+        AttributeSet attributes = ((StyledDocument) view.getDocument()).getCharacterElement(offset).getAttributes();
+        return attributes.getAttribute(HTML.Tag.A) instanceof AttributeSet anchor &&
+                anchor.getAttribute(HTML.Attribute.HREF) instanceof String href ? href : null;
+    }
+
+    private static boolean isCharacterAt(View view, int offset, Rectangle textBounds, Point point) {
+        try {
+            return view.modelToView(offset, Position.Bias.Forward, offset + 1, Position.Bias.Backward, textBounds)
+                    .getBounds().contains(point);
+        } catch (BadLocationException e) {
+            return false;
+        }
     }
 }

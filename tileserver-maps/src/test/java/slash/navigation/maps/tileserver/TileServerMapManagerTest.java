@@ -13,9 +13,7 @@ import java.util.List;
 import static javax.swing.SwingUtilities.invokeAndWait;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static slash.navigation.maps.tileserver.TileServerMapManager.extractCopyrightHref;
 import static slash.navigation.maps.tileserver.TileServerMapManager.resolveCopyrightText;
 import static slash.navigation.maps.tileserver.TileServerMapManager.retrieveCopyrightText;
 
@@ -119,13 +117,6 @@ public class TileServerMapManagerTest {
     }
 
     @Test
-    public void testExtractHref() {
-        assertEquals("http://www.wanderreitkarte.de/", extractCopyrightHref("Map data &copy; <a href=\"http://www.wanderreitkarte.de/\" target=\"_blank\">Wanderreitkarte</a>"));
-        assertEquals("http://www.wanderreitkarte.de/", extractCopyrightHref("href=\"http://www.wanderreitkarte.de/\""));
-        assertNull(extractCopyrightHref("http://www.wanderreitkarte.de/"));
-    }
-
-    @Test
     public void testResolveCopyrightText() {
         assertEquals("Map data &copy; <a href=\"https://example.org/\">Example</a>",
                 resolveCopyrightText("OpenStreetMap", "Map data &copy; <a href=\"https://example.org/\">Example</a>"));
@@ -134,7 +125,6 @@ public class TileServerMapManagerTest {
 
         String resolved = resolveCopyrightText("OpenStreetMap", "Data:\r\n  <a href=\"https://example.org/\">Example</a>");
         assertEquals("Data: <a href=\"https://example.org/\">Example</a>", resolved);
-        assertEquals("https://example.org/", extractCopyrightHref(resolved));
 
         assertEquals(retrieveCopyrightText("OpenStreetMap"), resolveCopyrightText("OpenStreetMap", null));
         assertEquals(retrieveCopyrightText("OpenStreetMap"), resolveCopyrightText("OpenStreetMap", ""));
@@ -160,7 +150,6 @@ public class TileServerMapManagerTest {
                     .filter(m -> m.id().equals("withAttribution")).findFirst().orElseThrow();
             assertEquals("Map data &copy; <a href=\"https://example.org/\" target=\"_blank\">Example</a>", mapWithAttribution.copyrightText());
             assertEquals("copyright", mapWithAttribution.copyright());
-            assertEquals("https://example.org/", extractCopyrightHref(mapWithAttribution.copyrightText()));
 
             TileServer mapWithoutAttribution = manager.getAvailableMapsModel().getItems().stream()
                     .filter(m -> m.id().equals("withoutAttribution")).findFirst().orElseThrow();

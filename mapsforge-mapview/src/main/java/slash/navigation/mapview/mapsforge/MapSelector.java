@@ -56,6 +56,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import static com.intellij.uiDesigner.core.GridConstraints.*;
+import static java.awt.Cursor.HAND_CURSOR;
 import static java.awt.event.ItemEvent.SELECTED;
 import static java.lang.Integer.MAX_VALUE;
 import static java.util.Arrays.asList;
@@ -64,7 +65,6 @@ import static slash.common.io.Transfer.toArray;
 import static slash.navigation.gui.events.Range.asRange;
 import static slash.navigation.gui.helpers.UIHelper.browse;
 import static slash.navigation.maps.tileserver.ApiKeyResolver.KeyState.MISSING;
-import static slash.navigation.maps.tileserver.TileServerMapManager.extractCopyrightHref;
 import static slash.navigation.mapview.mapsforge.renderer.LocalMapListCellRenderer.DOWNLOAD_MAP;
 import static slash.navigation.mapview.mapsforge.renderer.LocalMapListCellRenderer.SEPARATOR_TO_DOWNLOAD_MAP;
 import static slash.navigation.mapview.mapsforge.renderer.LocalThemeListCellRenderer.DOWNLOAD_THEME;
@@ -141,24 +141,6 @@ public class MapSelector {
         comboBoxTheme.setRenderer(new LocalThemeListCellRenderer());
         LocalMap selectedItem = (LocalMap) comboBoxMap.getSelectedItem();
         comboBoxTheme.setEnabled(selectedItem != null && selectedItem.getType().isThemed());
-
-        labelCopyrightText.addMouseListener(new MouseAdapter() {
-            public void mouseClicked(MouseEvent me) {
-                String copyrightText = displayedMap != null ? displayedMap.getCopyrightText() : null;
-                if (copyrightText == null) {
-                    return;
-                }
-                String uri = extractCopyrightHref(copyrightText);
-                if (uri != null) {
-                    try {
-                        // should be ExternalPrograms#startBrowser
-                        browse(new URI(uri));
-                    } catch (Exception e) {
-                        // intentionally left empty
-                    }
-                }
-            }
-        });
 
         // applied overlays are also restored from preferences at startup, which doesn't run on the EDT
         appliedOverlaysModel.addTableModelListener(e -> invokeInAwtEventQueue(this::updateCopyrightLabel));
@@ -250,7 +232,7 @@ public class MapSelector {
     }
 
     private void createUIComponents() {
-        labelCopyrightText = new WrappingHtmlLabel();
+        labelCopyrightText = createCopyrightLabel();
         comboBoxZoom = new JComboBox<>();
         comboBoxMap = new ItemComboBox<>() {
             public void setSelectedItem(Object anObject) {
@@ -282,6 +264,31 @@ public class MapSelector {
                 super.setSelectedItem(anObject);
             }
         };
+    }
+
+    private static JLabel createCopyrightLabel() {
+        WrappingHtmlLabel label = new WrappingHtmlLabel();
+        MouseAdapter linkHandler = new MouseAdapter() {
+            public void mouseMoved(MouseEvent e) {
+                label.setCursor(label.getLinkAt(e.getPoint()) != null ? Cursor.getPredefinedCursor(HAND_CURSOR) : null);
+            }
+
+            public void mouseClicked(MouseEvent e) {
+                String link = label.getLinkAt(e.getPoint());
+                if (link == null) {
+                    return;
+                }
+                try {
+                    // should be ExternalPrograms#startBrowser
+                    browse(new URI(link));
+                } catch (Exception ex) {
+                    log.log(Level.WARNING, "Cannot open link " + link, ex);
+                }
+            }
+        };
+        label.addMouseListener(linkHandler);
+        label.addMouseMotionListener(linkHandler);
+        return label;
     }
 
     private static boolean isUserInput() {
