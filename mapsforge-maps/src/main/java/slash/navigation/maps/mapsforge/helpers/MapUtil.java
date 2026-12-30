@@ -78,11 +78,13 @@ public class MapUtil {
     public static BoundingBox extractMapBoundingBox(InputStream inputStream, long fileSize) {
         try {
             File file = createTempFile("partialmap", ".map");
-            writePartialFile(inputStream, fileSize, file);
-            BoundingBox result = extractMapBoundingBox(file);
-            if (!file.delete())
-                throw new IOException(format("Could not delete temporary partial map file '%s'", file));
-            return result;
+            try {
+                writePartialFile(inputStream, fileSize, file);
+                return extractMapBoundingBox(file);
+            } finally {
+                if (!file.delete())
+                    log.warning(format("Could not delete temporary partial map file '%s'", file));
+            }
         } catch (Exception e) {
             log.warning(format("Could not extract mapsforge bounding box: %s", e));
         }

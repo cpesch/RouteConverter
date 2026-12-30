@@ -59,6 +59,7 @@ import slash.navigation.gui.Application;
 import slash.navigation.gui.actions.ActionManager;
 import slash.navigation.gui.actions.FrameAction;
 import slash.navigation.maps.mapsforge.LocalMap;
+import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
 import slash.navigation.maps.mapsforge.ThemeStyle;
 import slash.navigation.mapview.BaseMapView;
@@ -96,6 +97,7 @@ import static slash.navigation.gui.helpers.UIHelper.getLookAndFeelScale;
 import static java.awt.event.KeyEvent.*;
 import static java.lang.Integer.MAX_VALUE;
 import static java.lang.Math.max;
+import static java.lang.Math.min;
 import static java.lang.String.format;
 import static java.lang.System.currentTimeMillis;
 import static java.util.Arrays.asList;
@@ -153,6 +155,8 @@ public class MapsforgeMapView extends BaseMapView {
     private static final int SELECTION_CIRCLE_IN_PIXEL = 15;
     private static final byte MINIMUM_ZOOM_LEVEL = 2;
     private static final byte MAXIMUM_ZOOM_LEVEL = 22;
+    // where no map is displayed, only the coast lines of the background map help to find one's bearings
+    private static final byte MAXIMUM_UNCOVERED_BORDER_ZOOM_LEVEL = 7;
     // a route fit is redone once more if the map dimension changes within this window after it,
     // to catch a layout still settling (issue #274); a later resize, or any zoom the user did in
     // the meantime, must not trigger another fit
@@ -237,12 +241,13 @@ public class MapsforgeMapView extends BaseMapView {
     private final GroupLayer waypointLayer = new GroupLayer();
 
     // the most recent route fit that a still-settling layout (e.g. macOS) may need repeating; the
-    // four fields are set together by fitAndCenter(), never cleared after a successful refit since
+    // five fields are set together by fitAndCenter(), never cleared after a successful refit since
     // the layout may settle in more than one step, and pendingFitTimestamp is never touched by
     // refitAfterResize() -- so the re-fit window is always measured from the original fit, however
     // many resizes arrive while it is pending
     private org.mapsforge.core.model.BoundingBox pendingFitBoundingBox;
     private byte pendingFitZoomLevel;
+    private byte pendingFitMaximumZoomLevel;
     private LatLong pendingFitCenter;
     private long pendingFitTimestamp;
 
@@ -1367,10 +1372,14 @@ public class MapsforgeMapView extends BaseMapView {
         mapView.setZoomLevel((byte) zoom);
     }
 
-    // sets the four pendingFit* fields together, so refitAfterResize() never sees a half-written
+    // sets the five pendingFit* fields together, so refitAfterResize() never sees a half-written
     // fit, and only once the fit actually ran -- a null dimension means the layout is not
     // realized yet, so there is nothing to refit later
     private void fitAndCenter(BoundingBox both, boolean alwaysRecenter) {
+        fitAndCenter(both, alwaysRecenter, MAXIMUM_ZOOM_LEVEL);
+    }
+
+    private void fitAndCenter(BoundingBox both, boolean alwaysRecenter, byte maximumZoomLevel) {
         org.mapsforge.core.model.BoundingBox mapsforgeBoundingBox = asMapsforgeBoundingBox(both);
         Dimension dimension = mapView.getModel().mapViewDimension.getDimension();
         if (dimension == null) {
@@ -1378,12 +1387,13 @@ public class MapsforgeMapView extends BaseMapView {
             return;
         }
 
-        byte zoom = zoomForBounds(dimension, mapsforgeBoundingBox, getTileSize());
+        byte zoom = (byte) min(zoomForBounds(dimension, mapsforgeBoundingBox, getTileSize()), maximumZoomLevel);
         setZoom(zoom);
         LatLong targetCenter = setCenter(both.getCenter(), alwaysRecenter);
 
         pendingFitBoundingBox = mapsforgeBoundingBox;
         pendingFitZoomLevel = zoom;
+        pendingFitMaximumZoomLevel = maximumZoomLevel;
         pendingFitTimestamp = currentTimeMillis();
         pendingFitCenter = targetCenter;
     }
@@ -1404,7 +1414,7 @@ public class MapsforgeMapView extends BaseMapView {
             return;
         }
 
-        byte zoom = zoomForBounds(newDimension, pendingFitBoundingBox, getTileSize());
+        byte zoom = (byte) min(zoomForBounds(newDimension, pendingFitBoundingBox, getTileSize()), pendingFitMaximumZoomLevel);
         if (zoom != pendingFitZoomLevel)
             setZoom(zoom);
         pendingFitZoomLevel = zoom;
@@ -1721,6 +1731,21 @@ public class MapsforgeMapView extends BaseMapView {
         }
     }
 
+    private LocalMap getDisplayedMap() {
+        return mapsToLayers.isEmpty() ? null : mapsToLayers.keySet().iterator().next();
+    }
+
+    // the bounding box of a map set also spans areas between its maps, where nothing is displayed
+    static boolean isCovered(BoundingBox boundingBox, LocalMap displayedMap) {
+        if (displayedMap == null)
+            return false;
+        if (displayedMap instanceof MapsforgeMapSet mapSet && !boundingBox.equals(mapSet.getBoundingBox()))
+            return mapSet.getMaps().stream().anyMatch(map -> map.getBoundingBox().contains(boundingBox));
+        // online maps have no bounding box, they are displayed everywhere
+        BoundingBox displayed = displayedMap.getBoundingBox();
+        return displayed == null || displayed.contains(boundingBox);
+    }
+
     private class BorderPainter {
         private Polyline mapBorder, routeBorder;
 
@@ -1752,7 +1777,9 @@ public class MapsforgeMapView extends BaseMapView {
                     routeBorder = drawBorder(routeBoundingBox);
 
                 boolean zoomToMap = routeBoundingBox == null || mapBoundingBox.contains(routeBoundingBox);
-                centerAndZoom(mapBoundingBox, zoomToMap ? mapBoundingBox : routeBoundingBox, true, true);
+                List<NavigationPosition> positions = collectBoundingPositions(mapBoundingBox, zoomToMap ? mapBoundingBox : routeBoundingBox);
+                fitAndCenter(asBoundingBox(positions), true,
+                        isCovered(mapBoundingBox, getDisplayedMap()) ? MAXIMUM_ZOOM_LEVEL : MAXIMUM_UNCOVERED_BORDER_ZOOM_LEVEL);
             }
         }
     }

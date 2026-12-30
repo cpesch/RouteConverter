@@ -11,6 +11,7 @@
 
 - View → Show Map Overlays lists the overlays alphabetically
 - The Maps dialog keeps the selected offline maps after a map download
+- Selecting a small map in the Maps dialog, for example Berlin, no longer zooms in so far that nothing around its border helps to locate it
 - Options → API Keys has a link to a help page that explains which keys there are, what they cost and how to get one; "Get key" for Google opens the RouteConverter help page about Google API keys (#540)
 - If the online map shown at startup needs an API key and none is entered, a message says so; click it to enter the key (#540)
 - Downloads and requests to web services now use Apache HttpClient 5.7, up from 5.6.6
@@ -20,6 +21,7 @@
 - The message that the online map used last is no longer available was often skipped or gone at once; it now shows reliably and for 10 seconds (#540)
 - Map files stayed open after the maps directory was scanned again, for example after each map download; unchanged maps are now kept and the others are closed
 - Deleting an offline map switched to OpenStreetMap even if another online map was displayed
+- Downloads failed with a ChecksumError although the file was complete, if the provider had published a newer version than RouteConverter's catalog knew, for example the monthly OpenAndroMaps maps
 - CSV files saved by Excel as "CSV UTF-8" lost their first column, often the latitude; it is now read
 - CSV and Excel files: a column named "long" is read as longitude
 

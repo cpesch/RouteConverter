@@ -39,6 +39,9 @@ import slash.navigation.gui.models.BooleanModel;
 import slash.navigation.gui.models.IntegerModel;
 import slash.navigation.maps.item.ItemTableModel;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
+import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
+import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
+import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 import slash.navigation.maps.tileserver.TileServerMapManager;
 import slash.navigation.mapview.mapsforge.lines.Line;
 import slash.navigation.mapview.mapsforge.lines.Polyline;
@@ -64,9 +67,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static java.awt.EventQueue.invokeAndWait;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -357,6 +362,50 @@ public class MapsforgeMapViewTest {
     // without a real window, mirroring testDeviceScaleFactor() below. The window is always measured
     // from the original fit (refitAfterResize() never resets the stored timestamp), and either a
     // zoom or a pan since the fit counts as user interaction that abandons it.
+
+    // --- isCovered(): whether the displayed map shows something around the border of a map -------
+
+    private static BoundingBox box(double west, double south, double east, double north) {
+        return new BoundingBox(new SimpleNavigationPosition(east, north), new SimpleNavigationPosition(west, south));
+    }
+
+    private static MapsforgeFileMap mapWith(BoundingBox boundingBox) {
+        MapsforgeFileMap map = mock(MapsforgeFileMap.class);
+        when(map.getBoundingBox()).thenReturn(boundingBox);
+        return map;
+    }
+
+    private static final BoundingBox BERLIN = box(13.0, 52.3, 13.8, 52.7);
+    private static final BoundingBox BRANDENBURG = box(11.2, 51.3, 14.8, 53.6);
+    private static final BoundingBox LOWER_SAXONY = box(6.6, 51.2, 11.6, 53.9);
+    private static final BoundingBox MECKLENBURG = box(10.5, 53.1, 14.5, 54.7);
+
+    @Test
+    public void testBorderIsCoveredByTheDisplayedMap() {
+        assertTrue(MapsforgeMapView.isCovered(BERLIN, mapWith(BRANDENBURG)));
+        assertTrue(MapsforgeMapView.isCovered(BERLIN, mapWith(BERLIN)));
+        assertFalse(MapsforgeMapView.isCovered(BERLIN, mapWith(MECKLENBURG)));
+        assertFalse(MapsforgeMapView.isCovered(BERLIN, null));
+    }
+
+    @Test
+    public void testBorderIsCoveredByAnOnlineMap() {
+        assertTrue(MapsforgeMapView.isCovered(BERLIN, new TileDownloadMap("OSM", "https://a/tiles", true, null, null)));
+    }
+
+    @Test
+    public void testBorderBetweenTheMapsOfASetIsNotCovered() {
+        MapsforgeMapSet mapSet = mock(MapsforgeMapSet.class);
+        BoundingBox both = box(6.6, 51.2, 14.5, 54.7);
+        List<MapsforgeFileMap> maps = List.of(mapWith(LOWER_SAXONY), mapWith(MECKLENBURG));
+        when(mapSet.getBoundingBox()).thenReturn(both);
+        when(mapSet.getMaps()).thenReturn(maps);
+
+        assertTrue(both.contains(BERLIN));
+        assertFalse(MapsforgeMapView.isCovered(BERLIN, mapSet));
+        assertTrue(MapsforgeMapView.isCovered(box(8.4, 53.0, 9.0, 53.3), mapSet));
+        assertTrue(MapsforgeMapView.isCovered(box(6.6, 51.2, 14.5, 54.7), mapSet));
+    }
 
     @Test
     public void testRefitsWhenFitPendingAndDimensionChangedWithinWindow() {

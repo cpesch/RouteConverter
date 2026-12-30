@@ -241,9 +241,9 @@ public class UpdateCatalog extends BaseDownloadTool {
         MapType mapType = createMapType(map.getUri(), mergeChecksums(map.getChecksums(), checksum), null);
         datasourceType.getMap().add(mapType);
 
-        // GET with range for .zip or .map header
-        if (!download.getFile().getFile().exists())
-            download = downloadPartial(url, checksum.getContentLength() != null ? checksum.getContentLength() : 0);
+        // GET with range for .zip or .map header; always refetched, since a mirror file left by an
+        // earlier run holds the header of the previous build: its fragments would fail the new one
+        download = downloadPartial(url, checksum.getContentLength() != null ? checksum.getContentLength() : 0);
 
         if (download.getState().equals(Failed)) {
             log.severe(format("Failed to download %s partially as a map", map.getUri()));
@@ -251,7 +251,7 @@ public class UpdateCatalog extends BaseDownloadTool {
         }
 
         if (hasExtension(map.getUri(), DOT_ZIP)) {
-            try (ZipInputStream zipInputStream = new ZipInputStream(new FileInputStream(download.getFile().getFile()))) {
+            try (ZipInputStream zipInputStream = new ZipInputStream(readStart(download.getFile().getFile()))) {
                 ZipEntry entry = zipInputStream.getNextEntry();
                 while (entry != null) {
                     if (!entry.isDirectory() && entry.getName().endsWith(DOT_MAP)) {
@@ -302,6 +302,16 @@ public class UpdateCatalog extends BaseDownloadTool {
             log.warning(format("Ignoring %s as a map", map.getUri()));
 
         updatePartially(datasourceType);
+    }
+
+    // the range is written to a file that is padded with zeros up to the full length: a map that is stored
+    // in its zip without compression, such as those of OpenAndroMaps, would be read with all of them
+    private static final int MAXIMUM_START_SIZE = 1024 * 1024;
+
+    private static ByteArrayInputStream readStart(java.io.File file) throws IOException {
+        try (FileInputStream inputStream = new FileInputStream(file)) {
+            return new ByteArrayInputStream(inputStream.readNBytes(MAXIMUM_START_SIZE));
+        }
     }
 
     /**
@@ -477,7 +487,8 @@ public class UpdateCatalog extends BaseDownloadTool {
         return result;
     }
 
-    private void run(String[] args) throws Exception {
+    // visible for testing
+    void run(String[] args) throws Exception {
         CommandLine line = parseCommandLine(args);
         setId(line.getOptionValue(ID_ARGUMENT));
         // Username/password fall back to DATASOURCES_USERNAME/PASSWORD env vars in
