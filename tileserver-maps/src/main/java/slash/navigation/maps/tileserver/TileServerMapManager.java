@@ -29,8 +29,6 @@ import java.io.File;
 import java.util.Comparator;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static java.util.Locale.ROOT;
 import static slash.common.helpers.ThreadHelper.invokeInAwtEventQueue;
@@ -84,13 +82,6 @@ public class TileServerMapManager {
     private void initializeOnlineMaps() {
         availableMapsModel.clear();
         availableOverlaysModel.clear();
-    }
-
-    private static final Pattern HREF_PATTERN = Pattern.compile(".*href=\"([^\"]+).*");
-
-    public static String extractCopyrightHref(String copyrightText) {
-        Matcher matcher = HREF_PATTERN.matcher(copyrightText);
-        return matcher.matches() ? matcher.group(1) : null;
     }
 
     public static String retrieveCopyrightText(String copyrightKey) {
