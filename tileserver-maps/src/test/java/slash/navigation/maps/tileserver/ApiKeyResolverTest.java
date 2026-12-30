@@ -78,40 +78,22 @@ public class ApiKeyResolverTest {
     }
 
     @Test
-    public void testProviderWinsOverTheCopyright() {
+    public void testCopyrightDoesNotChangeTheProvider() {
         ResolvedKey key = resolve(server("Thunderforest", STADIA), id -> "k");
         assertEquals("header", key.placement());
     }
 
     @Test
-    public void testThunderforestCopyrightWithoutProviderUsesApikey() {
-        ResolvedKey key = resolve(server("Thunderforest", null), keys("thunderforest", "k"));
-        assertEquals("k", key.key());
-        assertEquals("apikey", key.parameter());
-        assertEquals("query", key.placement());
-    }
-
-    @Test
-    public void testMapboxCopyrightWithoutProviderUsesAccessToken() {
-        ResolvedKey key = resolve(server("Mapbox", null), keys("mapbox", "k"));
-        assertEquals("access_token", key.parameter());
-        assertEquals("query", key.placement());
-    }
-
-    @Test
-    public void testOtherCopyrightWithoutProviderResolvesNothing() {
+    public void testServerWithoutProviderResolvesNothing() {
         assertNull(resolve(server("OpenStreetMap", null), id -> "k"));
+        assertNull(resolve(server("Thunderforest", null), id -> "k"));
+        assertNull(resolve(server("Mapbox", null), id -> "k"));
         assertNull(resolve(server(null, null), id -> "k"));
     }
 
     @Test
-    public void testLegacyCopyrightWithoutKeyResolvesNothing() {
-        assertNull(resolve(server("Thunderforest", null), id -> null));
-    }
-
-    @Test
     public void testResolvedKeyDoesNotPrintTheKey() {
-        assertFalse(resolve(server("Thunderforest", null), id -> "secret-key").toString().contains("secret-key"));
+        assertFalse(resolve(server("Stadia", STADIA), id -> "secret-key").toString().contains("secret-key"));
     }
 
     @Test
@@ -152,42 +134,19 @@ public class ApiKeyResolverTest {
     }
 
     @Test
-    public void testKeyStateOfThunderforestCopyrightFollowsTheBuiltInProvider() {
-        // Thunderforest serves watermarked tiles without a key
-        assertEquals(WATERMARK, keyState(server("Thunderforest", null), keys("other", "k")));
-        assertEquals(PRESENT, keyState(server("Thunderforest", null), keys("thunderforest", "k")));
-    }
-
-    @Test
-    public void testKeyStateOfMapboxCopyrightFollowsTheBuiltInProvider() {
-        // Mapbox answers 401 without a token
-        assertEquals(MISSING, keyState(server("Mapbox", null), keys("other", "k")));
-        assertEquals(PRESENT, keyState(server("Mapbox", null), keys("mapbox", "k")));
-    }
-
-    @Test
     public void testKeyStateOfServerWithoutKeyIsNotKeyed() {
         assertEquals(NOT_KEYED, keyState(server("OpenStreetMap", null), id -> "k"));
+        assertEquals(NOT_KEYED, keyState(server("Thunderforest", null), id -> "k"));
+        assertEquals(NOT_KEYED, keyState(server("Mapbox", null), id -> "k"));
         assertEquals(NOT_KEYED, keyState(server(null, null), id -> "k"));
     }
 
     @Test
     public void testProviderId() {
         assertEquals("stadia", providerId(server("Thunderforest", STADIA)));
-        assertEquals("thunderforest", providerId(server("Thunderforest", null)));
-        assertEquals("mapbox", providerId(server("Mapbox", null)));
+        assertNull(providerId(server("Thunderforest", null)));
+        assertNull(providerId(server("Mapbox", null)));
         assertNull(providerId(server("OpenStreetMap", null)));
         assertNull(providerId(server(null, null)));
-    }
-
-    @Test
-    public void testServerWithItsOwnKeyInTheUrlNeedsNone() {
-        for (String url : List.of("https://api.mapbox.com/v4/mapbox.satellite/#{zoom}/#{tilex}/#{tiley}.png?access_token=pk.own",
-                "https://api.mapbox.com/v4/mapbox.satellite/#{zoom}/#{tilex}/#{tiley}.png?fresh=true&access_token=pk.own")) {
-            TileServer server = new TileServer("own", "Own", url, null, List.of("api.mapbox.com"), true, 0, 18, "Mapbox", null);
-            assertEquals(NOT_KEYED, keyState(server, keys("other", "k")));
-            assertNull(resolve(server, keys("mapbox", "k")));
-            assertNull(providerId(server));
-        }
     }
 }
