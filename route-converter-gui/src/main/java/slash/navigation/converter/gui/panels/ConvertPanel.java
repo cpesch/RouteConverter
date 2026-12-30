@@ -85,6 +85,7 @@ import static java.awt.event.ItemEvent.SELECTED;
 import static java.awt.event.KeyEvent.*;
 import static java.lang.Integer.MAX_VALUE;
 import static java.lang.String.format;
+import static java.lang.String.join;
 import static java.util.Collections.emptySet;
 import static javax.swing.DropMode.ON;
 import static javax.swing.JFileChooser.APPROVE_OPTION;
@@ -1104,24 +1105,27 @@ public class ConvertPanel implements PanelInTab {
     }
 
     private static void logFormatUsage() {
-        StringBuilder builder = new StringBuilder();
+        List<String> formats = new ArrayList<>();
         for (NavigationFormat<?> format : BaseRouteConverter.getInstance().getNavigationFormatRegistry().getFormatsSortedByName()) {
             int reads = preferences.getInt(READ_COUNT_PREFERENCE + format.getClass().getName(), 0);
             int writes = preferences.getInt(WRITE_COUNT_PREFERENCE + format.getClass().getName(), 0);
             if (reads > 0 || writes > 0) {
-                builder.append(format("%n%s, reads: %d, writes: %d", format.getName(), reads, writes));
+                formats.add(format("%s %d/%d", format.getName(), reads, writes));
             }
         }
+        log.info("Format usage (reads/writes): " + join(", ", formats));
+
+        List<String> locks = new ArrayList<>();
         for (SponsorFeature feature : SPONSOR_FEATURES) {
             int shown = preferences.getInt(LOCK_SHOWN_PREFERENCE + feature.name(), 0);
             int clicked = preferences.getInt(LOCK_CLICKED_PREFERENCE + feature.name(), 0);
             int logins = preferences.getInt(LOCK_LOGIN_PREFERENCE + feature.name(), 0);
             if (shown > 0 || clicked > 0 || logins > 0) {
-                builder.append(format("%n%s, locks shown: %d, donate clicked: %d, logins: %d",
-                        feature.name(), shown, clicked, logins));
+                locks.add(format("%s %d/%d/%d", feature.name(), shown, clicked, logins));
             }
         }
-        log.info("Format usage:" + builder);
+        if (!locks.isEmpty())
+            log.info("Sponsor lock usage (shown/donate clicked/logins): " + join(", ", locks));
     }
 
     void countRead(NavigationFormat<?> format) {
