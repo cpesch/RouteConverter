@@ -226,7 +226,7 @@ public class MapViewMoverAndZoomerTest {
     @Test
     public void testDraggingAMarkerRedrawsTheMap() {
         FakeDraggableMarker marker = draggableMarkerUnderTheCursor();
-        MapViewMoverAndZoomer moverAndZoomer = new MapViewMoverAndZoomer(mapView, layerManager, projection);
+        MapViewMoverAndZoomer moverAndZoomer = new MapViewMoverAndZoomer(mapView, layerManager, projection, () -> { });
 
         moverAndZoomer.mousePressed(mouseEvent(MOUSE_PRESSED, 100, 200));
         assertTrue(moverAndZoomer.isMousePressedOnMarker());
@@ -245,7 +245,7 @@ public class MapViewMoverAndZoomerTest {
     @Test
     public void testDraggingAMarkerKeepsTheGrabOffset() {
         FakeDraggableMarker marker = draggableMarkerUnderTheCursor();
-        MapViewMoverAndZoomer moverAndZoomer = new MapViewMoverAndZoomer(mapView, layerManager, projection);
+        MapViewMoverAndZoomer moverAndZoomer = new MapViewMoverAndZoomer(mapView, layerManager, projection, () -> { });
 
         // grab the marker 25px above its anchor, as one does when grabbing a pin by its head
         moverAndZoomer.mousePressed(mouseEvent(MOUSE_PRESSED, 100, 175));
@@ -265,7 +265,7 @@ public class MapViewMoverAndZoomerTest {
     @Test
     public void testPressOnAMarkerRecordsThePressedPoint() {
         draggableMarkerUnderTheCursor();
-        MapViewMoverAndZoomer moverAndZoomer = new MapViewMoverAndZoomer(mapView, layerManager, projection);
+        MapViewMoverAndZoomer moverAndZoomer = new MapViewMoverAndZoomer(mapView, layerManager, projection, () -> { });
 
         moverAndZoomer.mousePressed(mouseEvent(MOUSE_PRESSED, 30, 40));
         moverAndZoomer.mousePressed(mouseEvent(MOUSE_PRESSED, 100, 175));
