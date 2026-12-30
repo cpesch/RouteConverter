@@ -274,10 +274,10 @@ public class TileServerMapSourceTest {
     }
 
     @Test
-    public void testThunderforestCopyrightWithoutProviderFallsBackToApikey() throws Exception {
+    public void testServerWithoutProviderGetsNoKey() throws Exception {
         TileServer server = new TileServer("test", "Test", PATTERN, null, List.of("tiles.example.org"), true, 0, 18,
                 "Thunderforest", "Copyright");
-        assertEquals("https://tiles.example.org/0/0/0.png?apikey=k",
-                new TileServerMapSource(server, id -> "thunderforest".equals(id) ? "k" : null).getTileUrl(tile()).toString());
+        assertEquals("https://tiles.example.org/0/0/0.png",
+                new TileServerMapSource(server, id -> "k").getTileUrl(tile()).toString());
     }
 }
