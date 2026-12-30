@@ -4,6 +4,7 @@
 
 ### New features
 
+- Cadence is now read and written for Garmin FIT, GPX 1.1, TCX, CSV and Excel files, so it is no longer lost when converting, for example, FIT to GPX; it can be shown as a column in the position list and in the profile
 - Several offline maps can be displayed together as one map, for example neighbouring countries: select them in the Maps dialog and click Display; offline search and points of interest use all of them. After a map download a message offers to show the new maps with the current one
 - A check mark in the Maps dialog shows which maps are displayed
 

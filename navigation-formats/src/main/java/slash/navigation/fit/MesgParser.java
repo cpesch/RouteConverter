@@ -157,6 +157,7 @@ class MesgParser implements CourseMesgListener, CoursePointMesgListener, FileIdM
         position.setPressure(asDouble(mesg.getAbsolutePressure()));
         position.setTemperature(asDouble(mesg.getTemperature()));
         position.setHeartBeat(mesg.getHeartRate());
+        position.setCadence(mesg.getCadence());
         position.setPdop(asDouble(mesg.getGpsAccuracy()));
         position.setOrigin(mesg);
         addToLine(position);

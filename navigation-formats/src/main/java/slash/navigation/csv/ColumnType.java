@@ -41,6 +41,7 @@ enum ColumnType {
     Pressure(false, "Druck", "Pressure"),
     Temperature(false, "Temperatur", "Temperature"),
     Heartbeat(false, "Heartbeat", "hr", "Herzschlag", "Herzschlagfrequenz"),
+    Cadence(false, "Cadence", "cad", "Kadenz", "Trittfrequenz"),
     Time(true, "Zeit", "Timestamp", "Zeitstempel", "Date", "Datum", "Positionszeit", "Position time", "Positiontime"),
     Description(false, "Beschreibung", "Comment", "Kommentar"),
     Coordinates(true, "Koordinaten"),

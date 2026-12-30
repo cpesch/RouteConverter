@@ -60,6 +60,7 @@ public class PositionsTableColumnModel extends AbstractTableColumnModel {
         predefineColumn(TEMPERATURE_COLUMN_INDEX, "temperature", getMaxWidth("100\u00B0C", 5), false, new TemperatureColumnTableCellEditor(), headerRenderer);
         predefineColumn(PRESSURE_COLUMN_INDEX, "pressure", getMaxWidth("1150 hPa", 5), false, new PressureColumnTableCellEditor(), headerRenderer);
         predefineColumn(HEART_BEAT_COLUMN_INDEX, "heartbeat", getMaxWidth("180 bpm", 5), false, new HeartBeatColumnTableCellEditor(), headerRenderer);
+        predefineColumn(CADENCE_COLUMN_INDEX, "cadence", getMaxWidth("180 rpm", 5), false, new CadenceColumnTableCellEditor(), headerRenderer);
         predefineColumn(HDOP_COLUMN_INDEX, "hdop", getMaxWidth("99.99", 15), false, new HdopColumnTableCellEditor(), headerRenderer);
         predefineColumn(QUALITY_COLUMN_INDEX, "quality", getMaxWidth("9", 15), false, new QualityColumnTableCellEditor(), headerRenderer);
         predefineColumn(SATELLITES_COLUMN_INDEX, "satellites", getMaxWidth("99", 15), false, new SatellitesColumnTableCellEditor(), headerRenderer);

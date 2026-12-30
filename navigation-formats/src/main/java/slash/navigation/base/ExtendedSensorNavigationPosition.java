@@ -62,6 +62,14 @@ public interface ExtendedSensorNavigationPosition extends NavigationPosition {
     void setHeartBeat(Short heartBeat);
 
     /**
+     * Return the cadence in revolutions or steps per minute
+     *
+     * @return the cadence in revolutions or steps per minute
+     */
+    Short getCadence();
+    void setCadence(Short cadence);
+
+    /**
      * Return the acceleration on the x-axis in g
      *
      * @return the acceleration on the x-axis in g
@@ -90,6 +98,7 @@ public interface ExtendedSensorNavigationPosition extends NavigationPosition {
         to.setPressure(from.getPressure());
         to.setTemperature(from.getTemperature());
         to.setHeartBeat(from.getHeartBeat());
+        to.setCadence(from.getCadence());
         to.setAccelerationX(from.getAccelerationX());
         to.setAccelerationY(from.getAccelerationY());
         to.setAccelerationZ(from.getAccelerationZ());
