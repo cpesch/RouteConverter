@@ -190,6 +190,14 @@ public class DownloadManager {
         pool.shutdownNow();
     }
 
+    /**
+     * A download is completed before its thread has saved the queue. Tests that delete the
+     * directory of the queue wait here for the threads after {@link #dispose()}.
+     */
+    boolean awaitTermination() throws InterruptedException {
+        return pool.awaitTermination(10, SECONDS);
+    }
+
     public DownloadTableModel getModel() {
         return model;
     }
