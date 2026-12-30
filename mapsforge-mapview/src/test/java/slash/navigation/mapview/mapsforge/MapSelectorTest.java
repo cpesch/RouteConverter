@@ -157,4 +157,16 @@ public class MapSelectorTest {
         assertEquals("A", combineCopyrightTexts(null, List.of("A")));
         assertEquals("", combineCopyrightTexts(null, Collections.emptyList()));
     }
+
+    @Test
+    public void copyrightTextIsBlankWhenNoMapAndNoOverlaysAreApplied() {
+        // drives labelCopyrightText.setVisible(!text.isBlank()) in MapSelector#updateCopyrightLabel
+        assertTrue(combineCopyrightTexts(null, Collections.emptyList()).isBlank());
+    }
+
+    @Test
+    public void copyrightTextIsNotBlankWhenMapOrOverlaysHaveCredits() {
+        assertFalse(combineCopyrightTexts("M", Collections.emptyList()).isBlank());
+        assertFalse(combineCopyrightTexts(null, List.of("A")).isBlank());
+    }
 }
