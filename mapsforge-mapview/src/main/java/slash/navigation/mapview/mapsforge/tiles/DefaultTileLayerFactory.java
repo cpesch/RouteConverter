@@ -46,6 +46,7 @@ import slash.navigation.maps.mapsforge.mbtiles.TileMBTilesLayer;
 import slash.navigation.maps.mapsforge.models.TileServerMapSource;
 import slash.navigation.maps.tileserver.TileServer;
 import slash.navigation.maps.tileserver.TileServerPreferences;
+import slash.navigation.maps.tileserver.helpers.TileUsage;
 import slash.navigation.mapview.mapsforge.MapsforgeMapView;
 
 import java.io.File;
@@ -89,8 +90,6 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
     private final HillsRenderConfig hillsRenderConfig;
     private final XmlRenderThemeMenuCallback menuCallback;
     private final GraphicFactory graphicFactory;
-    // decodes downloaded tiles from memory, see BufferingTileGraphicFactory
-    private final GraphicFactory downloadGraphicFactory;
     // the DisplayModel's tile size: 256 pixels times the display scale, fixed for the session
     private final int tileSize;
 
@@ -102,7 +101,6 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
         this.hillsRenderConfig = hillsRenderConfig;
         this.menuCallback = menuCallback;
         this.graphicFactory = graphicFactory;
-        this.downloadGraphicFactory = new BufferingTileGraphicFactory(graphicFactory);
         this.tileSize = tileSize;
     }
 
@@ -226,10 +224,16 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
         };
     }
 
+    static String getTileServerId(TileSource tileSource) {
+        return tileSource instanceof TileServerMapSource mapSource ? mapSource.getTileServer().id() : "OpenStreetMap";
+    }
+
     private TileDownloadLayer createDownloadLayer(TileSource tileSource, String mapCacheId) {
         String cacheId = selectTileUrlPattern(tileSource, mapCacheId);
         TileCache tileCache = isPersistentlyCached(tileSource) ? createPersistentTileCache(cacheId) : createTileCache(cacheId);
-        return new TileDownloadLayer(tileCache, mapViewPosition, tileSource, downloadGraphicFactory);
+        TileUsage.Counter counter = TileUsage.getInstance().getCounter(getTileServerId(tileSource));
+        return new TileDownloadLayer(tileCache, mapViewPosition, new CountingTileSource(tileSource, counter),
+                new BufferingTileGraphicFactory(graphicFactory, counter));
     }
 
     public TileDownloadLayer createOverlayLayer(TileServer tileServer) {

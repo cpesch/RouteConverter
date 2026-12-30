@@ -35,6 +35,7 @@ import org.mapsforge.core.mapelements.PointTextContainer;
 import org.mapsforge.core.mapelements.SymbolContainer;
 import org.mapsforge.core.model.BoundingBox;
 import org.mapsforge.core.model.Point;
+import slash.navigation.maps.tileserver.helpers.TileUsage;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -42,7 +43,7 @@ import java.io.InputStream;
 
 /**
  * A {@link GraphicFactory} for tile download layers that reads a downloaded tile completely before
- * decoding it.
+ * decoding it, and counts the tiles that could be decoded.
  * <p>
  * The ImageIO stream provider that comes with the WebP reader wraps the stream it decodes from in
  * an interruptible channel. Decoding straight from the HTTP stream then ties interrupting the
@@ -59,14 +60,18 @@ import java.io.InputStream;
 
 public class BufferingTileGraphicFactory implements GraphicFactory {
     private final GraphicFactory delegate;
+    private final TileUsage.Counter counter;
 
-    public BufferingTileGraphicFactory(GraphicFactory delegate) {
+    public BufferingTileGraphicFactory(GraphicFactory delegate, TileUsage.Counter counter) {
         this.delegate = delegate;
+        this.counter = counter;
     }
 
     public TileBitmap createTileBitmap(InputStream inputStream, int tileSize, boolean isTransparent) throws IOException {
         byte[] bytes = inputStream.readAllBytes();
-        return delegate.createTileBitmap(new ByteArrayInputStream(bytes), tileSize, isTransparent);
+        TileBitmap bitmap = delegate.createTileBitmap(new ByteArrayInputStream(bytes), tileSize, isTransparent);
+        counter.downloaded(bytes.length);
+        return bitmap;
     }
 
     public TileBitmap createTileBitmap(int tileSize, boolean isTransparent) {

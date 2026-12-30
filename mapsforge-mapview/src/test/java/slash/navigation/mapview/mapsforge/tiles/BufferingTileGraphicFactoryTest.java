@@ -22,6 +22,7 @@ package slash.navigation.mapview.mapsforge.tiles;
 import org.junit.jupiter.api.Test;
 import org.mapsforge.core.graphics.GraphicFactory;
 import org.mapsforge.core.graphics.TileBitmap;
+import slash.navigation.maps.tileserver.helpers.TileUsage;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -119,7 +120,7 @@ public class BufferingTileGraphicFactoryTest {
 
     @Test
     public void interruptingADownloadDoesNotWaitForTheSlowStream() throws Exception {
-        GraphicFactory factory = new BufferingTileGraphicFactory(INSTANCE);
+        GraphicFactory factory = new BufferingTileGraphicFactory(INSTANCE, new TileUsage.Counter());
         SlowHttpStream stream = new SlowHttpStream(png());
         AtomicReference<Exception> failure = new AtomicReference<>();
         DownloadThread thread = new DownloadThread(() -> {
@@ -149,7 +150,7 @@ public class BufferingTileGraphicFactoryTest {
 
     @Test
     public void decodesTheTileFromTheWholeStream() throws IOException {
-        GraphicFactory factory = new BufferingTileGraphicFactory(INSTANCE);
+        GraphicFactory factory = new BufferingTileGraphicFactory(INSTANCE, new TileUsage.Counter());
 
         TileBitmap bitmap = factory.createTileBitmap(new java.io.ByteArrayInputStream(png()), 256, false);
 
