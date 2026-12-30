@@ -188,6 +188,15 @@ public class DownloadManager {
 
     public void dispose() {
         pool.shutdownNow();
+        try {
+            // shutdownNow() only requests cooperative cancellation: a worker thread in the
+            // middle of writing the queue file (ordinary blocking file I/O ignores the
+            // interrupt) keeps running until it is done. Wait for it so the file handle is
+            // released before callers go on to e.g. delete the directory it lives in.
+            pool.awaitTermination(5, SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     public DownloadTableModel getModel() {
