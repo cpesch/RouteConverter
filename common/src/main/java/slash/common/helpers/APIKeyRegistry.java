@@ -31,7 +31,6 @@ import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 import java.util.regex.Pattern;
 
-import static java.lang.String.format;
 import static java.util.Locale.ROOT;
 import static slash.common.helpers.ExceptionHelper.getLocalizedMessage;
 import static slash.common.helpers.PreferencesHelper.count;
@@ -83,30 +82,11 @@ public class APIKeyRegistry {
 
     public void logUsage() {
         try {
-            for (String serviceName : determineServiceNames()) {
-
-                StringBuilder builder = new StringBuilder();
-                for (String key : preferences.keys()) {
-                    if(!key.startsWith(serviceName))
-                        continue;
-
-                    int count = preferences.getInt(key, 0);
-                    if (count > 0) {
-                        int index = key.indexOf('-');
-                        String action = index != -1 ? key.substring(index + 1) : key;
-                        builder.append(format("%n%s, count: %d", action, count));
-                    }
-                }
-
-                // the log ends up in error reports and forum posts, so name the source of the key, not the key
-                String apiKey = getAPIKey(serviceName, "usage");
-                if (apiKey != null)
-                    log.info(serviceName + " API key: " + (apiKey.equals(trim(getAPIKeyPreference(serviceName))) ? "own" : "built-in") +
-                            " usage:" + builder);
-            }
-
+            // the log ends up in error reports and forum posts, so tell whether there is a key, not the key
+            for (String serviceName : determineServiceNames())
+                log.info(serviceName + " API key: " + (hasAPIKey(serviceName) ? "present" : "not present"));
         } catch (BackingStoreException e) {
-            log.severe("Could not log API usages: " + getLocalizedMessage(e));
+            log.severe("Could not log API keys: " + getLocalizedMessage(e));
         }
     }
 
