@@ -93,9 +93,16 @@ public class DownloadManagerNewerBuildTest {
     }
 
     @AfterEach
-    public void tearDown() {
-        manager.dispose();
+    public void tearDown() throws InterruptedException {
         server.stop(0);
+        disposeManager();
+    }
+
+    // the thread of a completed download may still be writing queue.xml: Windows then fails to
+    // delete the directory, and a restarted manager could read an incomplete queue
+    private void disposeManager() throws InterruptedException {
+        manager.dispose();
+        assertTrue(manager.awaitTermination());
     }
 
     private DownloadManager newManager() {
@@ -104,9 +111,9 @@ public class DownloadManagerNewerBuildTest {
         return result;
     }
 
-    private void restart() {
+    private void restart() throws InterruptedException {
+        disposeManager();
         manager.saveQueue();
-        manager.dispose();
         manager = newManager();
     }
 
@@ -183,7 +190,7 @@ public class DownloadManagerNewerBuildTest {
     }
 
     @Test
-    public void newerFileStaysValidAfterRestart() throws IOException {
+    public void newerFileStaysValidAfterRestart() throws Exception {
         Checksum old = build(OLD_BUILD, NEW_MAP.length + 5, "old");
         copy(old);
         restart();
@@ -194,7 +201,7 @@ public class DownloadManagerNewerBuildTest {
     }
 
     @Test
-    public void newerFileIsOutdatedOnceTheCatalogKnowsALaterBuild() throws IOException {
+    public void newerFileIsOutdatedOnceTheCatalogKnowsALaterBuild() throws Exception {
         copy(build(OLD_BUILD, NEW_MAP.length + 5, "old"));
         restart();
 
@@ -205,7 +212,7 @@ public class DownloadManagerNewerBuildTest {
     }
 
     @Test
-    public void damagedFileIsOutdatedAlthoughItWasAccepted() throws IOException {
+    public void damagedFileIsOutdatedAlthoughItWasAccepted() throws Exception {
         Checksum old = build(OLD_BUILD, NEW_MAP.length + 5, "old");
         File file = copy(old).getFile().getFile();
         restart();
@@ -218,7 +225,7 @@ public class DownloadManagerNewerBuildTest {
     }
 
     @Test
-    public void newerArchiveSucceedsAndStaysValid() throws IOException {
+    public void newerArchiveSucceedsAndStaysValid() throws Exception {
         body = zip();
         Checksum oldArchive = build(OLD_BUILD, body.length + 5, "old"), oldMap = build(OLD_BUILD, NEW_MAP.length + 5, "old map");
         assertEquals(Succeeded, extract(oldArchive, oldMap).getState());
