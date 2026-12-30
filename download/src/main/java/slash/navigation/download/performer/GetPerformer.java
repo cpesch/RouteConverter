@@ -25,6 +25,7 @@ import org.apache.hc.core5.http.io.HttpClientResponseHandler;
 import slash.navigation.download.Action;
 import slash.navigation.download.Checksum;
 import slash.navigation.download.Download;
+import slash.navigation.download.FileAndChecksum;
 import slash.navigation.download.State;
 import slash.navigation.download.actions.Copier;
 import slash.navigation.download.actions.Extractor;
@@ -45,6 +46,8 @@ import static java.util.logging.Logger.getLogger;
 import static slash.common.io.Directories.ensureDirectory;
 import static slash.common.io.Files.setLastModified;
 import static slash.common.type.CompactCalendar.fromMillis;
+import static slash.navigation.download.NewerBuildPolicy.isCompleteBuild;
+import static slash.navigation.download.NewerBuildPolicy.isNewerBuild;
 import static slash.navigation.download.State.*;
 
 /**
@@ -255,12 +258,23 @@ public class GetPerformer implements ActionPerformer {
         if (!validator.isExistsTargets()) {
             return NoFileError;
         } else if (!validator.isChecksumsValid()) {
-            return ChecksumError;
+            if (!isNewerThanCatalog(validator))
+                return ChecksumError;
+
+            log.info(format("Accepting %s: it is complete and the catalog does not know this build yet", getDownload().getUrl()));
+            validator.expectedFragmentChecksumsAreCurrentChecksums();
         }
 
         // set expected to actual checksum for sending the expected checksum to the server later
         validator.expectedChecksumIsCurrentChecksum();
         return null;
+    }
+
+    // the upstream rebuilt the file and the catalog has not learned about it, or only about the archive
+    private boolean isNewerThanCatalog(Validator validator) throws IOException {
+        FileAndChecksum file = getDownload().getFile();
+        return isCompleteBuild(getDownload()) &&
+                (isNewerBuild(file.getActualChecksum(), file.getExpectedChecksum()) || validator.isArchiveValid());
     }
 
     private static Checksum extractChecksum(ReadRequest request) throws IOException {

@@ -56,6 +56,14 @@ public class ChecksumReportPolicy {
         if (state != State.ChecksumError)
             return false;
 
+        return isAnnouncedBuild(announcedContentLength, actualContentLength, announcedLastModified, actualLastModified);
+    }
+
+    /**
+     * @return true iff the written file provably is the complete build that the HTTP response announced
+     */
+    static boolean isAnnouncedBuild(Long announcedContentLength, Long actualContentLength,
+                                    Long announcedLastModified, Long actualLastModified) {
         // without an announced Content-Length the transfer cannot be proven complete, and a size
         // that differs from it means the content is not the announced one
         if (announcedContentLength == null || actualContentLength == null ||
