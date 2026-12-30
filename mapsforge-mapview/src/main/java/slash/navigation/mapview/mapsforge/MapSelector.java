@@ -33,6 +33,7 @@ import slash.navigation.maps.mapsforge.MapsforgeMapManager;
 import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
 import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
 import slash.navigation.maps.tileserver.TileServer;
+import slash.navigation.mapview.mapsforge.helpers.WrappingHtmlLabel;
 import slash.navigation.mapview.mapsforge.models.JoinedListComboBoxModel;
 import slash.navigation.mapview.mapsforge.models.TableModelToComboBoxModelAdapter;
 import slash.navigation.mapview.mapsforge.renderer.LocalMapListCellRenderer;
@@ -175,7 +176,9 @@ public class MapSelector {
     private void updateCopyrightLabel() {
         List<String> overlayTexts = appliedOverlaysModel.getItems().stream().map(TileServer::copyrightText).toList();
         String mapText = displayedMap != null ? displayedMap.getCopyrightText() : null;
-        labelCopyrightText.setText("<html>" + combineCopyrightTexts(mapText, overlayTexts));
+        String text = combineCopyrightTexts(mapText, overlayTexts);
+        labelCopyrightText.setText("<html>" + text);
+        labelCopyrightText.setVisible(!text.isBlank());
     }
 
     static String combineCopyrightTexts(String mapText, List<String> overlayTexts) {
@@ -247,6 +250,7 @@ public class MapSelector {
     }
 
     private void createUIComponents() {
+        labelCopyrightText = new WrappingHtmlLabel();
         comboBoxZoom = new JComboBox<>();
         comboBoxMap = new ItemComboBox<>() {
             public void setSelectedItem(Object anObject) {
@@ -344,12 +348,12 @@ public class MapSelector {
     private void $$$setupUI$$$() {
         createUIComponents();
         contentPane = new JPanel();
-        contentPane.setLayout(new GridLayoutManager(2, 1, new Insets(0, 0, 0, 0), -1, -1));
+        contentPane.setLayout(new GridLayoutManager(3, 1, new Insets(0, 0, 0, 0), -1, -1));
         final JPanel panel1 = new JPanel();
-        panel1.setLayout(new GridLayoutManager(1, 7, new Insets(2, 2, 0, 4), -1, -1));
+        panel1.setLayout(new GridLayoutManager(1, 6, new Insets(2, 2, 0, 4), -1, -1));
         contentPane.add(panel1, new GridConstraints(0, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
-                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
-                null, 0, false));
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED,
+                new Dimension(0, -1), null, null, 0, false));
         final JLabel label1 = new JLabel();
         this.$$$loadLabelText$$$(label1, this.$$$getMessageFromBundle$$$("slash/navigation/converter/gui/RouteConverter", "map-colon"));
         panel1.add(label1,
@@ -373,21 +377,20 @@ public class MapSelector {
         panel1.add(comboBoxZoom,
                 new GridConstraints(0, 1, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
                         GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        labelCopyrightText = new JLabel();
+        mapViewPanel = new JPanel();
+        mapViewPanel.setLayout(new GridLayoutManager(1, 1, new Insets(0, 0, 0, 0), -1, -1));
+        contentPane.add(mapViewPanel, new GridConstraints(1, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_WANT_GROW,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_WANT_GROW, null, null, null, 0, false));
         labelCopyrightText.setFocusable(false);
         Font labelCopyrightTextFont = this.$$$getFont$$$(null, -1, 7, labelCopyrightText.getFont());
         if (labelCopyrightTextFont != null) {
             labelCopyrightText.setFont(labelCopyrightTextFont);
         }
         labelCopyrightText.setText("");
-        panel1.add(labelCopyrightText,
-                new GridConstraints(0, 6, 1, 1, GridConstraints.ANCHOR_EAST, GridConstraints.FILL_NONE, GridConstraints.SIZEPOLICY_FIXED,
-                        GridConstraints.SIZEPOLICY_FIXED, null, null, null, 0, false));
-        mapViewPanel = new JPanel();
-        mapViewPanel.setLayout(new GridLayoutManager(1, 1, new Insets(0, 0, 0, 0), -1, -1));
-        contentPane.add(mapViewPanel, new GridConstraints(1, 0, 1, 1, GridConstraints.ANCHOR_CENTER, GridConstraints.FILL_BOTH,
-                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_WANT_GROW,
-                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_WANT_GROW, null, null, null, 0, false));
+        contentPane.add(labelCopyrightText, new GridConstraints(2, 0, 1, 1, GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
+                GridConstraints.SIZEPOLICY_CAN_SHRINK | GridConstraints.SIZEPOLICY_CAN_GROW, GridConstraints.SIZEPOLICY_FIXED, null, null,
+                null, 0, false));
     }
 
     /**
