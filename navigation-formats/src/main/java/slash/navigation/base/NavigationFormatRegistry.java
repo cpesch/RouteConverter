@@ -30,6 +30,7 @@ import slash.navigation.columbus.ColumbusGpsType1Format;
 import slash.navigation.columbus.ColumbusGpsType2Format;
 import slash.navigation.columbus.GarbleColumbusGpsType1Format;
 import slash.navigation.compegps.*;
+import slash.navigation.copilot.CoPilot10Format;
 import slash.navigation.copilot.CoPilot6Format;
 import slash.navigation.copilot.CoPilot7Format;
 import slash.navigation.copilot.CoPilot8Format;
@@ -183,6 +184,9 @@ public class NavigationFormatRegistry {
         addFormat(CoPilot9Format.class);
         addFormat(CoPilot8Format.class);
         addFormat(CoPilot6Format.class);
+        // after the other CoPilot formats: the parser reports the first format that does not decline
+        // a file without positions, and that should not be a format which cannot be saved
+        addFormat(CoPilot10Format.class);
         addFormat(Route66Format.class);
         addFormat(KompassFormat.class);
         addFormat(GlopusFormat.class);

@@ -6,6 +6,7 @@
 
 - Several offline maps can be displayed together as one map, for example neighbouring countries: select them in the Maps dialog and click Display; offline search and points of interest use all of them. After a map download a message offers to show the new maps with the current one
 - A check mark in the Maps dialog shows which maps are displayed
+- Route files of CoPilot 10 (*.trp) can be opened; saving them is not supported yet
 
 ### Changes
 
