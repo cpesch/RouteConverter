@@ -20,6 +20,7 @@
 package slash.navigation.download;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 import static java.util.Collections.emptyList;
@@ -71,6 +72,24 @@ public class FileAndChecksum {
 
     public void setExpectedChecksum(Checksum expectedChecksum) {
         this.expectedChecksums = expectedChecksum != null ? singletonList(expectedChecksum) : emptyList();
+    }
+
+    /**
+     * Keeps the checksum of a build that was accepted although it is newer than the catalog, see
+     * {@link NewerBuildPolicy}: without it the file is outdated as soon as the checksums from the
+     * catalog replace those of the queue. Once the catalog knows a later build, its checksums win.
+     *
+     * @param accepted the same file with the checksum that it had after its successful download
+     */
+    void keepNewerChecksum(FileAndChecksum accepted) {
+        Checksum newer = accepted.getExpectedChecksum(), latest = getExpectedChecksum();
+        if (newer == null || newer.getSHA1() == null || latest == null || !newer.laterThan(latest) ||
+                !file.equals(accepted.getFile()))
+            return;
+
+        List<Checksum> checksums = new ArrayList<>(expectedChecksums);
+        checksums.add(newer);
+        this.expectedChecksums = checksums;
     }
 
     public Checksum getActualChecksum() {

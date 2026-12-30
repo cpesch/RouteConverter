@@ -217,6 +217,29 @@ public class ValidatorTest {
         assertTrue(v.isChecksumsValid());
     }
 
+    // --- zip entries carry a local time without a time zone ---
+
+    private boolean isValidWithExpectedLaterBy(long milliseconds, long contentLength) throws IOException {
+        assertTrue(target.setLastModified(1_790_000_000_000L));
+        Checksum expected = new Checksum(fromMillis(target.lastModified() + milliseconds), contentLength, null);
+        return new Validator(new Download("desc", "http://example.com/f", Copy,
+                new FileAndChecksum(target, expected), null)).isChecksumsValid();
+    }
+
+    @Test
+    public void checksumsValidWhenLastModifiedDiffersByTimeZone() throws IOException {
+        // unpacked in India, three and a half hours east of the catalog, where the file looks older
+        assertTrue(isValidWithExpectedLaterBy(12_600_000L, target.length()));
+        assertTrue(isValidWithExpectedLaterBy(3_600_000L, target.length()));
+    }
+
+    @Test
+    public void checksumsInvalidWhenLastModifiedDiffersByMoreThanTimeZone() throws IOException {
+        assertFalse(isValidWithExpectedLaterBy(3_600_000L, target.length() + 1));
+        assertFalse(isValidWithExpectedLaterBy(3_601_000L, target.length()));
+        assertFalse(isValidWithExpectedLaterBy(27 * 3_600_000L, target.length()));
+    }
+
     // --- match-any-known-good-checksum (GitHub #155) ---
 
     @Test

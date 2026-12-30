@@ -282,8 +282,7 @@ public class DownloadManager {
                 // the caller's expected checksums are current, the queued ones may be from an earlier
                 // session: a catalog file is queued without any, and a stale one fails every fresh
                 // download of a changed catalog, so it is downloaded in full on each start (#440)
-                queued.setFile(download.getFile());
-                queued.setFragments(download.getFragments());
+                replaceFiles(queued, download.getFile(), download.getFragments());
                 model.updateDownload(queued);
 
                 if (COMPLETED.contains(queued.getState()) && startExecutor) {
@@ -309,13 +308,25 @@ public class DownloadManager {
         return queue(new Download(description, url, action, file, fragments), true);
     }
 
+    private void replaceFiles(Download queued, FileAndChecksum file, List<FileAndChecksum> fragments) {
+        if (SUCCESSFUL.contains(queued.getState())) {
+            file.keepNewerChecksum(queued.getFile());
+
+            if (fragments != null && queued.getFragments() != null)
+                for (FileAndChecksum fragment : fragments)
+                    for (FileAndChecksum accepted : queued.getFragments())
+                        fragment.keepNewerChecksum(accepted);
+        }
+        queued.setFile(file);
+        queued.setFragments(fragments);
+    }
+
     public Download addOrUpdateInQueue(String description, String url, Action action, FileAndChecksum file,
                                        List<FileAndChecksum> fragments) {
         Download queued = model.getDownload(url);
         if(queued != null) {
             queued.setAction(action);
-            queued.setFile(file);
-            queued.setFragments(fragments);
+            replaceFiles(queued, file, fragments);
             model.updateDownload(queued);
             return queued;
         } else {
