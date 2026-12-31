@@ -143,6 +143,11 @@ public class ReadIT {
     }
 
     @Test
+    public void testSeeYouWaypointFilesAreValid() throws IOException {
+        readFiles(".cup");
+    }
+
+    @Test
     public void testFlightRecorderDataFilesAreValid() throws IOException {
         readFiles(".igc");
     }

@@ -69,6 +69,7 @@ import slash.navigation.nmn.*;
 import slash.navigation.ovl.OvlFormat;
 import slash.navigation.photo.PhotoFormat;
 import slash.navigation.rtz.RtzFormat;
+import slash.navigation.seeyou.SeeYouWaypointFormat;
 import slash.navigation.simple.*;
 import slash.navigation.tcx.Tcx1Format;
 import slash.navigation.tcx.Tcx2Format;
@@ -266,6 +267,16 @@ public class ConvertIT {
         convertRoundtrip(TEST_PATH + "from-compegps.wpt", new CompeGPSDataWaypointFormat(), new Kml21Format());
         convertRoundtrip(TEST_PATH + "from-compegps.trk", new CompeGPSDataTrackFormat(), new Kml22BetaFormat());
         convertRoundtrip(TEST_PATH + "from-compegps.wpt", new CompeGPSDataWaypointFormat(), new Kml22Format());
+    }
+
+    @Test
+    public void testConvertSeeYouWaypointToGpx() throws IOException {
+        convertRoundtrip(TEST_PATH + "from-seeyou.cup", new SeeYouWaypointFormat(), new Gpx11Format());
+    }
+
+    @Test
+    public void testConvertCompeGPSDataToSeeYouWaypoint() throws IOException {
+        convertRoundtrip(TEST_PATH + "from-compegps.wpt", new CompeGPSDataWaypointFormat(), new SeeYouWaypointFormat());
     }
 
     @Test
