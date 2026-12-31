@@ -32,13 +32,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static slash.common.TestCase.runInLocale;
 
 public class MesgParserTest {
+    private GpsMetadataMesg createGpsMetadataMesg() {
+        GpsMetadataMesg mesg = new GpsMetadataMesg();
+        mesg.setPositionLat(1);
+        mesg.setPositionLong(2);
+        return mesg;
+    }
+
     @Test
     public void descriptionsUseLatinDigitsInEveryLocale() throws Throwable {
         // String.format("%s %d", ...) writes Arabic-Indic digits here
         runInLocale(Locale.forLanguageTag("ar-EG"), () -> {
             MesgParser parser = new MesgParser();
-            parser.onMesg(new GpsMetadataMesg());
-            parser.onMesg(new GpsMetadataMesg());
+            parser.onMesg(createGpsMetadataMesg());
+            parser.onMesg(createGpsMetadataMesg());
 
             List<Wgs84Position> positions = parser.getPositions();
             assertEquals(2, positions.size());

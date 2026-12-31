@@ -28,8 +28,6 @@ import slash.navigation.base.Wgs84Position;
 import java.util.ArrayList;
 import java.util.List;
 
-import static com.garmin.fit.File.ACTIVITY;
-import static com.garmin.fit.File.COURSE;
 import static slash.common.io.Transfer.trim;
 import static slash.common.type.CompactCalendar.fromDate;
 import static slash.navigation.base.RouteCharacteristics.*;
@@ -43,6 +41,10 @@ import static slash.navigation.common.UnitConversion.msToKmh;
  */
 class MesgParser implements CourseMesgListener, CoursePointMesgListener, FileIdMesgListener, GpsMetadataMesgListener, RecordMesgListener, SegmentPointMesgListener {
     private final List<Wgs84Position> positions = new ArrayList<>();
+    private final List<Wgs84Position> linePositions = new ArrayList<>();
+    private final List<Wgs84Position> coursePoints = new ArrayList<>();
+    private boolean hasRecords = false;
+    private File fileType = null;
     private int index = 1;
     private String name = null;
     private RouteCharacteristics characteristics = Waypoints;
@@ -61,6 +63,30 @@ class MesgParser implements CourseMesgListener, CoursePointMesgListener, FileIdM
 
     public List<Wgs84Position> getPositions() {
         return positions;
+    }
+
+    public List<Wgs84Position> getLinePositions() {
+        return linePositions;
+    }
+
+    public List<Wgs84Position> getCoursePoints() {
+        return coursePoints;
+    }
+
+    public File getFileType() {
+        return fileType;
+    }
+
+    /**
+     * A course file with a recorded line and course points holds two position lists.
+     */
+    public boolean isLineAndCoursePoints() {
+        return hasRecords && !coursePoints.isEmpty();
+    }
+
+    private void addToLine(Wgs84Position position) {
+        positions.add(position);
+        linePositions.add(position);
     }
 
     private Double asDouble(Byte aByte) {
@@ -95,28 +121,31 @@ class MesgParser implements CourseMesgListener, CoursePointMesgListener, FileIdM
 
     public void onMesg(CoursePointMesg mesg) {
         Wgs84Position position = new Wgs84Position(semiCircleToDegree(mesg.getPositionLong()), semiCircleToDegree(mesg.getPositionLat()),
-                null, null, asCalendar(mesg.getTimestamp()), asDescription(mesg));
+                null, null, asCalendar(mesg.getTimestamp()), trim(mesg.getName()));
         position.setOrigin(mesg);
         positions.add(position);
+        coursePoints.add(position);
 
         characteristics = Route;
     }
 
     public void onMesg(FileIdMesg mesg) {
-        if(mesg.getType().equals(COURSE))
-            characteristics = Route;
-        if(mesg.getType().equals(ACTIVITY))
-            characteristics = Track;
+        // the file type does not decide about the characteristics: a course line stays a Track
+        fileType = mesg.getType();
     }
 
     public void onMesg(GpsMetadataMesg mesg) {
+        // sensor data without a position would interrupt the line between the recorded positions
+        if (mesg.getPositionLat() == null || mesg.getPositionLong() == null)
+            return;
+
         CompactCalendar time = asCalendar(mesg.getUtcTimestamp() != null ? mesg.getUtcTimestamp() : mesg.getTimestamp());
 
         Wgs84Position position = new Wgs84Position(semiCircleToDegree(mesg.getPositionLong()), semiCircleToDegree(mesg.getPositionLat()),
                 asDouble(mesg.getEnhancedAltitude()), msToKmh(asDouble(mesg.getEnhancedSpeed())), time, asDescription(mesg));
         position.setHeading(asDouble(mesg.getHeading()));
         position.setOrigin(mesg);
-        positions.add(position);
+        addToLine(position);
     }
 
     public void onMesg(RecordMesg mesg) {
@@ -130,13 +159,14 @@ class MesgParser implements CourseMesgListener, CoursePointMesgListener, FileIdM
         position.setHeartBeat(mesg.getHeartRate());
         position.setPdop(asDouble(mesg.getGpsAccuracy()));
         position.setOrigin(mesg);
-        positions.add(position);
+        addToLine(position);
 
+        hasRecords = true;
         characteristics = Track;
     }
 
     public void onMesg(SegmentPointMesg mesg) {
-        positions.add(new Wgs84Position(semiCircleToDegree(mesg.getPositionLong()), semiCircleToDegree(mesg.getPositionLat()),
+        addToLine(new Wgs84Position(semiCircleToDegree(mesg.getPositionLong()), semiCircleToDegree(mesg.getPositionLat()),
                 asDouble(mesg.getAltitude()), null, null, asDescription(mesg)));
     }
 }
