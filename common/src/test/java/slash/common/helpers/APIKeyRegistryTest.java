@@ -153,16 +153,56 @@ public class APIKeyRegistryTest {
     }
 
     @Test
-    public void testLogUsageNamesSourceOfKeyInsteadOfKey() {
+    public void testLogUsageReportsKeyAsPresentWithCountsButWithoutKey() {
         APIKeyRegistry registry = APIKeyRegistry.getInstance();
         registry.setAPIKeyPreference("mapbox", "secret-api-key");
         registry.getAPIKey("mapbox", "tiles");
+        registry.getAPIKey("mapbox", "tiles");
+        registry.getAPIKey("mapbox", "geocode");
 
-        List<String> messages = logMessages(registry::logUsage);
+        assertEquals(List.of("mapbox API key: present, usage: geocode=1 tiles=2"), logMessages(registry::logUsage));
+    }
 
-        assertEquals(1, messages.size());
-        assertTrue(messages.get(0).startsWith("mapbox API key: own usage:"), messages.get(0));
-        assertFalse(messages.get(0).contains("secret-api-key"), messages.get(0));
+    @Test
+    public void testLogUsageReportsUsedServiceWithoutKey() {
+        APIKeyRegistry registry = APIKeyRegistry.getInstance();
+        registry.getAPIKey("nosuchservice", "srtm3");
+
+        assertEquals(List.of("nosuchservice API key: not present, usage: srtm3=1"), logMessages(registry::logUsage));
+    }
+
+    @Test
+    public void testLogUsageIgnoresFormerCountOfTheLogging() {
+        preferences.putInt("nosuchservice" + API_USAGES + "-usage", 2421);
+        assertEquals(List.of(), logMessages(APIKeyRegistry.getInstance()::logUsage));
+    }
+
+    @Test
+    public void testLogUsageSortsServicesAndKeepsThoseWithACommonPrefixApart() {
+        APIKeyRegistry registry = APIKeyRegistry.getInstance();
+        registry.setAPIKeyPreference("mapboxother", "key");
+        registry.getAPIKey("mapboxother", "map");
+        registry.setAPIKeyPreference("mapbox", "key");
+
+        assertEquals(List.of("mapbox API key: present", "mapboxother API key: present, usage: map=1"),
+                logMessages(registry::logUsage));
+    }
+
+    @Test
+    public void testLogUsageReportsBlankKeyAsNotPresent() {
+        APIKeyRegistry registry = APIKeyRegistry.getInstance();
+        registry.setAPIKeyPreference("nosuchservice", " ");
+
+        assertEquals(List.of("nosuchservice API key: not present"), logMessages(registry::logUsage));
+    }
+
+    @Test
+    public void testLogUsageDoesNotCountAUsage() {
+        APIKeyRegistry registry = APIKeyRegistry.getInstance();
+        registry.setAPIKeyPreference("mapbox", "secret-api-key");
+        registry.logUsage();
+        for (String key : keys())
+            assertFalse(key.contains(API_USAGES), key);
     }
 
     @Test
