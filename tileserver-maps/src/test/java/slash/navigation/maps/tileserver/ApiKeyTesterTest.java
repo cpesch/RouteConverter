@@ -181,9 +181,39 @@ public class ApiKeyTesterTest {
         assertEquals(1, fetcher.urls.size());
     }
 
+    private static byte[] otherPng() throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", out);
+        return out.toByteArray();
+    }
+
+    @Test
+    public void testKeyThatGetsTheTileOfAWrongKeyIsNotAccepted() throws IOException {
+        // Top-O-Map: the watermarked tile has other bytes with a query than without
+        RecordingFetcher fetcher = new RecordingFetcher(new Response(200, png()), new Response(200, otherPng()), new Response(200, png()));
+        ApiKeyProvider provider = provider("query", "key", null, "https://tiles.example.org/1/2/3.png", true);
+        assertEquals(NOT_ACCEPTED, ApiKeyTester.test(provider, KEY, fetcher).status());
+        assertEquals("https://tiles.example.org/1/2/3.png?key=invalid", fetcher.urls.get(2));
+    }
+
+    @Test
+    public void testKeyThatGetsAnotherTileThanAWrongKeyIsOk() throws IOException {
+        RecordingFetcher fetcher = new RecordingFetcher(new Response(200, png()), new Response(200, otherPng()), new Response(200, otherPng()));
+        ApiKeyProvider provider = provider("query", "key", null, "https://tiles.example.org/1/2/3.png", true);
+        assertEquals(OK, ApiKeyTester.test(provider, KEY, fetcher).status());
+    }
+
+    @Test
+    public void testWrongKeyThatIsRejectedLeavesTheKeyOk() throws IOException {
+        // Thunderforest answers 401 to a wrong key
+        RecordingFetcher fetcher = new RecordingFetcher(new Response(200, png()), new Response(200, otherPng()), new Response(401, new byte[0]));
+        ApiKeyProvider provider = provider("query", "apikey", null, "https://tiles.example.org/1/2/3.png", true);
+        assertEquals(OK, ApiKeyTester.test(provider, KEY, fetcher).status());
+    }
+
     @Test
     public void testFailedKeylessFetchStillOk() throws IOException {
-        RecordingFetcher fetcher = new RecordingFetcher(new Response(200, png()), new Response(503, new byte[0]));
+        RecordingFetcher fetcher = new RecordingFetcher(new Response(200, png()), new Response(503, new byte[0]), new Response(503, new byte[0]));
         ApiKeyProvider provider = provider("query", "apikey", null, "https://tiles.example.org/1/2/3.png", true);
         assertEquals(OK, ApiKeyTester.test(provider, KEY, fetcher).status());
     }

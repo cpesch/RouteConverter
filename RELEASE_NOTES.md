@@ -4,6 +4,7 @@
 
 ### New features
 
+- Cadence is now read and written for Garmin FIT, GPX 1.1, TCX, CSV and Excel files, so it is no longer lost when converting, for example, FIT to GPX; it can be shown as a column in the position list and in the profile
 - Several offline maps can be displayed together as one map, for example neighbouring countries: select them in the Maps dialog and click Display; offline search and points of interest use all of them. After a map download a message offers to show the new maps with the current one
 - A check mark in the Maps dialog shows which maps are displayed
 - Route files of CoPilot 10 (*.trp) can be opened; saving them is not supported yet
@@ -31,7 +32,12 @@
 - CSV files saved by Excel as "CSV UTF-8" lost their first column, often the latitude; it is now read
 - CSV and Excel files: a column named "long" is read as longitude
 - The credits of a map were cut off on the right; they are now shown in full below the map
+- Some Garmin FIT recordings, for example from a fēnix watch, showed no track on the map
+- Garmin FIT courses with course points: the course line and the course points are now read as two position lists instead of one mixed list, and course points keep their names without an appended number
+- Only the first part of a Garmin FIT file made of several chained FIT files was read
 - If a file was opened while RouteConverter was still starting, the map sometimes stayed zoomed out instead of showing the whole route
+- A new version of the list of online maps took effect only with the next start; new maps and changed entries now show at once
+- Options → API Keys: Test reported any key for Top-O-Map as working, even a wrong one
 - A click on the credits of a map always opened the last link; it now opens the link under the mouse, also in the credits of map overlays
 
 ## 3.9 — 2026-12-27

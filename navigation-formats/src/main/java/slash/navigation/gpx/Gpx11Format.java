@@ -300,6 +300,7 @@ public class Gpx11Format extends GpxFormat {
             Double speed = position.getSpeed();
             Double temperature = position.getTemperature();
             Short heartBeat = position.getHeartBeat();
+            Short cadence = position.getCadence();
 
             position.setPositionExtension(new GpxPositionExtension(wptType));
 
@@ -307,6 +308,7 @@ public class Gpx11Format extends GpxFormat {
             position.setSpeed(speed);
             position.setTemperature(temperature);
             position.setHeartBeat(heartBeat);
+            position.setCadence(cadence);
         }
         wptType.setLat(latitude);
         wptType.setLon(longitude);
@@ -329,6 +331,8 @@ public class Gpx11Format extends GpxFormat {
             position.setTemperature(null);
         if (!isWriteHeartBeat())
             position.setHeartBeat(null);
+        if (!isWriteCadence())
+            position.setCadence(null);
 
         if (!isWriteExtensions())
             wptType.setExtensions(null);

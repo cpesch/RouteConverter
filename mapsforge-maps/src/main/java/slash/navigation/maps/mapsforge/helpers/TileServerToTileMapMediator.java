@@ -91,10 +91,16 @@ public class TileServerToTileMapMediator {
             TileDownloadMap old = converted.get(i);
             TileDownloadMap map = convert(sourceModel.getItem(i));
             converted.set(i, map);
-            // source updates re-add an equal record, so the sort key cannot change: keep the row in place
             int index = destinationModel.getIndex(old);
-            if (index != -1)
+            if (index == -1)
+                continue;
+            // keep the row in place unless its sort key has changed
+            if (old.description().equals(map.description()))
                 destinationModel.update(index, map);
+            else {
+                destinationModel.removeItem(old);
+                destinationModel.addOrUpdateItem(map);
+            }
         }
     }
 

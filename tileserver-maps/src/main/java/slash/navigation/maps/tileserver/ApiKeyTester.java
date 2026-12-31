@@ -43,8 +43,8 @@ import static slash.navigation.maps.tileserver.ApiKeyResolver.userAgent;
 
 /**
  * Checks an API key against the test URL of its {@link ApiKeyProvider}: fetches one tile with the key, and for
- * providers that serve a watermarked tile without a key, one without, and compares them. Never goes through the
- * tile cache. Never logs the key, and no exception message carries it.
+ * providers that serve a watermarked tile without a key, one without and one with a wrong key, and compares them.
+ * Never goes through the tile cache. Never logs the key, and no exception message carries it.
  *
  * @author Christian Pesch
  */
@@ -52,6 +52,7 @@ import static slash.navigation.maps.tileserver.ApiKeyResolver.userAgent;
 public final class ApiKeyTester {
     private static final Logger log = Logger.getLogger(ApiKeyTester.class.getName());
     private static final int TIMEOUT = 15 * 1000;
+    private static final String WRONG_KEY = "invalid";
     private static final String APIKEY_PLACEHOLDER = "#{apikey}";
     private static final String AUTHORIZATION_HEADER = "Authorization";
     // the header Google's Routes, Roads and Places APIs take the key as, see GoogleJsonClient
@@ -105,13 +106,15 @@ public final class ApiKeyTester {
         Result result;
         try {
             Response keyed = fetcher.fetch(keyedUrl(provider, key), authorization(provider, key));
-            byte[] keyless = null;
-            if (keyed.statusCode() == 200 && provider.keyOptional()) {
-                Response response = fetcher.fetch(keylessUrl(provider), null);
-                if (response.statusCode() == 200)
-                    keyless = response.body();
-            }
-            result = classify(keyed.statusCode(), isDecodable(keyed.body()), keyed.body(), keyless);
+            boolean decodable = isDecodable(keyed.body());
+            result = classify(keyed.statusCode(), decodable, keyed.body(), null);
+            if (result.status() == Status.OK && provider.keyOptional())
+                result = classify(200, decodable, keyed.body(), tile(fetcher.fetch(keylessUrl(provider), null)));
+            // a server that ignores a wrong key may still send other bytes than without a key, for example if its
+            // cache holds one tile for the plain URL and another for URLs with a query (Top-O-Map)
+            if (result.status() == Status.OK && provider.keyOptional())
+                result = classify(200, decodable, keyed.body(),
+                        tile(fetcher.fetch(keyedUrl(provider, WRONG_KEY), authorization(provider, WRONG_KEY))));
         } catch (IOException e) {
             result = new Result(Status.NETWORK_ERROR, -1);
         } catch (InterruptedException e) {
@@ -120,6 +123,10 @@ public final class ApiKeyTester {
         }
         logResult(provider.id(), result);
         return result;
+    }
+
+    private static byte[] tile(Response response) {
+        return response.statusCode() == 200 ? response.body() : null;
     }
 
     // name the provider and the outcome only: the key, the URL and the messages may carry the key
@@ -132,7 +139,7 @@ public final class ApiKeyTester {
      * Classifies the fetch of the keyed test tile.
      *
      * @param decodable whether the keyed body is an image
-     * @param keyless   the body of the keyless test tile, or null when it was not fetched
+     * @param keyless   the body of the test tile without a key or with a wrong one, or null when there is none
      */
     public static Result classify(int status, boolean decodable, byte[] keyed, byte[] keyless) {
         if (status == 200) {
