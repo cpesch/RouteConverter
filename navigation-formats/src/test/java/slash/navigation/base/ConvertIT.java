@@ -271,11 +271,6 @@ public class ConvertIT {
     }
 
     @Test
-    public void testConvertSeeYouWaypointToGpx() throws IOException {
-        convertRoundtrip(TEST_PATH + "from-seeyou.cup", new SeeYouWaypointFormat(), new Gpx11Format());
-    }
-
-    @Test
     public void testConvertCompeGPSDataToSeeYouWaypoint() throws IOException {
         convertRoundtrip(TEST_PATH + "from-compegps.wpt", new CompeGPSDataWaypointFormat(), new SeeYouWaypointFormat());
     }
@@ -416,6 +411,12 @@ public class ConvertIT {
     @Test
     public void testConvertGpiToXcsv() throws IOException {
         convertRoundtrip(TEST_PATH + "from.gpi", new GarminPoiFormat(), new GarminPoiDbFormat());
+    }
+
+    @Test
+    public void testConvertSeeYouWaypointsToGpxAndKml() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.cup", new SeeYouWaypointFormat(), new Gpx11Format());
+        convertRoundtrip(TEST_PATH + "from.cup", new SeeYouWaypointFormat(), new Kml22Format());
     }
 
     @Test

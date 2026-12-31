@@ -1,4 +1,0 @@
-name,code,country,lat,lon,elev,style,rwdir,rwlen,freq,desc
-"Bergkirchen",BERGK,DE,5130.250N,00920.400E,245.0m,2,090,900m,122.800,"Glider field, grass runway"
-"Hilltop Beacon",HILLTP,DE,5133.700N,00925.900E,410.5m,3,,,,"Hand-written waypoint for tests"
------Related Tasks-----
