@@ -237,6 +237,18 @@ public class CsvPosition extends BaseNavigationPosition implements ExtendedSenso
         setValueAsShort(Heartbeat, heartBeat);
     }
 
+    public Short getCadence() {
+        Double cadence = parseDouble(getValueAsString(Cadence), false);
+        return cadence != null ? cadence.shortValue() : null;
+    }
+
+    public void setCadence(Short cadence) {
+        // don't add an empty column for a position without cadence
+        if (cadence == null && !hasColumn(Cadence))
+            return;
+        setValueAsString(Cadence, cadence != null ? formatShortAsString(cadence) : null);
+    }
+
     public Double getHeading() {
         return getValueAsDouble(Heading);
     }
