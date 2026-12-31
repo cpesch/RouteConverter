@@ -66,6 +66,8 @@ class MesgCreator {
         mesg.setAbsolutePressure(asLong(position.getPressure()));
         mesg.setTemperature(asByte(position.getTemperature()));
         mesg.setHeartRate(position.getHeartBeat());
+        if (position.getCadence() != null)
+            mesg.setCadence(position.getCadence());
         mesg.setGpsAccuracy(asShort(position.getPdop()));
         return mesg;
     }

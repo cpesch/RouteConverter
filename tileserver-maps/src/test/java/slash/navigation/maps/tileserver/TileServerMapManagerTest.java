@@ -13,6 +13,7 @@ import java.util.List;
 import static javax.swing.SwingUtilities.invokeAndWait;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static slash.navigation.maps.tileserver.TileServerMapManager.resolveCopyrightText;
 import static slash.navigation.maps.tileserver.TileServerMapManager.retrieveCopyrightText;
@@ -111,6 +112,67 @@ public class TileServerMapManagerTest {
             assertEquals(2, manager.getAvailableMapsModel().getRowCount());
             assertFalse(manager.getAvailableMapsModel().getItems().stream()
                     .filter(m -> m.id().equals("dead")).findFirst().orElseThrow().active());
+        } finally {
+            manager.dispose();
+        }
+    }
+
+    private static void rescan(TileServerMapManager manager) throws InvocationTargetException, InterruptedException {
+        manager.scanTileServers();
+        invokeAndWait(() -> {
+        });
+    }
+
+    @Test
+    public void testRescanReplacesAChangedMapAndAddsANewOne() throws Exception {
+        writeCatalog("mapservers.xml", MAP_NS, entry("mapServer", "changed", ""), entry("mapServer", "same", ""));
+        TileServerMapManager manager = scan();
+        try {
+            TileServer same = manager.getAvailableMapsModel().getItem(1);
+            writeCatalog("mapservers.xml", MAP_NS, entry("mapServer", "changed", "", "new"), entry("mapServer", "same", ""),
+                    entry("mapServer", "added", ""));
+            rescan(manager);
+
+            assertEquals(List.of("changed", "same", "added"),
+                    manager.getAvailableMapsModel().getItems().stream().map(TileServer::id).toList());
+            assertEquals("new", manager.getAvailableMapsModel().getItem(0).copyrightText());
+            assertSame(same, manager.getAvailableMapsModel().getItem(1));
+        } finally {
+            manager.dispose();
+        }
+    }
+
+    @Test
+    public void testRescanWhileTheModelsAreFilled() throws Exception {
+        writeCatalog("mapservers.xml", MAP_NS, entry("mapServer", "a", ""), entry("mapServer", "b", ""), entry("mapServer", "c", ""));
+        TileServerMapManager manager = new TileServerMapManager(tmp);
+        try {
+            boolean[] rescanned = {false};
+            manager.getAvailableMapsModel().addTableModelListener(e -> {
+                if (!rescanned[0]) {
+                    rescanned[0] = true;
+                    manager.scanTileServers();
+                }
+            });
+            // runs the fill on this thread's behalf and passes on what it throws
+            invokeAndWait(manager::scanTileServers);
+            rescan(manager);
+            assertTrue(rescanned[0]);
+            assertEquals(List.of("a", "b", "c"), manager.getAvailableMapsModel().getItems().stream().map(TileServer::id).sorted().toList());
+        } finally {
+            manager.dispose();
+        }
+    }
+
+    @Test
+    public void testRescanDoesNotListAChangedOverlayTwice() throws Exception {
+        writeCatalog("overlayservers.xml", OVERLAY_NS, entry("overlayServer", "changed", ""));
+        TileServerMapManager manager = scan();
+        try {
+            writeCatalog("overlayservers.xml", OVERLAY_NS, entry("overlayServer", "changed", "", "new"),
+                    entry("overlayServer", "added", ""));
+            rescan(manager);
+            assertEquals(List.of("added", "changed"), ids(manager));
         } finally {
             manager.dispose();
         }

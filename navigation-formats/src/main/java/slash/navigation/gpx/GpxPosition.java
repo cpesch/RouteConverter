@@ -206,6 +206,17 @@ public class GpxPosition extends Wgs84Position implements ExtendedSensorNavigati
             super.setHeartBeat(heartBeat);
     }
 
+    public Short getCadence() {
+        return getPositionExtension() != null ? getPositionExtension().getCadence() : super.getCadence();
+    }
+
+    public void setCadence(Short cadence) {
+        if (getPositionExtension() != null)
+            getPositionExtension().setCadence(cadence);
+        else
+            super.setCadence(cadence);
+    }
+
     public GarminFlightPlanPosition asGarminFlightPlanPosition() {
         GarminFlightPlanPosition position = new GarminFlightPlanPosition(getLongitude(), getLatitude(), getElevation(),
                 asName(getDescription()), asDesc(getDescription()));

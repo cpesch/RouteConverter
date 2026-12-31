@@ -103,7 +103,6 @@ import static slash.navigation.converter.gui.helpers.MapViewImplementation.JavaF
 import static slash.navigation.converter.gui.models.LocalActionConstants.POSITIONS;
 import static slash.navigation.datasources.DataSourceManager.FORMAT_XML;
 import static slash.navigation.datasources.DataSourceManager.V1;
-import static slash.navigation.download.Action.Copy;
 import static slash.navigation.gui.helpers.JMenuHelper.findItem;
 import static slash.navigation.gui.helpers.JMenuHelper.findMenu;
 import static slash.navigation.gui.helpers.UIHelper.*;
@@ -348,19 +347,13 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
     private void openMapAndProfileView() {
         BackgroundExecutor.submit("DownloadTileServerList", () -> {
             try {
-                File mapServers = new File(getApplicationDirectory("tileservers"), "mapservers.xml");
-                getDownloadManager().executeDownload("RouteConverter Map Servers", getApiUrl() + V1 + "mapservers/" + FORMAT_XML + FEATURES_APIKEY, Copy,
-                        mapServers, () -> {
-
-                            File overlayServers = new File(getApplicationDirectory("tileservers"), "overlayservers.xml");
-                            getDownloadManager().executeDownload("RouteConverter Overlay Servers",
-                                    getApiUrl() + V1 + "overlayservers/" + FORMAT_XML + FEATURES_APIKEY, Copy, overlayServers,
-                                    () -> {
-                                        getTileServerMapManager().scanTileServers();
-                                        // the scan adds the maps in the AWT event queue, too
-                                        invokeInAwtEventQueue(this::handleTileServersScanned);
-                                    });
-                        });
+                File directory = getApplicationDirectory("tileservers");
+                boolean available = new TileServerCatalogLoader(getDownloadManager(), () -> getTileServerMapManager().scanTileServers()).
+                        load(getApiUrl() + V1 + "mapservers/" + FORMAT_XML + FEATURES_APIKEY, new File(directory, "mapservers.xml"),
+                                getApiUrl() + V1 + "overlayservers/" + FORMAT_XML + FEATURES_APIKEY, new File(directory, "overlayservers.xml"));
+                if (available)
+                    // the scan adds the maps in the AWT event queue, too
+                    invokeInAwtEventQueue(this::handleTileServersScanned);
             } catch (Exception e) {
                 log.warning("Could not download tile servers: " + e);
             }

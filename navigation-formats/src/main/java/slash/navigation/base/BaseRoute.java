@@ -32,6 +32,7 @@ import slash.navigation.columbus.ColumbusGpsType2Format;
 import slash.navigation.common.BoundingBox;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.common.SimpleNavigationPosition;
+import slash.navigation.copilot.CoPilot10Format;
 import slash.navigation.copilot.CoPilot6Format;
 import slash.navigation.copilot.CoPilot7Format;
 import slash.navigation.copilot.CoPilot8Format;
@@ -685,6 +686,13 @@ public abstract class BaseRoute<P extends BaseNavigationPosition, F extends Base
         if (getFormat() instanceof ColumbusFusionFormat)
             return (SimpleRoute) this;
         return asSimpleFormat(new ColumbusFusionFormat());
+    }
+
+    @SuppressWarnings({"UnusedDeclaration", "rawtypes"})
+    public SimpleRoute asCoPilot10Format() {
+        if (getFormat() instanceof CoPilot10Format)
+            return (SimpleRoute) this;
+        return asSimpleFormat(new CoPilot10Format());
     }
 
     @SuppressWarnings({"UnusedDeclaration", "rawtypes"})

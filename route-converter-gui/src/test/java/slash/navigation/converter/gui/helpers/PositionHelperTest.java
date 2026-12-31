@@ -114,6 +114,14 @@ public class PositionHelperTest {
         assertEquals("", extractHeartBeat(position));
     }
 
+    @Test
+    public void testExtractCadence() {
+        Wgs84Position position = new Wgs84Position(10.0, 50.0, null, null, null, null);
+        assertEquals("", extractCadence(position));
+        position.setCadence((short) 87);
+        assertEquals("87 rpm", extractCadence(position));
+    }
+
     // ---- extractHeading / extractHdop ----
 
     @Test

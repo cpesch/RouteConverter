@@ -186,6 +186,7 @@ public class ProfileView implements PositionsSelectionModel {
             case Elevation -> profileModel.getUnitSystem().getElevationName();
             case Speed -> profileModel.getUnitSystem().getSpeedName();
             case HeartBeat -> "bpm";
+            case Cadence -> "rpm";
         };
     }
 

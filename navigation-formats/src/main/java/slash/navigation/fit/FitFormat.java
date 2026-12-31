@@ -25,12 +25,18 @@ import slash.navigation.base.*;
 import slash.navigation.common.NavigationPosition;
 
 import java.io.*;
+import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.logging.Logger;
 
 import static com.garmin.fit.Fit.ProtocolVersion.V2_0;
 import static java.lang.String.format;
+import static java.nio.ByteOrder.LITTLE_ENDIAN;
+import static java.nio.charset.StandardCharsets.US_ASCII;
 import static slash.common.helpers.ExceptionHelper.getLocalizedMessage;
+import static slash.navigation.base.RouteCharacteristics.Track;
+import static slash.navigation.base.RouteCharacteristics.Waypoints;
+import static slash.navigation.base.RouteComments.commentPositions;
 
 /**
  * Reads and writes Garmin FIT (.fit) files.
@@ -40,6 +46,9 @@ import static slash.common.helpers.ExceptionHelper.getLocalizedMessage;
 
 public class FitFormat extends SimpleFormat<Wgs84Route> {
     static final Logger log = Logger.getLogger(FitFormat.class.getName());
+    private static final int MINIMUM_HEADER_SIZE = 12;
+    private static final int HEADER_SIZE_WITH_CRC = 14;
+    private static final int CRC_SIZE = 2;
 
     public String getName() {
         return "Garmin FIT (*" + getExtension() + ")";
@@ -76,13 +85,76 @@ public class FitFormat extends SimpleFormat<Wgs84Route> {
     }
 
     public void read(InputStream source, ParserContext<Wgs84Route> context) throws IOException {
+        source.mark(MINIMUM_HEADER_SIZE);
+        boolean isFit = isHeader(source.readNBytes(MINIMUM_HEADER_SIZE), 0);
+        source.reset();
+        if (!isFit)
+            throw new IllegalArgumentException(format("FIT integrity check failed: %s", context.getFile()));
+
+        MesgParser parser = new MesgParser();
+        parser.setName(context.getFile().getName());
+        readSegments(source.readAllBytes(), parser, context);
+
+        // unnamed course points get the same default description as other unnamed positions
+        commentPositions(parser.getCoursePoints());
+
+        if (parser.isLineAndCoursePoints()) {
+            context.appendRoute(new Wgs84Route(this, Track, parser.getName(), parser.getLinePositions()));
+            context.appendRoute(new Wgs84Route(this, Waypoints, parser.getName(), parser.getCoursePoints()));
+        } else {
+            List<Wgs84Position> positions = parser.getPositions();
+            if (!positions.isEmpty())
+                context.appendRoute(new Wgs84Route(this, parser.getCharacteristics(), parser.getName(), positions));
+        }
+    }
+
+    /**
+     * A FIT file may consist of several FIT files chained one after another. A broken segment
+     * after the first one ends reading but keeps what has been read before.
+     */
+    private void readSegments(byte[] bytes, MesgParser parser, ParserContext<Wgs84Route> context) throws IOException {
+        int offset = 0;
+        while (offset < bytes.length) {
+            if (offset > 0 && !isHeader(bytes, offset)) {
+                log.warning(format("Ignoring %d bytes after FIT data in %s", bytes.length - offset, context.getFile()));
+                break;
+            }
+
+            int length = getSegmentLength(bytes, offset);
+            try {
+                readSegment(new ByteArrayInputStream(bytes, offset, length), parser, context);
+            } catch (IllegalArgumentException | FitRuntimeException e) {
+                if (offset == 0)
+                    throw e;
+                log.warning(format("Ignoring broken chained FIT data at offset %d in %s: %s", offset, context.getFile(), getLocalizedMessage(e)));
+                break;
+            }
+            offset += length;
+        }
+    }
+
+    private boolean isHeader(byte[] bytes, int offset) {
+        return bytes.length - offset >= MINIMUM_HEADER_SIZE &&
+                (bytes[offset] == MINIMUM_HEADER_SIZE || bytes[offset] == HEADER_SIZE_WITH_CRC) &&
+                new String(bytes, offset + 8, 4, US_ASCII).equals(".FIT");
+    }
+
+    private int getSegmentLength(byte[] bytes, int offset) {
+        int remaining = bytes.length - offset;
+        long dataSize = ByteBuffer.wrap(bytes, offset + 4, 4).order(LITTLE_ENDIAN).getInt() & 0xFFFFFFFFL;
+        // without a data size the end of the segment is unknown, see the fallback in readSegment()
+        if (dataSize == 0)
+            return remaining;
+        return (int) Math.min(remaining, bytes[offset] + dataSize + CRC_SIZE);
+    }
+
+    private void readSegment(InputStream source, MesgParser parser, ParserContext<Wgs84Route> context) throws IOException {
         Decode decode = new Decode();
         MesgBroadcaster broadcaster = new MesgBroadcaster(decode);
         broadcaster.addListener(new MesgLogger());
-        MesgParser parser = new MesgParser();
-        parser.setName(context.getFile().getName());
         broadcaster.addListener((CourseMesgListener) parser);
         broadcaster.addListener((CoursePointMesgListener) parser);
+        broadcaster.addListener((FileIdMesgListener) parser);
         broadcaster.addListener((GpsMetadataMesgListener) parser);
         broadcaster.addListener((RecordMesgListener) parser);
         broadcaster.addListener((SegmentPointMesgListener) parser);
@@ -104,10 +176,6 @@ public class FitFormat extends SimpleFormat<Wgs84Route> {
                 throw new IllegalArgumentException(format("Cannot decode fit file %s: %s", context.getFile(), getLocalizedMessage(e)));
             }
         }
-
-        List<Wgs84Position> positions = parser.getPositions();
-        if (!positions.isEmpty())
-            context.appendRoute(new Wgs84Route(this, parser.getCharacteristics(), parser.getName(), positions));
     }
 
     public void write(Wgs84Route route, PrintWriter writer, int startIndex, int endIndex) {
