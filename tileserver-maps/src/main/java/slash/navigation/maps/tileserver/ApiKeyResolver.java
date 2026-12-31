@@ -23,12 +23,11 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.function.Function;
 
-import static java.util.Locale.ROOT;
 import static slash.common.io.Transfer.trim;
 
 /**
- * Resolves the API key of a {@link TileServer}: from its {@link ApiKeyProvider} when the catalog names one, else
- * from the copyright for Thunderforest and Mapbox rows of custom or old catalogs.
+ * Resolves the API key of a {@link TileServer} from the {@link ApiKeyProvider} that the catalog
+ * names for it.
  *
  * @author Christian Pesch
  */
@@ -67,31 +66,10 @@ public final class ApiKeyResolver {
     }
 
     /**
-     * @return the provider whose key a tile server uses: its catalog provider, else the built-in Thunderforest or
-     * Mapbox provider matched by copyright, else null when it needs no key or its URL has one
-     */
-    static ApiKeyProvider provider(TileServer server) {
-        if (server.apiKeyProvider() != null)
-            return server.apiKeyProvider();
-        String copyright = server.copyright() != null ? server.copyright().toLowerCase(ROOT) : "";
-        ApiKeyProvider provider = copyright.contains(ApiKeyProviders.THUNDERFOREST_ID) ? ApiKeyProviders.THUNDERFOREST :
-                copyright.contains(ApiKeyProviders.MAPBOX_ID) ? ApiKeyProviders.MAPBOX : null;
-        return provider != null && !hasParameter(server.urlPattern(), provider.parameter()) ? provider : null;
-    }
-
-    // rows of a custom catalog may carry the user's own key in the URL
-    private static boolean hasParameter(String url, String parameter) {
-        if (url == null)
-            return false;
-        String lowerCaseUrl = url.toLowerCase(ROOT);
-        return lowerCaseUrl.contains("?" + parameter + "=") || lowerCaseUrl.contains("&" + parameter + "=");
-    }
-
-    /**
      * @return the id of the provider whose key a tile server uses, or null when it needs no key
      */
     public static String providerId(TileServer server) {
-        ApiKeyProvider provider = provider(server);
+        ApiKeyProvider provider = server.apiKeyProvider();
         return provider != null ? provider.id() : null;
     }
 
@@ -99,7 +77,7 @@ public final class ApiKeyResolver {
      * @param keyLookup returns the key stored for a provider id, or null
      */
     public static KeyState keyState(TileServer server, Function<String, String> keyLookup) {
-        ApiKeyProvider provider = provider(server);
+        ApiKeyProvider provider = server.apiKeyProvider();
         if (provider == null)
             return KeyState.NOT_KEYED;
         if (trim(keyLookup.apply(provider.id())) != null)
@@ -112,7 +90,7 @@ public final class ApiKeyResolver {
      * @return the key and how to send it, or null when the tile server needs no key or none is stored
      */
     public static ResolvedKey resolve(TileServer server, Function<String, String> keyLookup) {
-        ApiKeyProvider provider = provider(server);
+        ApiKeyProvider provider = server.apiKeyProvider();
         if (provider == null)
             return null;
         String key = trim(keyLookup.apply(provider.id()));

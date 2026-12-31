@@ -14,9 +14,11 @@
 - Selecting a small map in the Maps dialog, for example Berlin, no longer zooms in so far that nothing around its border helps to locate it
 - Options → API Keys has a link to a help page that explains which keys there are, what they cost and how to get one; "Get key" for Google opens the RouteConverter help page about Google API keys (#540)
 - If the online map shown at startup needs an API key and none is entered, a message says so; click it to enter the key (#540)
+- Thunderforest and Mapbox keys are only used for maps whose catalog entry names the key provider, as for all other providers. If you added one of their maps in your own map servers file, put the key into its URL or add an `apiKey` element
 - Downloads and requests to web services now use Apache HttpClient 5.7, up from 5.6.6
 - The log file is usually less than half as long: one line per message with a sortable time, the same in every language, and one line per download. That makes error reports smaller, too
 - The log file shows how many tiles were requested and downloaded from each online map and overlay, for the session and in total
+- The log file shows how often each web service such as GeoNames or Google was used, also if there is no API key for it
 
 ### Fixes
 
