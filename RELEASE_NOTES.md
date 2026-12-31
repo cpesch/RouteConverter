@@ -6,6 +6,7 @@
 
 - Several offline maps can be displayed together as one map, for example neighbouring countries: select them in the Maps dialog and click Display; offline search and points of interest use all of them. After a map download a message offers to show the new maps with the current one
 - A check mark in the Maps dialog shows which maps are displayed
+- SeeYou waypoint files (*.cup), used by SeeYou, XCSoar and other gliding software, can be opened and saved; tasks in them are not read
 
 ### Changes
 
