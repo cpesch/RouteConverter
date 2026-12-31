@@ -27,6 +27,7 @@ import slash.navigation.maps.tileserver.helpers.TileServerService;
 
 import java.io.File;
 import java.util.Comparator;
+import java.util.List;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 
@@ -124,27 +125,55 @@ public class TileServerMapManager {
 
     public void scanTileServers() {
         tileServerService.initialize();
+        // the next scan may clear the lists of the service while the event queue still works on these
+        List<MapServerType> maps = List.copyOf(tileServerService.getMaps());
+        List<OverlayServerType> overlays = List.copyOf(tileServerService.getOverlays());
 
         invokeInAwtEventQueue(() -> {
-            for (MapServerType type : tileServerService.getMaps())
-                availableMapsModel.addOrUpdateItem(new TileServer(type.getId(), type.getName(),
+            for (MapServerType type : maps)
+                addOrReplaceMap(new TileServer(type.getId(), type.getName(),
                         type.getUrlPattern(), trim(type.getHidpiUrlPattern()), type.getHost(), formatBoolean(type.isActive()),
                         formatInt(type.getMinZoom()), formatInt(type.getMaxZoom()),
                         type.getCopyright(), resolveCopyrightText(type.getCopyright(), type.getAttribution()),
                         toApiKeyProvider(type.getApiKey())));
 
-            for (OverlayServerType type : tileServerService.getOverlays()) {
+            for (OverlayServerType type : overlays) {
                 // inactive overlays are dead tile servers: neither offer them nor restore them as applied
                 boolean active = formatBoolean(type.isActive());
                 if (!active)
                     continue;
 
-                availableOverlaysModel.addOrUpdateItem(new TileServer(type.getId(), type.getName(),
+                addOverlay(new TileServer(type.getId(), type.getName(),
                         type.getUrlPattern(), trim(type.getHidpiUrlPattern()), type.getHost(), active,
                         formatInt(type.getMinZoom()), formatInt(type.getMaxZoom()),
                         type.getCopyright(), resolveCopyrightText(type.getCopyright(), type.getAttribution()),
                         toApiKeyProvider(type.getApiKey())));
             }
         });
+    }
+
+    // tile servers are equal if all of their fields are: a map whose catalog entry has changed since the last
+    // scan has to replace the old one, or both would be listed
+    private void addOrReplaceMap(TileServer tileServer) {
+        int index = indexOf(availableMapsModel, tileServer.id());
+        if (index == -1)
+            availableMapsModel.addOrUpdateItem(tileServer);
+        else if (!tileServer.equals(availableMapsModel.getItem(index)))
+            availableMapsModel.update(index, tileServer);
+    }
+
+    // the overlays menu and the applied overlays hold on to the tile server they got first: a changed overlay
+    // takes effect with the next start
+    private void addOverlay(TileServer tileServer) {
+        if (indexOf(availableOverlaysModel, tileServer.id()) == -1)
+            availableOverlaysModel.addOrUpdateItem(tileServer);
+    }
+
+    private static int indexOf(ItemTableModel<TileServer> model, String id) {
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (model.getItem(i).id().equals(id))
+                return i;
+        }
+        return -1;
     }
 }
