@@ -160,6 +160,15 @@ public class PositionHelper {
         return format("%d bpm", heartBeat);
     }
 
+    public static String extractCadence(NavigationPosition position) {
+        Short cadence = null;
+        if (position instanceof ExtendedSensorNavigationPosition extendedPosition)
+            cadence = extendedPosition.getCadence();
+        if (cadence == null)
+            return "";
+        return format("%d rpm", cadence);
+    }
+
     public static String formatHeading(Double heading) {
         if (heading == null)
             return "";

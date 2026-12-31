@@ -274,6 +274,21 @@ public class ExcelPosition extends BaseNavigationPosition implements ExtendedSen
         setCellAsShort(Heartbeat, heartBeat);
     }
 
+    public Short getCadence() {
+        return getCellAsShort(Cadence);
+    }
+
+    public void setCadence(Short cadence) {
+        if (cadence != null)
+            setCellAsShort(Cadence, cadence);
+        else {
+            // don't add an empty column, and don't write 0 for a position without cadence
+            Cell cell = getCell(Cadence);
+            if (cell != null)
+                cell.setBlank();
+        }
+    }
+
     public Double getHeading() {
         return getCellAsDouble(Heading);
     }

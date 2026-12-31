@@ -436,6 +436,7 @@ public class ExcelRoute extends BaseRoute<ExcelPosition, ExcelFormat> {
             transfer(source.getDescription(), position::setDescription);
             transfer(source.getHeading(), position::setHeading);
             transfer(source.getHeartBeat(), position::setHeartBeat);
+            transfer(source.getCadence(), position::setCadence);
             transfer(source.getPressure(), position::setPressure);
             transfer(source.getTemperature(), position::setTemperature);
         }

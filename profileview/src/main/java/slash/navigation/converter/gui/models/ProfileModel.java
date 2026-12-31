@@ -129,6 +129,8 @@ public class ProfileModel extends PositionsModelToXYSeriesSynchronizer {
                 return formatSpeed(position.getSpeed());
             case HeartBeat:
                 return formatHeartBeat(position);
+            case Cadence:
+                return formatCadence(position);
             default:
                 throw new IllegalArgumentException(format("X-Axis mode %s is not supported", yAxisMode));
         }
@@ -155,6 +157,13 @@ public class ProfileModel extends PositionsModelToXYSeriesSynchronizer {
         if (position instanceof ExtendedSensorNavigationPosition)
             heartBeat = ((ExtendedSensorNavigationPosition) position).getHeartBeat();
         return heartBeat != null ? heartBeat.doubleValue() : null;
+    }
+
+    private Double formatCadence(NavigationPosition position) {
+        Short cadence = null;
+        if (position instanceof ExtendedSensorNavigationPosition extendedPosition)
+            cadence = extendedPosition.getCadence();
+        return cadence != null ? cadence.doubleValue() : null;
     }
 
     public UnitSystem getUnitSystem() {

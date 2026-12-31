@@ -138,6 +138,10 @@ public abstract class GpxFormat extends XmlNavigationFormat<GpxRoute> implements
         return preferences.getBoolean("writeHeartBeat", true);
     }
 
+    protected boolean isWriteCadence() {
+        return preferences.getBoolean("writeCadence", true);
+    }
+
     protected boolean isWriteName() {
         return preferences.getBoolean("writeName", true);
     }

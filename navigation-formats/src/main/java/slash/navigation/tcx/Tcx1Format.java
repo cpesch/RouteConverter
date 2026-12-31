@@ -70,6 +70,7 @@ public class Tcx1Format extends TcxFormat {
                     null,
                     trackpointT);
             position.setHeartBeat(trackpointT.getHeartRateBpm());
+            position.setCadence(trackpointT.getCadence());
             result.add(position);
         }
         return result;
@@ -279,6 +280,7 @@ public class Tcx1Format extends TcxFormat {
             if (!isEmpty(position.getElevation()))
                 trackpointT.setAltitudeMeters(position.getElevation());
             trackpointT.setHeartRateBpm(getHeartBeat(position));
+            trackpointT.setCadence(getCadence(position));
             trackpointT.setPosition(createPosition(position));
             trackpointT.setTime(formatXMLTime(position.getTime()));
 

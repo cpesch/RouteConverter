@@ -159,12 +159,16 @@ public abstract class CoPilotFormat extends SimpleFormat<Wgs84Route> {
         String city = trim(map.get(CITY));
         String county = trim(map.get(COUNTY));
         String address = trim(map.get(ADDRESS));
-        String description = (state != null ? state + (zip != null ? "-" : " ") : "") +
-                (zip != null ? zip + " " : "") + (city != null ? city : "") +
-                (county != null ? ", " + county : "") + (address != null ? ", " + address : "");
+        String description = asDescription(state, zip, city, county, address);
         return new Wgs84Position(longitude != null ? longitude / INTEGER_FACTOR : null,
                 latitude != null ? latitude / INTEGER_FACTOR : null,
-                null, null, null, trim(description));
+                null, null, null, description);
+    }
+
+    static String asDescription(String state, String zip, String city, String county, String address) {
+        return trim((state != null ? state + (zip != null ? "-" : " ") : "") +
+                (zip != null ? zip + " " : "") + (city != null ? city : "") +
+                (county != null ? ", " + county : "") + (address != null ? ", " + address : ""));
     }
 
     protected void writeHeader(Wgs84Route route, PrintWriter writer) {

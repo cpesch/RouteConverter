@@ -70,7 +70,7 @@ public abstract class TcxFormat extends XmlNavigationFormat<TcxRoute> implements
 
             WptType wpt = position.getOrigin(WptType.class);
             if (wpt != null) {
-                Double heartBeat = getHeartBeat(wpt);
+                Double heartBeat = getTrackPointExtensionValue(wpt, "hr");
                 if (heartBeat != null)
                     return heartBeat.shortValue();
             }
@@ -88,22 +88,45 @@ public abstract class TcxFormat extends XmlNavigationFormat<TcxRoute> implements
         return null;
     }
 
-    private Double getHeartBeat(WptType wptType) {
-        Double heartBeat = null;
+    protected Short getCadence(Wgs84Position position) {
+        if (position != null) {
+            if (position.getCadence() != null)
+                return position.getCadence();
+
+            WptType wpt = position.getOrigin(WptType.class);
+            if (wpt != null) {
+                Double cadence = getTrackPointExtensionValue(wpt, "cad");
+                if (cadence != null)
+                    return cadence.shortValue();
+            }
+            slash.navigation.tcx.binding1.TrackpointT trackpointT1 = position.getOrigin(slash.navigation.tcx.binding1.TrackpointT.class);
+            if (trackpointT1 != null) {
+                return trackpointT1.getCadence();
+            }
+            slash.navigation.tcx.binding2.TrackpointT trackpointT2 = position.getOrigin(slash.navigation.tcx.binding2.TrackpointT.class);
+            if (trackpointT2 != null) {
+                return trackpointT2.getCadence();
+            }
+        }
+        return null;
+    }
+
+    private Double getTrackPointExtensionValue(WptType wptType, String elementName) {
+        Double value = null;
         if (wptType.getExtensions() != null) {
             for (Object any : wptType.getExtensions().getAny()) {
                 if (any instanceof Element extension) {
                     if ("TrackPointExtension".equals(extension.getLocalName())) {
                         for (int i = 0; i < extension.getChildNodes().getLength(); i++) {
-                            Node hr = extension.getChildNodes().item(i);
-                            if ("hr".equals(hr.getLocalName()))
-                                heartBeat = parseDouble(hr.getTextContent());
+                            Node child = extension.getChildNodes().item(i);
+                            if (elementName.equals(child.getLocalName()))
+                                value = parseDouble(child.getTextContent());
                         }
                     }
                 }
             }
         }
-        return heartBeat;
+        return value;
     }
 
     public int getMaximumRouteNameLength() {

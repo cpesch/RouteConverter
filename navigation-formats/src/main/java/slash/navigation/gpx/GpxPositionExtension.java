@@ -354,6 +354,45 @@ public class GpxPositionExtension {
     }
 
 
+    public Short getCadence() {
+        Predicate<String> matchesName = name -> "cad".equalsIgnoreCase(name);
+        return readExtension(
+                value -> {
+                    if (value instanceof slash.navigation.gpx.trackpoint1.TrackPointExtensionT trackPoint)
+                        return trackPoint.getCad();
+                    if (value instanceof slash.navigation.gpx.trackpoint2.TrackPointExtensionT trackPoint)
+                        return trackPoint.getCad();
+                    return null;
+                },
+                matchesName,
+                byLocalName(matchesName),
+                text -> {
+                    Double cadence = parseDouble(text, false);
+                    return cadence != null ? cadence.shortValue() : null;
+                });
+    }
+
+    public void setCadence(Short cadence) {
+        // don't create an empty extension for a position without cadence
+        if (cadence == null && getCadence() == null)
+            return;
+        writeExtension(
+                value -> {
+                    if (value instanceof slash.navigation.gpx.trackpoint1.TrackPointExtensionT trackPoint) {
+                        trackPoint.setCad(cadence);
+                        return true;
+                    }
+                    if (value instanceof slash.navigation.gpx.trackpoint2.TrackPointExtensionT trackPoint) {
+                        trackPoint.setCad(cadence);
+                        return true;
+                    }
+                    return false;
+                },
+                byName("cad"),
+                element -> element.setTextContent(cadence != null ? formatShortAsString(cadence) : ""),
+                trackPoint -> trackPoint.setCad(cadence));
+    }
+
     private <T> T getExtension(Class<T> extensionClass) {
         List<Object> anys = wptType.getExtensions().getAny();
         for (Object any : anys) {
@@ -382,7 +421,7 @@ public class GpxPositionExtension {
 
     private void mergeExtension(slash.navigation.gpx.trackpoint1.TrackPointExtensionT trackpoint1, slash.navigation.gpx.trackpoint2.TrackPointExtensionT trackpoint2) {
         copyIfTargetEmpty(isEmpty(trackpoint1.getAtemp()), isEmpty(trackpoint2.getAtemp()), () -> trackpoint2.setAtemp(trackpoint1.getAtemp()));
-        copyIfTargetEmpty(isEmpty(trackpoint1.getCad()),   isEmpty(trackpoint2.getCad()),   () -> trackpoint2.setCad(trackpoint1.getCad()));
+        copyIfTargetEmpty(trackpoint1.getCad() == null,      trackpoint2.getCad() == null,      () -> trackpoint2.setCad(trackpoint1.getCad()));
         copyIfTargetEmpty(isEmpty(trackpoint1.getDepth()), isEmpty(trackpoint2.getDepth()), () -> trackpoint2.setDepth(trackpoint1.getDepth()));
         copyIfTargetEmpty(isEmpty(trackpoint1.getHr()),    isEmpty(trackpoint2.getHr()),    () -> trackpoint2.setHr(trackpoint1.getHr()));
         copyIfTargetEmpty(isEmpty(trackpoint1.getWtemp()), isEmpty(trackpoint2.getWtemp()), () -> trackpoint2.setWtemp(trackpoint1.getWtemp()));
@@ -425,14 +464,15 @@ public class GpxPositionExtension {
                 (trackPoint.getExtensions() == null || trackPoint.getExtensions().getAny().isEmpty());
     }
 
+    // a cadence of 0 is a measured value (standing still or coasting), only a missing one is empty
     private boolean isEmptyExtension(slash.navigation.gpx.trackpoint1.TrackPointExtensionT trackPoint) {
-        return allEmpty(isEmpty(trackPoint.getAtemp()), isEmpty(trackPoint.getCad()), isEmpty(trackPoint.getDepth()),
+        return allEmpty(isEmpty(trackPoint.getAtemp()), trackPoint.getCad() == null, isEmpty(trackPoint.getDepth()),
                 isEmpty(trackPoint.getHr()), isEmpty(trackPoint.getWtemp())) &&
                 (trackPoint.getExtensions() == null || trackPoint.getExtensions().getAny().isEmpty());
     }
 
     private boolean isEmptyExtension(slash.navigation.gpx.trackpoint2.TrackPointExtensionT trackPoint) {
-        return allEmpty(isEmpty(trackPoint.getAtemp()), isEmpty(trackPoint.getBearing()), isEmpty(trackPoint.getCad()),
+        return allEmpty(isEmpty(trackPoint.getAtemp()), isEmpty(trackPoint.getBearing()), trackPoint.getCad() == null,
                 isEmpty(trackPoint.getCourse()), isEmpty(trackPoint.getDepth()), isEmpty(trackPoint.getHr()),
                 isEmpty(trackPoint.getSpeed()), isEmpty(trackPoint.getWtemp())) &&
                 (trackPoint.getExtensions() == null || trackPoint.getExtensions().getAny().isEmpty());

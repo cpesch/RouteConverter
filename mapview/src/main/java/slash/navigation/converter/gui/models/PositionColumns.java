@@ -38,6 +38,7 @@ public interface PositionColumns {
     int TEMPERATURE_COLUMN_INDEX = 17;
     int PRESSURE_COLUMN_INDEX = 16;
     int HEART_BEAT_COLUMN_INDEX = 19;
+    int CADENCE_COLUMN_INDEX = 27;
     int HEADING_COLUMN_INDEX = 20;
     int HDOP_COLUMN_INDEX = 21;
     int QUALITY_COLUMN_INDEX = 22;

@@ -46,6 +46,7 @@ public class Wgs84Position extends BaseNavigationPosition implements ExtendedSen
     protected WaypointType waypointType;
     private Double elevation, speed;
     private Short heartBeat;
+    private Short cadence;
     private CompactCalendar time;
     private Object origin;
 
@@ -153,6 +154,14 @@ public class Wgs84Position extends BaseNavigationPosition implements ExtendedSen
 
     public void setHeartBeat(Short heartBeat) {
         this.heartBeat = heartBeat;
+    }
+
+    public Short getCadence() {
+        return cadence;
+    }
+
+    public void setCadence(Short cadence) {
+        this.cadence = cadence;
     }
 
     public Double getHdop() {
