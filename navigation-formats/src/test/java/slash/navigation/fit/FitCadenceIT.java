@@ -34,6 +34,7 @@ import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static slash.navigation.base.ReadIT.UNRECOGNIZED_PATH;
 
 public class FitCadenceIT {
@@ -46,8 +47,11 @@ public class FitCadenceIT {
 
     @Test
     public void cadenceOfARecordingIsKeptWhenConvertingToGpx() throws IOException {
+        File file = new File(UNRECOGNIZED_PATH, "649-2017-06-10-13-12-25.fit");
+        assumeTrue(file.exists(), "Sample file not found: " + file.getAbsolutePath());
+
         ParserResult source = new NavigationFormatParser(new NavigationFormatRegistry())
-                .read(new File(UNRECOGNIZED_PATH, "649-2017-06-10-13-12-25.fit"), List.of(new FitFormat()));
+                .read(file, List.of(new FitFormat()));
         assertTrue(source.isSuccessful());
         List<Short> expected = cadences(source.getAllRoutes());
         assertEquals(2802, expected.stream().filter(Objects::nonNull).count());
