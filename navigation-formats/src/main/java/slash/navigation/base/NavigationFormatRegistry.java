@@ -83,6 +83,7 @@ import slash.navigation.nmn.*;
 import slash.navigation.ovl.OvlFormat;
 import slash.navigation.photo.PhotoFormat;
 import slash.navigation.rtz.RtzFormat;
+import slash.navigation.seeyou.SeeYouWaypointFormat;
 import slash.navigation.simple.*;
 import slash.navigation.tcx.Tcx1Format;
 import slash.navigation.tcx.Tcx2Format;
@@ -262,6 +263,8 @@ public class NavigationFormatRegistry {
         addFormat(MtkLoggerBinaryFormat.class);
         addFormat(FlightRecorderDataFormat.class);
         addFormat(WintecWbt202TesFormat.class);
+        // before the CSV formats, which would otherwise read the "lat" and "lon" columns of a CUP file
+        addFormat(SeeYouWaypointFormat.class);
 
         // greedy native formats
         addFormat(CsvCommaFormat.class);
