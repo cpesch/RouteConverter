@@ -300,6 +300,8 @@ public class ConvertIT {
             convertRoundtrip(TEST_PATH + "from-copilot8.trp", new CoPilot8Format(), new ColumbusGpsType2Format());
             convertRoundtrip(TEST_PATH + "from-copilot9.trp", new CoPilot9Format(), new ColumbusGpsType1Format());
             convertRoundtrip(TEST_PATH + "from-copilot9.trp", new CoPilot9Format(), new ColumbusGpsType2Format());
+            convertRoundtrip(TEST_PATH + "from-copilot10.trp", new CoPilot10Format(), new ColumbusGpsType1Format());
+            convertRoundtrip(TEST_PATH + "from-copilot10.trp", new CoPilot10Format(), new ColumbusGpsType2Format());
         });
     }
 
@@ -309,6 +311,7 @@ public class ConvertIT {
         convertRoundtrip(TEST_PATH + "from-copilot7.trp", new CoPilot7Format(), new Nmn7Format());
         convertRoundtrip(TEST_PATH + "from-copilot8.trp", new CoPilot8Format(), new Nmn7Format());
         convertRoundtrip(TEST_PATH + "from-copilot9.trp", new CoPilot9Format(), new Nmn7Format());
+        convertRoundtrip(TEST_PATH + "from-copilot10.trp", new CoPilot10Format(), new Nmn7Format());
     }
 
     @Test
@@ -317,6 +320,7 @@ public class ConvertIT {
         convertRoundtrip(TEST_PATH + "from-copilot7.trp", new CoPilot7Format(), new CoPilot9Format());
         convertRoundtrip(TEST_PATH + "from-copilot8.trp", new CoPilot8Format(), new CoPilot6Format());
         convertRoundtrip(TEST_PATH + "from-copilot9.trp", new CoPilot9Format(), new CoPilot8Format());
+        convertRoundtrip(TEST_PATH + "from-copilot10.trp", new CoPilot10Format(), new CoPilot9Format());
     }
 
     @Test
