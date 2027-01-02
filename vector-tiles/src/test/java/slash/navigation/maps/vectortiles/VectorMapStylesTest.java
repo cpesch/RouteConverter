@@ -34,6 +34,7 @@ import java.util.prefs.Preferences;
 import static java.util.Locale.GERMANY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static slash.navigation.maps.vectortiles.VectorMapStyles.BASE_URL_PREFERENCE;
 import static slash.navigation.maps.vectortiles.VectorMapStyles.DEFAULT_BASE_URL;
@@ -188,6 +189,41 @@ public class VectorMapStylesTest {
         assertTrue(style.styleJson().contains("https://example.org/map_1/tiles/relief/{z}/{x}/{y}"));
         assertTrue(style.attribution().contains("https://example.org/map_1/Terms_Of_Use_eng.html"));
         assertFalse(style.styleJson().contains(DEFAULT_BASE_URL));
+    }
+
+    @Test
+    public void testEmptyBaseUrlInPreferencesIsIgnored() {
+        preferences.put(BASE_URL_PREFERENCE, " / ");
+
+        assertTrue(getStyle(GERMANY).styleJson().contains(DEFAULT_BASE_URL + "/tiles/relief/{z}/{x}/{y}"));
+    }
+
+    private VectorMapStyle getStyle(String id, String tileUrl) {
+        return VectorMapStyles.getStyle(id, tileUrl, applicationDirectory, preferences, GERMANY);
+    }
+
+    @Test
+    public void testAddressFromTheCatalog() {
+        String tileUrl = "https://example.org/vtg/map_2/tiles/vector_layers/#{zoom}/#{tilex}/#{tiley}";
+
+        VectorMapStyle style = getStyle("viamichelin-vector", tileUrl);
+        assertTrue(style.styleJson().contains("https://example.org/vtg/map_2/tiles/relief/{z}/{x}/{y}"));
+        assertTrue(style.styleJson().contains("https://example.org/vtg/map_2/sprites/nvm"));
+        assertTrue(style.attribution().contains("https://example.org/vtg/map_2/Terms_Of_Use_eng.html"));
+        assertFalse(style.styleJson().contains(DEFAULT_BASE_URL));
+
+        // the same address makes no difference, so the map is not drawn again
+        assertEquals(getStyle(GERMANY), getStyle("viamichelin-vector", DEFAULT_BASE_URL + "/tiles/vector_layers/1/2/3"));
+
+        preferences.put(BASE_URL_PREFERENCE, "https://example.com/mine");
+        assertTrue(getStyle("viamichelin-vector", tileUrl).styleJson().contains("https://example.com/mine/tiles/relief"));
+    }
+
+    @Test
+    public void testUnusableAddressFromTheCatalog() {
+        assertNull(getStyle("viamichelin-vector", "https://example.org/map_2/#{zoom}"));
+        assertNull(getStyle("viamichelin-vector", "http://example.org/map_2/tiles/#{zoom}"));
+        assertNull(getStyle("openfreemap-liberty-vector", "https://example.org/map_2/tiles/#{zoom}"));
     }
 
     @Test

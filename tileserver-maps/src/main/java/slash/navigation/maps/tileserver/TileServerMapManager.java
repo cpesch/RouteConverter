@@ -47,6 +47,7 @@ public class TileServerMapManager {
     private static final String APPLIED_OVERLAY_PREFERENCE = "appliedOverlay";
     private final TileServerService tileServerService;
     private final ItemTableModel<TileServer> availableMapsModel = new ItemTableModel<>(1);
+    private final ItemTableModel<TileServer> availableVectorMapsModel = new ItemTableModel<>(1);
     // sorted by the id, since that's the text of the overlays menu
     private final ItemTableModel<TileServer> availableOverlaysModel = new ItemTableModel<>(1,
             Comparator.comparing(TileServer::id, String.CASE_INSENSITIVE_ORDER));
@@ -72,6 +73,13 @@ public class TileServerMapManager {
         return availableMapsModel;
     }
 
+    /**
+     * @return the servers of vector tiles, which cannot be displayed like those of the available maps
+     */
+    public ItemTableModel<TileServer> getAvailableVectorMapsModel() {
+        return availableVectorMapsModel;
+    }
+
     public ItemTableModel<TileServer> getAvailableOverlaysModel() {
         return availableOverlaysModel;
     }
@@ -82,6 +90,7 @@ public class TileServerMapManager {
 
     private void initializeOnlineMaps() {
         availableMapsModel.clear();
+        availableVectorMapsModel.clear();
         availableOverlaysModel.clear();
     }
 
@@ -131,7 +140,7 @@ public class TileServerMapManager {
 
         invokeInAwtEventQueue(() -> {
             for (MapServerType type : maps)
-                addOrReplaceMap(new TileServer(type.getId(), type.getName(),
+                addOrReplaceMap(type.isVector() ? availableVectorMapsModel : availableMapsModel, new TileServer(type.getId(), type.getName(),
                         type.getUrlPattern(), trim(type.getHidpiUrlPattern()), type.getHost(), formatBoolean(type.isActive()),
                         formatInt(type.getMinZoom()), formatInt(type.getMaxZoom()),
                         type.getCopyright(), resolveCopyrightText(type.getCopyright(), type.getAttribution()),
@@ -154,12 +163,12 @@ public class TileServerMapManager {
 
     // tile servers are equal if all of their fields are: a map whose catalog entry has changed since the last
     // scan has to replace the old one, or both would be listed
-    private void addOrReplaceMap(TileServer tileServer) {
-        int index = indexOf(availableMapsModel, tileServer.id());
+    private static void addOrReplaceMap(ItemTableModel<TileServer> model, TileServer tileServer) {
+        int index = indexOf(model, tileServer.id());
         if (index == -1)
-            availableMapsModel.addOrUpdateItem(tileServer);
-        else if (!tileServer.equals(availableMapsModel.getItem(index)))
-            availableMapsModel.update(index, tileServer);
+            model.addOrUpdateItem(tileServer);
+        else if (!tileServer.equals(model.getItem(index)))
+            model.update(index, tileServer);
     }
 
     // the overlays menu and the applied overlays hold on to the tile server they got first: a changed overlay
