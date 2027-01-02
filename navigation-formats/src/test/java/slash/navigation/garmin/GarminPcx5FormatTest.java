@@ -649,7 +649,8 @@ public class GarminPcx5FormatTest {
         assertTrue(index > 0, names.toString());
         assertFalse(names.contains("slash.navigation.babel.GarminPcx5Format"));
         assertEquals("CompeGPSDataWaypointFormat", names.get(index - 1).substring(names.get(index - 1).lastIndexOf('.') + 1));
-        assertEquals("GeoCachingFormat", names.get(index + 1).substring(names.get(index + 1).lastIndexOf('.') + 1));
+        assertEquals("GarminTxtFormat", names.get(index + 1).substring(names.get(index + 1).lastIndexOf('.') + 1));
+        assertEquals("GeoCachingFormat", names.get(index + 2).substring(names.get(index + 2).lastIndexOf('.') + 1));
     }
 
     @Test

@@ -12,6 +12,7 @@
 - Flight plans of X-Plane (*.fms) and Little Navmap (*.lnmpln) can be opened and saved; departure, arrival and approach procedures, runways and airways are not kept
 - New online maps: ViaMichelin and OpenFreeMap Liberty, Bright and Positron, drawn as vector maps
 - GPS TrackMaker files (*.gtm), also compressed ones (*.gtz, *.gtm.gz), can be opened; they are saved as *.gtm. Waypoints, routes and tracks are kept, icons, colours and images are not
+- Tab delimited text files of Garmin MapSource and BaseCamp (*.txt) can be opened and saved, with waypoints, routes and tracks; positions may be latitude and longitude, British National Grid, Swiss grid or UTM
 
 ### Changes
 

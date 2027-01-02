@@ -104,6 +104,11 @@ public class ReadWriteRoundtripIT {
     }
 
     @Test
+    public void testGarminTxtReadWriteRoundtrip() throws IOException {
+        readWriteRoundtrip(TEST_PATH + "from-garmin.txt");
+    }
+
+    @Test
     public void testGarminPoiReadWriteRoundtrip() throws IOException {
         readWriteRoundtrip(TEST_PATH + "from.gpi");
     }

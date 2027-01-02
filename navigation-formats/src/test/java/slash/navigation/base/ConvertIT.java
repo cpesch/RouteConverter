@@ -46,6 +46,7 @@ import slash.navigation.excel.MicrosoftExcel2008Format;
 import slash.navigation.excel.MicrosoftExcel97Format;
 import slash.navigation.fit.FitFormat;
 import slash.navigation.garmin.GarminPcx5Format;
+import slash.navigation.garmin.GarminTxtFormat;
 import slash.navigation.geojson.GeoJsonFormat;
 import slash.navigation.gopal.GoPal3RouteFormat;
 import slash.navigation.gopal.GoPal5RouteFormat;
@@ -420,6 +421,18 @@ public class ConvertIT {
     public void testConvertSeeYouWaypointsToGpxAndKml() throws IOException {
         convertRoundtrip(TEST_PATH + "from.cup", new SeeYouWaypointFormat(), new Gpx11Format());
         convertRoundtrip(TEST_PATH + "from.cup", new SeeYouWaypointFormat(), new Kml22Format());
+    }
+
+    @Test
+    public void testConvertGarminTxtToGpx() throws IOException {
+        convertRoundtrip(TEST_PATH + "from-garmin.txt", new GarminTxtFormat(), new Gpx11Format());
+    }
+
+    @Test
+    public void testConvertGpx11ToGarminTxt() throws IOException {
+        // a track only: a file lists the waypoints sorted by name, which reorders waypoint lists and puts a list of
+        // waypoints in front of a route; both are covered by GarminTxtFormatTest
+        convertRoundtrip(TEST_PATH + "from-columbusgnss.gpx", new Gpx11Format(), new GarminTxtFormat());
     }
 
     @Test
