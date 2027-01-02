@@ -1,0 +1,30 @@
+Grid	Lat/Lon hddd°mm.mmm'
+Datum	WGS 84
+
+Header	Name	Description	Type	Position	Altitude	Depth	Proximity	Temperature	Display Mode	Color	Symbol	Facility	City	State	Country	Date Modified	Link	Categories
+
+Waypoint	Bridge	Old stone bridge	User Waypoint	N50 20.12345 E12 05.54321	412 m				Symbol & Name	Unknown	Waypoint					14/05/2026 10:15:00 		
+Waypoint	Castle		User Waypoint	N50 21.00000 E12 06.50000	455 m				Symbol & Name	Unknown	Waypoint					14/05/2026 10:40:30 		
+Waypoint	Mühle	Water mill	User Waypoint	N50 22.50000 E12 07.25000	390 m				Symbol & Name	Unknown	Waypoint							
+
+
+Header	Name	Length	Course	Waypoints	Link
+
+Route	Valley tour	4.6 km	31° true	3 waypoints	
+
+Header	Waypoint Name	Distance	Leg Length	Course
+
+Route Waypoint	Bridge	0 m
+Route Waypoint	Castle	2.0 km	2.0 km	36° true
+Route Waypoint	Mühle	4.6 km	2.6 km	27° true
+
+
+Header	Name	Start Time	Elapsed Time	Length	Average Speed	Link
+
+Track	Morning walk	14/05/2026 09:00:00 	0:02:00	163 m	5 kph	
+
+Header	Position	Time	Altitude	Depth	Temperature	Leg Length	Leg Time	Leg Speed	Leg Course
+
+Trackpoint	N50 20.10000 E12 05.50000	14/05/2026 09:00:00 	400 m	
+Trackpoint	N50 20.14000 E12 05.52000	14/05/2026 09:01:00 	402 m			78 m	0:01:00	4.7 kph	18° true
+Trackpoint	N50 20.18000 E12 05.55000	14/05/2026 09:02:00 	405 m			82 m	0:01:00	4.9 kph	26° true

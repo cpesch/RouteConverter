@@ -47,6 +47,7 @@ import slash.navigation.garmin.GarminMapSource6Format;
 import slash.navigation.garmin.GarminPcx5Format;
 import slash.navigation.garmin.GarminPoiDbFormat;
 import slash.navigation.garmin.GarminPoiFormat;
+import slash.navigation.garmin.GarminTxtFormat;
 import slash.navigation.geojson.GeoJsonFormat;
 import slash.navigation.googletakeout.GoogleCommuteRoutesFormat;
 import slash.navigation.googletakeout.GoogleSavedListFormat;
@@ -261,6 +262,7 @@ public class NavigationFormatRegistry {
         addFormat(CompeGPSDataTrackFormat.class);
         addFormat(CompeGPSDataWaypointFormat.class);
         addFormat(GarminPcx5Format.class);
+        addFormat(GarminTxtFormat.class);
         addFormat(GeoCachingFormat.class);
         addFormat(GoPalTrackFormat.class);
         addFormat(TomTomPoiFormat.class);

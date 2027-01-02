@@ -47,6 +47,7 @@ import slash.navigation.excel.ExcelFormat;
 import slash.navigation.fit.FitFormat;
 import slash.navigation.fpl.GarminFlightPlanFormat;
 import slash.navigation.garmin.GarminPcx5Format;
+import slash.navigation.garmin.GarminTxtFormat;
 import slash.navigation.geojson.GeoJsonFormat;
 import slash.navigation.gopal.GoPal3RouteFormat;
 import slash.navigation.gopal.GoPalTrackFormat;
@@ -453,7 +454,8 @@ public abstract class NavigationTestCase extends TestCase {
                 // skip silly from20.ovl in bcr coordinate
                 if (targetPosition.getElevation() != -0.09)
                     assertNearBy(sourcePosition.getElevation(), targetPosition.getElevation(), 0.1);
-            } else if (targetFormat instanceof GarminPcx5Format) {
+            } else if (targetFormat instanceof GarminPcx5Format || targetFormat instanceof GarminTxtFormat) {
+                // both write whole meters
                 assertEquals(sourcePosition.getElevation(), targetPosition.getElevation(), 1.0);
             } else if (targetFormat instanceof OziExplorerFormat || targetFormat instanceof NmeaFormat ||
                     targetFormat instanceof CompeGPSDataFormat) {
@@ -530,6 +532,7 @@ public abstract class NavigationTestCase extends TestCase {
                 (sourceFormat instanceof ColumbusGpsBinaryFormat || sourceFormat instanceof ColumbusGpsFormat ||
                         sourceFormat instanceof CsvFormat || sourceFormat instanceof GoPalTrackFormat ||
                         sourceFormat instanceof GpsTunerFormat || sourceFormat instanceof GpxFormat || sourceFormat instanceof HaicomLoggerFormat ||
+                        sourceFormat instanceof GarminTxtFormat ||
                         sourceFormat instanceof Iblue747Format || sourceFormat instanceof NmeaFormat ||
                         sourceFormat instanceof TomTomRouteFormat) &&
                 (targetFormat instanceof CsvFormat || targetFormat instanceof GoPalTrackFormat ||
@@ -543,7 +546,8 @@ public abstract class NavigationTestCase extends TestCase {
                 (sourceFormat instanceof QstarzQ1000Format && targetFormat instanceof Iblue747Format)) {
             assertNull(sourceHeading);
             assertNotNull(targetHeading);
-        } else
+        } else if (!(targetFormat instanceof GarminTxtFormat))
+            // Garmin text files hold the course of each leg, computed from the positions when written
             assertNull(targetHeading, "Heading " + index + " is not null: " + targetHeading);
     }
 
@@ -923,7 +927,9 @@ public abstract class NavigationTestCase extends TestCase {
 
     @SuppressWarnings({"UnusedDeclaration"})
     private static void compareSpeed(NavigationFormat sourceFormat, NavigationFormat targetFormat, int index, NavigationPosition sourcePosition, NavigationPosition targetPosition, RouteCharacteristics sourceCharacteristics, RouteCharacteristics targetCharacteristics) {
-        if (sourcePosition.getSpeed() != null && targetPosition.getSpeed() != null) {
+        if (sourcePosition.getSpeed() != null && targetPosition.getSpeed() != null &&
+                // Garmin text files hold the speed of each leg, computed from positions and times when written
+                !(targetFormat instanceof GarminTxtFormat)) {
             if ((sourceFormat instanceof GpsTunerFormat && targetFormat instanceof NmeaFormat) ||
                     (sourceFormat instanceof GpxFormat && targetFormat instanceof NmeaFormat)) {
                 assertNearBy(sourcePosition.getSpeed(), targetPosition.getSpeed(), 0.05);
@@ -966,7 +972,7 @@ public abstract class NavigationTestCase extends TestCase {
                     sourceFormat instanceof GroundTrackFormat || targetFormat instanceof GeoJsonFormat ||
                     targetFormat instanceof GoPalTrackFormat || targetFormat instanceof GroundTrackFormat ||
                     // Garmin PCX5 has times in seconds; they survive since the native format reads what it writes (#389)
-                    targetFormat instanceof GarminPcx5Format) {
+                    targetFormat instanceof GarminPcx5Format || targetFormat instanceof GarminTxtFormat) {
                 DateFormat format = DateFormat.getTimeInstance();
                 format.setTimeZone(UTC);
                 String sourceTime = format.format(sourcePosition.getTime().getTime());

@@ -118,3 +118,7 @@ SeeYouWaypointFormat samples/xcsoar-wp_parser-test.cup
 # GPS TrackMaker was never backed by GPSBabel in RouteConverter; its goldens were recorded with GPSBabel 1.5.4 afterwards
 GpsTrackMakerFormat test/from.gtm
 GpsTrackMakerFormat samples/gpsbabel-sample.gtm
+# Garmin MapSource text was never backed by GPSBabel in RouteConverter; its goldens were recorded with GPSBabel 1.5.4 and TZ=UTC
+GarminTxtFormat test/from-garmin.txt
+GarminTxtFormat samples/gpsbabel-garmin_txt.txt
+GarminTxtFormat samples/gpsbabel-garmin_txt_reorder.txt
