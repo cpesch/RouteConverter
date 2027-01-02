@@ -28,6 +28,8 @@ import slash.navigation.gui.models.FilteringTableModel;
 import slash.navigation.maps.item.Item;
 import slash.navigation.maps.item.ItemModel;
 import slash.navigation.maps.item.ItemTableModel;
+import slash.navigation.maps.vectortiles.VectorMapStyle;
+import slash.navigation.maps.vectortiles.VectorMapStyles;
 import slash.navigation.maps.mapsforge.helpers.ActiveTileMapPredicate;
 import slash.navigation.maps.mapsforge.helpers.ThemeFiles;
 import slash.navigation.maps.mapsforge.helpers.ThemeForMapMediator;
@@ -151,11 +153,18 @@ public class MapsforgeMapManager {
     private TileServerToTileMapMediator tileServerToTileMapMediator;
 
     public MapsforgeMapManager(DataSourceManager dataSourceManager, TileServerMapManager tileServerMapManager) {
+        this(dataSourceManager, tileServerMapManager, VectorMapStyles.getStyles());
+    }
+
+    // visible for testing
+    MapsforgeMapManager(DataSourceManager dataSourceManager, TileServerMapManager tileServerMapManager,
+                        List<VectorMapStyle> vectorMapStyles) {
         this.dataSourceManager = dataSourceManager;
 
         themeForMapMediator = new ThemeForMapMediator(this);
         tileServerToTileMapMediator = new TileServerToTileMapMediator(tileServerMapManager.getAvailableMapsModel(), availableOnlineMapsModel);
         initializeOpenStreetMap();
+        initializeVectorMaps(vectorMapStyles);
         initializeBuiltinThemes();
         availableOfflineMapsModel.addTableModelListener(e -> updateMapSets(getStoredMapSetUrls()));
     }
@@ -331,6 +340,12 @@ public class MapsforgeMapManager {
 
     private void initializeOpenStreetMap() {
         availableOnlineMapsModel.addOrUpdateItem(OPEN_STREET_MAP);
+    }
+
+    // added right away, not with the asynchronously loaded tile servers, so the displayed map can be restored
+    private void initializeVectorMaps(List<VectorMapStyle> vectorMapStyles) {
+        for (VectorMapStyle style : vectorMapStyles)
+            availableOnlineMapsModel.addOrUpdateItem(new VectorTileMap(style));
     }
 
     static List<VectorTheme> createBuiltinThemes() {
@@ -522,7 +537,10 @@ public class MapsforgeMapManager {
     }
 
     public boolean isDisplayedOnlineMapMissing() {
-        List<TileDownloadMap> onlineMaps = availableOnlineMapsModel.getItems();
+        // the vector maps are built in and say nothing about whether the tile servers have been loaded
+        List<TileDownloadMap> onlineMaps = availableOnlineMapsModel.getItems().stream().
+                filter(map -> !(map instanceof VectorTileMap)).
+                toList();
         if (onlineMaps.size() == 1 && OPENSTREETMAP_URL.equals(onlineMaps.get(0).getUrl()))
             return false;
 

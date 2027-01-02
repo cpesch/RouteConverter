@@ -35,6 +35,8 @@ import org.mapsforge.map.model.MapViewPosition;
 import org.mapsforge.map.reader.MapFile;
 import org.mapsforge.map.rendertheme.XmlRenderTheme;
 import org.mapsforge.map.rendertheme.XmlRenderThemeMenuCallback;
+import slash.navigation.maps.vectortiles.VectorMapStyle;
+import slash.navigation.maps.vectortiles.VectorTileRenderers;
 import slash.navigation.maps.mapsforge.LocalMap;
 import slash.navigation.maps.mapsforge.LocalTheme;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
@@ -42,6 +44,7 @@ import slash.navigation.maps.mapsforge.impl.MBTilesFileMap;
 import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
 import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
+import slash.navigation.maps.mapsforge.impl.VectorTileMap;
 import slash.navigation.maps.mapsforge.mbtiles.TileMBTilesLayer;
 import slash.navigation.maps.mapsforge.models.TileServerMapSource;
 import slash.navigation.maps.tileserver.TileServer;
@@ -51,6 +54,10 @@ import slash.navigation.mapview.mapsforge.MapsforgeMapView;
 
 import java.io.File;
 import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.function.BiConsumer;
 import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 
@@ -58,6 +65,7 @@ import static java.io.File.separator;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
 import static java.lang.System.currentTimeMillis;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.DAYS;
 import static org.mapsforge.map.rendertheme.internal.MapsforgeThemes.OSMARENDER;
 import static slash.common.io.Directories.getApplicationDirectory;
@@ -92,16 +100,24 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
     private final GraphicFactory graphicFactory;
     // the DisplayModel's tile size: 256 pixels times the display scale, fixed for the session
     private final int tileSize;
+    // the display's pixels per logical pixel, the tile size also includes the screen resolution
+    private final double displayScale;
+
+    // reports maps that fail after their layer has been created
+    private final BiConsumer<String, Exception> mapExceptionHandler;
 
     public DefaultTileLayerFactory(MapsforgeMapManager mapManager, MapViewPosition mapViewPosition,
                                    HillsRenderConfig hillsRenderConfig, XmlRenderThemeMenuCallback menuCallback,
-                                   GraphicFactory graphicFactory, int tileSize) {
+                                   GraphicFactory graphicFactory, int tileSize, double displayScale,
+                                   BiConsumer<String, Exception> mapExceptionHandler) {
         this.mapManager = mapManager;
         this.mapViewPosition = mapViewPosition;
         this.hillsRenderConfig = hillsRenderConfig;
         this.menuCallback = menuCallback;
         this.graphicFactory = graphicFactory;
         this.tileSize = tileSize;
+        this.displayScale = displayScale;
+        this.mapExceptionHandler = mapExceptionHandler;
     }
 
     // visible for testing
@@ -221,11 +237,27 @@ public class DefaultTileLayerFactory implements TileLayerFactory {
             case Mapsforge -> createMapLayer(getMapDataStore(map), map.getUrl());
             case MBTiles -> new TileMBTilesLayer(createTileCache(map.getUrl()), mapViewPosition, true, ((MBTilesFileMap) map).getMBTilesFile(), graphicFactory);
             case Download -> createDownloadLayer(((TileDownloadMap) map).getTileSource(), map.getUrl());
+            case Vector -> createVectorTileLayer(((VectorTileMap) map).getStyle());
         };
     }
 
     static String getTileServerId(TileSource tileSource) {
         return tileSource instanceof TileServerMapSource mapSource ? mapSource.getTileServer().id() : "OpenStreetMap";
+    }
+
+    private VectorTileLayer createVectorTileLayer(VectorMapStyle style) {
+        return new VectorTileLayer(createTileCache(getVectorCacheId(style)), mapViewPosition, graphicFactory, style,
+                s -> VectorTileRenderers.createRenderer(s, displayScale), e -> mapExceptionHandler.accept(style.description(), e));
+    }
+
+    // a changed style or renderer must not show the tiles that have been rendered with the old one
+    static String getVectorCacheId(VectorMapStyle style) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(style.styleJson().getBytes(UTF_8));
+            return style.id() + "-" + VectorTileRenderers.getRendererVersion() + "-" + HexFormat.of().formatHex(hash, 0, 8);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private TileDownloadLayer createDownloadLayer(TileSource tileSource, String mapCacheId) {
