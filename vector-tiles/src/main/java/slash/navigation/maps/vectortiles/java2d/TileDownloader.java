@@ -62,6 +62,8 @@ class TileDownloader implements TileStore.Fetcher {
     static final int CONNECTIONS_PER_SERVER = 6;
     private static final int MAXIMUM_CONNECTIONS = 20;
     private static final int IDLE_SECONDS = 30;
+    // the default of three minutes would leave the map empty for that long
+    private static final int CONNECT_SECONDS = 10;
     // far more than a tile or the images of a style have
     private static final int MAXIMUM_BYTES = 64 * 1024 * 1024;
 
@@ -70,6 +72,7 @@ class TileDownloader implements TileStore.Fetcher {
                     .setMaxConnPerRoute(CONNECTIONS_PER_SERVER)
                     .setMaxConnTotal(MAXIMUM_CONNECTIONS)
                     .setDefaultConnectionConfig(ConnectionConfig.custom()
+                            .setConnectTimeout(CONNECT_SECONDS, SECONDS)
                             .setValidateAfterInactivity(TimeValue.ofSeconds(2))
                             .build())
                     .build())

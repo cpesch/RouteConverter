@@ -53,7 +53,7 @@ public interface VectorTileRenderer extends AutoCloseable {
     }
 
     /**
-     * Releases the native resources. Calls after the first one do nothing.
+     * Stops loading ahead and forgets the tiles in memory. Calls after the first one do nothing.
      */
     void close();
 }

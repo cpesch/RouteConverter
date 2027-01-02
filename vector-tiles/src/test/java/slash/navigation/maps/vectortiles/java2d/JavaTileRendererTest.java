@@ -28,6 +28,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +40,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -373,5 +375,135 @@ public class JavaTileRendererTest {
                 new TileStore(directory, 1024, url -> new byte[0])));
         assertThrows(IOException.class, () -> new JavaTileRenderer(new VectorMapStyle("test", "Test", 2, 19, "", "no json"), 1.0,
                 new TileStore(directory, 1024, url -> new byte[0])));
+    }
+
+    private static final String SPRITE = "https://example.org/sprites/map";
+    private static final String RELIEF = "https://example.org/relief/";
+
+    /**
+     * A server that does not answer, apart from what it has.
+     */
+    private TileStore silentServer() {
+        return new TileStore(directory, 1024 * 1024, url -> {
+            requests.add(url);
+            byte[] bytes = server.get(url);
+            if (bytes == null)
+                throw new SocketTimeoutException("Read timed out");
+            return bytes;
+        });
+    }
+
+    private static VectorMapStyle style(String sources) {
+        return new VectorMapStyle("test", "Test", 2, 19, "", "{\"version\":8,\"sprite\":\"" + SPRITE + "\"," + sources +
+                ",\"layers\":[" + LAYERS + "]}");
+    }
+
+    private long countRequests(String prefix) {
+        return requests.stream().filter(url -> url.startsWith(prefix)).count();
+    }
+
+    @Test
+    public void testSilentServerIsNotAskedForTheDescriptionWithEveryTile() throws IOException {
+        String sources = "\"sources\":{\"map\":{\"type\":\"vector\",\"url\":\"https://example.org/map.json\"}}";
+        try (JavaTileRenderer renderer = new JavaTileRenderer(style(sources), 1.0, silentServer())) {
+            for (int i = 0; i < 3; i++) {
+                int tileX = 2 * i;
+                assertThrows(IOException.class, () -> renderer.renderTile(12, tileX, 0, 256));
+            }
+
+            assertEquals(1, requests.size());
+        }
+    }
+
+    @Test
+    public void testSilentServerIsNotAskedForTheSpriteWithEveryTile() throws IOException {
+        server.put(TILES + "14/0/0", tile());
+        server.put(TILES + "14/1/0", tile());
+        try (JavaTileRenderer renderer = new JavaTileRenderer(style(StyleTest.SOURCES), 1.0, silentServer())) {
+            renderer.renderTile(15, 0, 0, 256);
+            renderer.renderTile(15, 2, 0, 256);
+
+            assertEquals(1, countRequests(SPRITE));
+        }
+    }
+
+    @Test
+    public void testMapWithoutTheReliefOfASilentServer() throws IOException {
+        server.put(TILES + "7/0/0", tile());
+        try (JavaTileRenderer renderer = new JavaTileRenderer(style(StyleTest.SOURCES), 1.0, silentServer())) {
+            BufferedImage image = renderer.renderTile(8, 0, 0, 256);
+
+            assertPixel(RED, image, 20, 20);
+            assertPixel(BLUE, image, 5, 5);
+            assertTrue(countRequests(RELIEF) > 0);
+        }
+    }
+
+    @Test
+    public void testDamagedTileIsDownloadedAgain() throws IOException {
+        server.put(TILES + "11/1081/670", "<html>Maintenance</html>".getBytes(UTF_8));
+        try (JavaTileRenderer renderer = createRenderer(1.0)) {
+            assertThrows(IOException.class, () -> renderer.renderTile(12, 2162, 1340, 256));
+
+            server.put(TILES + "11/1081/670", tile());
+            assertPixel(RED, renderer.renderTile(12, 2162, 1340, 256), 20, 20);
+        }
+    }
+
+    @Test
+    public void testDamagedReliefIsDownloadedAgain() throws IOException {
+        server.put(TILES + "7/0/0", tile());
+        try (JavaTileRenderer renderer = createRenderer(1.0)) {
+            renderer.renderTile(8, 0, 0, 256);
+            String url = requests.stream().filter(request -> request.startsWith(RELIEF)).findFirst().orElseThrow();
+            server.put(url, "<html>Maintenance</html>".getBytes(UTF_8));
+            assertPixel(BLUE, renderer.renderTile(8, 0, 0, 256), 5, 5);
+
+            server.put(url, png(GREEN, 256));
+            assertPixel(GREEN, renderer.renderTile(8, 0, 0, 256), 5, 5);
+        }
+    }
+
+    @Test
+    public void testDamagedSpriteIsDownloadedAgain() throws IOException {
+        server.put(TILES + "14/0/0", tile());
+        server.put(SPRITE + ".json", "<html>Maintenance</html>".getBytes(UTF_8));
+        try (JavaTileRenderer renderer = createRenderer(1.0)) {
+            renderer.renderTile(15, 0, 0, 256);
+        }
+
+        server.put(SPRITE + ".json", "{\"green\":{\"x\":0,\"y\":0,\"width\":8,\"height\":8}}".getBytes(UTF_8));
+        server.put(SPRITE + ".png", png(GREEN, 8));
+        try (JavaTileRenderer renderer = createRenderer(1.0)) {
+            assertPixel(GREEN, renderer.renderTile(15, 1, 1, 256), 100, 100);
+        }
+    }
+
+    /**
+     * The layer interrupts its threads when it is removed, and starts others when it is added again.
+     */
+    @Test
+    public void testInterruptedThreadDoesNotTakeTheOthersWithIt() throws Exception {
+        server.put(TILES + "11/1081/670", tile());
+        requested = new CountDownLatch(1);
+        release = new CountDownLatch(1);
+        try (JavaTileRenderer renderer = createRenderer(1.0)) {
+            // somebody else downloads the tile, the first thread waits for it and the second one for the first
+            renderer.preload(12, 2162, 1340, 2163, 1341, 256);
+            assertTrue(requested.await(10, SECONDS));
+            Thread first = new Thread(() -> assertThrows(IOException.class, () -> renderer.renderTile(12, 2162, 1340, 256)));
+            first.start();
+            TileStoreTest.awaitWaiting(first);
+            FutureTask<BufferedImage> result = new FutureTask<>(() -> renderer.renderTile(12, 2163, 1341, 256));
+            Thread second = new Thread(result);
+            second.start();
+            TileStoreTest.awaitWaiting(second);
+
+            first.interrupt();
+            first.join(10000);
+            release.countDown();
+
+            assertPixel(BLUE, result.get(10, SECONDS), 100, 100);
+        }
     }
 }

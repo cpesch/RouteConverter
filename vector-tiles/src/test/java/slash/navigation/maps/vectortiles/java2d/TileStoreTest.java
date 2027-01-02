@@ -24,6 +24,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.net.SocketTimeoutException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -33,6 +35,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
@@ -262,5 +265,96 @@ public class TileStoreTest {
         assertTrue(store.getFile(URL + 1).exists());
         assertFalse(store.getFile(URL + 2).exists());
         assertTrue(store.getFile(URL + 3).exists());
+    }
+
+    /**
+     * A timeout is an InterruptedIOException, but nobody has interrupted the thread.
+     */
+    @Test
+    public void testTimeoutFallsBackToTheDisk() throws IOException {
+        store(1024).getLatest(URL);
+        TileStore store = new TileStore(directory, 1024, url -> {
+            throw new SocketTimeoutException("Read timed out");
+        });
+
+        assertArrayEquals(URL.getBytes(UTF_8), store.getLatest(URL));
+        IOException e = assertThrows(IOException.class, () -> store.get(URL + "/other"));
+        assertFalse(e instanceof InterruptedIOException);
+        assertTrue(e.getMessage().contains("Read timed out"));
+    }
+
+    @Test
+    public void testInterruptedDownloadStaysInterrupted() {
+        TileStore store = new TileStore(directory, 1024, url -> {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("Request aborted");
+        });
+
+        try {
+            assertThrows(InterruptedIOException.class, () -> store.get(URL));
+        } finally {
+            assertTrue(Thread.interrupted());
+        }
+    }
+
+    @Test
+    public void testThreadsDownloadThemselvesIfTheDownloadTheyWaitForIsInterrupted() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        TileStore store = new TileStore(directory, 1024, url -> {
+            if (fetches.incrementAndGet() == 1) {
+                started.countDown();
+                try {
+                    Thread.sleep(SECONDS.toMillis(10));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new InterruptedIOException("Request aborted");
+                }
+            }
+            return url.getBytes(UTF_8);
+        });
+        Thread interrupted = new Thread(() -> assertThrows(InterruptedIOException.class, () -> store.get(URL)));
+        interrupted.start();
+        assertTrue(started.await(10, SECONDS));
+
+        FutureTask<byte[]> result = new FutureTask<>(() -> store.get(URL));
+        Thread waiting = new Thread(result);
+        waiting.start();
+        awaitWaiting(waiting);
+        interrupted.interrupt();
+
+        assertArrayEquals(URL.getBytes(UTF_8), result.get(10, SECONDS));
+        assertEquals(2, fetches.get());
+    }
+
+    static void awaitWaiting(Thread thread) throws InterruptedException {
+        long end = System.nanoTime() + SECONDS.toNanos(10);
+        while (thread.getState() != Thread.State.WAITING) {
+            assertTrue(System.nanoTime() < end, "the thread must wait");
+            Thread.sleep(5);
+        }
+    }
+
+    @Test
+    public void testRemovedFileIsDownloadedAgain() throws IOException {
+        TileStore store = store(1024);
+        store.get(URL);
+
+        store.remove(URL);
+        store.remove(URL);
+
+        assertEquals(0, countFiles());
+        store.get(URL);
+        assertEquals(2, fetches.get());
+    }
+
+    @Test
+    public void testReplacedFileCountsOnce() throws IOException {
+        // room for two files, but not for three
+        TileStore store = store(URL.length() * 2L + 1);
+        store.get(URL);
+        for (int i = 0; i < 5; i++)
+            store.getLatest(URL.replace("670", "671"));
+
+        assertEquals(2, countFiles());
     }
 }

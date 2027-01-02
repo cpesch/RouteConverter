@@ -63,7 +63,6 @@ import static slash.common.io.Directories.getApplicationDirectory;
  * <p>
  * Loads the vector tiles itself, keeps them on disk and draws the map tiles that one vector tile covers
  * together, see {@link TileBlock}. The other tiles of a block wait in memory until they are asked for.
- * Labels and icons are not drawn yet.
  *
  * @author Christian Pesch
  */
@@ -368,6 +367,9 @@ public class JavaTileRenderer implements VectorTileRenderer {
             }
 
             BufferedImage[] images = await(future, block);
+            if (images == null)
+                // the thread that drew the block has been interrupted, this one has not
+                continue;
             BufferedImage image;
             synchronized (images) {
                 image = images[index];
@@ -391,6 +393,9 @@ public class JavaTileRenderer implements VectorTileRenderer {
         }
     }
 
+    /**
+     * @return the result of another thread, null if that one has been interrupted
+     */
     private static BufferedImage[] await(CompletableFuture<BufferedImage[]> future, TileBlock block) throws IOException {
         try {
             return future.get();
@@ -398,6 +403,8 @@ public class JavaTileRenderer implements VectorTileRenderer {
             Thread.currentThread().interrupt();
             throw new InterruptedIOException("Interrupted while waiting for the tiles of " + describe(block));
         } catch (ExecutionException e) {
+            if (e.getCause() instanceof InterruptedIOException)
+                return null;
             throw new IOException("Cannot render " + describe(block) + ": " + e.getCause().getMessage(), e.getCause());
         }
     }
@@ -406,17 +413,44 @@ public class JavaTileRenderer implements VectorTileRenderer {
         return format("vector tile %d/%d/%d", block.vectorZoom(), block.vectorX(), block.vectorY());
     }
 
+    private interface Decoder<T> {
+        T decode(byte[] bytes) throws IOException;
+    }
+
+    /**
+     * Decodes a file of the store. If that fails, like for the page a server shows during its maintenance,
+     * the file is removed: otherwise it would be used until the cache is full.
+     */
+    private <T> T decode(String url, byte[] bytes, Decoder<T> decoder) throws IOException {
+        try {
+            return decoder.decode(bytes);
+        } catch (IOException | RuntimeException e) {
+            store.remove(url);
+            throw new IOException("Cannot decode " + url + ": " + e.getMessage(), e);
+        }
+    }
+
+    private BufferedImage loadImage(String url) throws IOException {
+        return decode(url, store.get(url), bytes -> {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+            if (image == null)
+                throw new IOException("no image");
+            return image;
+        });
+    }
+
     /**
      * @return the images of the map tiles of the block, row by row
      */
     private BufferedImage[] render(TileBlock block, Drawing drawing) throws IOException {
         long start = nanoTime();
         Style.Source vectorSource = drawing.vectorSource();
-        byte[] bytes = store.get(vectorSource.getUrl(block.vectorZoom(), block.vectorX(), block.vectorY()));
+        String url = vectorSource.getUrl(block.vectorZoom(), block.vectorX(), block.vectorY());
+        byte[] bytes = store.get(url);
         Resources resources = new Resources(block, drawing.style());
         resources.load();
         long loaded = nanoTime();
-        VectorTile tile = VectorTile.decode(bytes);
+        VectorTile tile = decode(url, bytes, VectorTile::decode);
         long decoded = nanoTime();
 
         BufferedImage image = new BufferedImage(block.size(), block.size(), BufferedImage.TYPE_INT_RGB);
@@ -473,11 +507,8 @@ public class JavaTileRenderer implements VectorTileRenderer {
             // MapLibre asks for the images with twice the resolution like this
             String url = style.getSprite() + (pixelRatio > 1 ? "@2x" : "");
             try {
-                Map<?, ?> index = parseJson(new String(store.get(url + ".json"), UTF_8));
-                BufferedImage sheet = ImageIO.read(new ByteArrayInputStream(store.get(url + ".png")));
-                if (sheet == null)
-                    throw new IOException("no image");
-                sprite = new Sprite(index, sheet);
+                Map<?, ?> index = decode(url + ".json", store.get(url + ".json"), bytes -> parseJson(new String(bytes, UTF_8)));
+                sprite = new Sprite(index, loadImage(url + ".png"));
             } catch (InterruptedIOException e) {
                 // the next tile tries again
             } catch (IOException | RuntimeException e) {
@@ -518,9 +549,7 @@ public class JavaTileRenderer implements VectorTileRenderer {
             for (TileBlock.Part part : getParts(block, source)) {
                 String url = source.getUrl(part.zoom(), part.x(), part.y());
                 try {
-                    BufferedImage image = ImageIO.read(new ByteArrayInputStream(store.get(url)));
-                    if (image != null)
-                        result.add(new TilePainter.Raster(image, part.left(), part.top(), part.size()));
+                    result.add(new TilePainter.Raster(loadImage(url), part.left(), part.top(), part.size()));
                 } catch (InterruptedIOException e) {
                     throw e;
                 } catch (IOException e) {

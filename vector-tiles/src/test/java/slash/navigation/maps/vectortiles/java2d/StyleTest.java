@@ -282,4 +282,12 @@ public class StyleTest {
         assertEquals(List.of("Regular"), font.getValue("text-font", 8, null));
         assertEquals(List.of("Bold"), font.getValue("text-font", 9, null));
     }
+
+    @Test
+    public void testHiddenLayersAreNotDrawn() throws IOException {
+        Style style = parse("{\"id\":\"hidden\",\"type\":\"background\",\"layout\":{\"visibility\":\"none\"}}," +
+                "{\"id\":\"visible\",\"type\":\"background\",\"layout\":{\"visibility\":\"visible\"}}");
+
+        assertEquals(List.of("visible"), style.getLayers().stream().map(Layer::getId).toList());
+    }
 }

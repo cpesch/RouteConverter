@@ -31,7 +31,7 @@ import java.io.IOException;
 
 public class VectorTileRenderers {
     // to be raised when the renderer draws tiles differently, so that stored tiles are not used any more
-    private static final int VERSION = 5;
+    private static final int VERSION = 6;
 
     private VectorTileRenderers() {
     }

@@ -67,10 +67,12 @@ class Style {
                     "text-halo-color", "text-halo-width", "text-justify", "text-letter-spacing", "text-max-angle", "text-max-width",
                     "text-offset", "text-optional", "text-padding", "text-radial-offset", "text-rotation-alignment",
                     "text-size", "text-transform", "text-variable-anchor"));
+    // hidden layers are left out when the style is read
+    private static final String VISIBILITY = "visibility";
     // what makes no difference here: a tile is seen from above with north at the top, buildings are drawn
     // flat, and the edge of the halo of a text is not blurred
     private static final Set<String> IGNORED_PROPERTIES = Set.of("fill-base", "fill-height", "fill-translate-anchor",
-            "text-halo-blur", "text-pitch-alignment");
+            "text-halo-blur", "text-pitch-alignment", VISIBILITY);
     // buildings with a height are drawn as areas
     private static final String EXTRUSION = "fill-extrusion-";
     // their values are lists of texts, which must not be taken for expressions
@@ -174,6 +176,9 @@ class Style {
     }
 
     private static Layer parseLayer(Map<?, ?> document, Map<String, Source> sources, Set<String> reported) {
+        if (document.get("layout") instanceof Map<?, ?> layout && "none".equals(layout.get(VISIBILITY)))
+            return null;
+
         String id = String.valueOf(document.get("id"));
         LayerType type = LAYER_TYPES.get(String.valueOf(document.get("type")));
         if (type == null) {

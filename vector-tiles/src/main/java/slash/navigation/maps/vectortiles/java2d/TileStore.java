@@ -63,7 +63,7 @@ class TileStore {
      */
     interface Fetcher {
         /**
-         * @throws IOException if the server cannot be reached or does not have the file
+         * @throws IOException if the server cannot be reached, does not answer or does not have the file
          */
         byte[] fetch(String url) throws IOException;
     }
@@ -91,15 +91,21 @@ class TileStore {
      */
     byte[] get(String url) throws IOException {
         CompletableFuture<byte[]> mine = new CompletableFuture<>();
-        CompletableFuture<byte[]> other = loading.putIfAbsent(url, mine);
-        if (other != null)
-            return await(other, url);
+        CompletableFuture<byte[]> other;
+        while ((other = loading.putIfAbsent(url, mine)) != null) {
+            byte[] result = await(other, url);
+            if (result != null)
+                return result;
+            // the thread that downloaded has been interrupted, this one has not
+        }
 
         try {
             byte[] result = load(url);
             mine.complete(result);
             return result;
         } catch (Throwable t) {
+            // first, as the threads that wait for this download may start their own
+            loading.remove(url, mine);
             // also errors: the threads that wait for this download must not wait forever
             mine.completeExceptionally(t);
             throw t;
@@ -127,9 +133,7 @@ class TileStore {
     byte[] getLatest(String url) throws IOException {
         File file = getFile(url);
         try {
-            byte[] result = fetcher.fetch(url);
-            if (result == null)
-                throw new IOException("No content for " + url);
+            byte[] result = fetch(url);
             try {
                 write(file, result);
             } catch (IOException | RuntimeException e) {
@@ -149,6 +153,43 @@ class TileStore {
         }
     }
 
+    /**
+     * Forgets a file whose content turned out to be of no use, so that it is downloaded again.
+     */
+    void remove(String url) {
+        File file = getFile(url);
+        synchronized (this) {
+            long size = file.length();
+            try {
+                if (Files.deleteIfExists(file.toPath()) && bytes != -1)
+                    bytes -= size;
+            } catch (IOException e) {
+                log.warning("Cannot delete " + file + ": " + e);
+            }
+        }
+    }
+
+    /**
+     * @throws InterruptedIOException only if the thread has been interrupted: a timeout is one, too, but
+     *                                means that the server failed
+     */
+    private byte[] fetch(String url) throws IOException {
+        byte[] result;
+        try {
+            result = fetcher.fetch(url);
+        } catch (InterruptedIOException e) {
+            if (Thread.currentThread().isInterrupted())
+                throw e;
+            throw new IOException("No answer for " + url + ": " + e.getMessage(), e);
+        }
+        if (result == null)
+            throw new IOException("No content for " + url);
+        return result;
+    }
+
+    /**
+     * @return the result of another thread, null if that one has been interrupted
+     */
     private static byte[] await(CompletableFuture<byte[]> future, String url) throws IOException {
         try {
             return future.get();
@@ -156,6 +197,8 @@ class TileStore {
             Thread.currentThread().interrupt();
             throw new InterruptedIOException("Interrupted while waiting for " + url);
         } catch (ExecutionException e) {
+            if (e.getCause() instanceof InterruptedIOException)
+                return null;
             throw new IOException("Cannot load " + url + ": " + e.getCause().getMessage(), e.getCause());
         }
     }
@@ -173,9 +216,7 @@ class TileStore {
             // not on disk, or not readable
         }
 
-        byte[] result = fetcher.fetch(url);
-        if (result == null)
-            throw new IOException("No content for " + url);
+        byte[] result = fetch(url);
         try {
             write(file, result);
         } catch (IOException | RuntimeException e) {
@@ -199,8 +240,10 @@ class TileStore {
     private void write(File file, byte[] content) throws IOException {
         Files.createDirectories(file.getParentFile().toPath());
         Path temporary = Files.createTempFile(file.getParentFile().toPath(), file.getName(), TEMPORARY_SUFFIX);
+        long replaced;
         try {
             Files.write(temporary, content);
+            replaced = file.length();
             Files.move(temporary, file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(temporary);
@@ -210,7 +253,7 @@ class TileStore {
             if (bytes == -1)
                 bytes = scan().stream().mapToLong(Entry::size).sum();
             else
-                bytes += content.length;
+                bytes += content.length - replaced;
             if (bytes > maximumBytes)
                 bytes = trim();
         }

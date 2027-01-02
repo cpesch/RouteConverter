@@ -63,7 +63,7 @@ import static java.util.stream.Collectors.toSet;
 /**
  * A {@link TileLayer} that draws the tiles of a {@link VectorMapStyle} with a {@link VectorTileRenderer}.
  * <p>
- * The renderer takes seconds to start, so it is created on demand in the background and closed in the
+ * The renderer has to read its style first, so it is created on demand in the background and closed in the
  * background once the layer is destroyed. The worker threads run while the layer is part of a map view and
  * work on the job queue of that attachment, so a removed and re-added layer keeps rendering (compare
  * {@link ReattachableTileRendererLayer}).
@@ -283,7 +283,8 @@ public class VectorTileLayer extends TileLayer<Job> {
             Thread.currentThread().interrupt();
         } catch (ExecutionException e) {
             // the renderer could not be created, which has been reported once
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
+            // also errors, like too little memory for a tile: they would end this thread for good
             if (isStopped())
                 return;
             // no redraw here: that would queue the tile again right away

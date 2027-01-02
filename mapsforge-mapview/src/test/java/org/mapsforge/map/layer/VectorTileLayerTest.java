@@ -97,12 +97,15 @@ public class VectorTileLayerTest {
         final AtomicInteger closes = new AtomicInteger();
         final List<String> preloads = new CopyOnWriteArrayList<>();
         volatile boolean failFirstAttempt;
+        volatile boolean errorAtFirstAttempt;
         volatile long closeDelayMillis;
 
         public BufferedImage renderTile(int zoom, int tileX, int tileY, int tileSize) throws IOException {
             int attempt = attempts.merge(zoom + "/" + tileX + "/" + tileY, 1, Integer::sum);
             if (failFirstAttempt && attempt == 1)
                 throw new IOException("Cannot load tile");
+            if (errorAtFirstAttempt && attempt == 1)
+                throw new OutOfMemoryError("Java heap space");
 
             BufferedImage image = new BufferedImage(tileSize, tileSize, BufferedImage.TYPE_INT_ARGB);
             Graphics2D graphics = image.createGraphics();
@@ -331,6 +334,20 @@ public class VectorTileLayerTest {
         assertEquals(tilePositions.size(), renderer.attempts.values().stream().mapToInt(Integer::intValue).sum(),
                 "a failed tile must not be tried again without a redraw");
 
+        draw();
+
+        awaitAllTilesCached();
+    }
+
+    @Test
+    public void keepsRenderingAfterErrors() {
+        renderer.errorAtFirstAttempt = true;
+        layers.add(createLayer(style -> renderer, 0));
+
+        draw();
+        // more errors than there are workers
+        await(() -> renderer.attempts.size() == tilePositions.size(), "every tile must be tried");
+        awaitIdle();
         draw();
 
         awaitAllTilesCached();
