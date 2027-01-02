@@ -235,4 +235,19 @@ public class TileServerMapManagerTest {
         result.createNewFile();
         return result;
     }
+
+    @Test
+    public void testVectorMapIsNoAvailableMap() throws Exception {
+        writeCatalog("mapservers.xml", MAP_NS,
+                entry("mapServer", "raster", ""),
+                entry("mapServer", "vector", " vector=\"true\""));
+
+        TileServerMapManager manager = scan();
+        try {
+            assertEquals(List.of("raster"), manager.getAvailableMapsModel().getItems().stream().map(TileServer::id).toList());
+            assertEquals(List.of("vector"), manager.getAvailableVectorMapsModel().getItems().stream().map(TileServer::id).toList());
+        } finally {
+            manager.dispose();
+        }
+    }
 }

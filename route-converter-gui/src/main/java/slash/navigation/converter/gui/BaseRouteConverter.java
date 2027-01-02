@@ -157,7 +157,8 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
 
     // asks the catalog for the rows whose key the user enters (spec 00088); older clients don't get them
     private static final int MAXIMUM_REASONS = 5;
-    private static final String FEATURES_APIKEY = "&features=apikey";
+    // what this version can use, other rows of the catalogs are left out by the server
+    private static final String FEATURES = "&features=apikey,vector";
     private static final String MAP_DIVIDER_LOCATION_PREFERENCE = "mapDividerLocation";
     private static final String MAP_DIVIDER_RATIO_PREFERENCE = "mapDividerRatio";
     private static final String PROFILE_DIVIDER_LOCATION_PREFERENCE = "profileDividerLocation";
@@ -349,8 +350,8 @@ public abstract class BaseRouteConverter extends SingleFrameApplication {
             try {
                 File directory = getApplicationDirectory("tileservers");
                 boolean available = new TileServerCatalogLoader(getDownloadManager(), () -> getTileServerMapManager().scanTileServers()).
-                        load(getApiUrl() + V1 + "mapservers/" + FORMAT_XML + FEATURES_APIKEY, new File(directory, "mapservers.xml"),
-                                getApiUrl() + V1 + "overlayservers/" + FORMAT_XML + FEATURES_APIKEY, new File(directory, "overlayservers.xml"));
+                        load(getApiUrl() + V1 + "mapservers/" + FORMAT_XML + FEATURES, new File(directory, "mapservers.xml"),
+                                getApiUrl() + V1 + "overlayservers/" + FORMAT_XML + FEATURES, new File(directory, "overlayservers.xml"));
                 if (available)
                     // the scan adds the maps in the AWT event queue, too
                     invokeInAwtEventQueue(this::handleTileServersScanned);

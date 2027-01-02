@@ -33,7 +33,8 @@
             <xsd:documentation>
                 a map server contains an id, a name, a minimum and maximum zoom level, a set of host names, a tile url pattern, an optional url
                 pattern for tiles at twice the pixel size (HiDPI), a copyright and an optional attribution: an HTML snippet
-                shown instead of the copyright's text, and an optional API key provider.
+                shown instead of the copyright's text, and an optional API key provider. A server with vector set delivers vector
+                tiles, which are drawn by a style that is built into RouteConverter and found by the id.
             </xsd:documentation>
         </xsd:annotation>
         <xsd:sequence>
@@ -49,6 +50,7 @@
         <xsd:attribute name="minZoom" type="xsd:integer" use="required"/>
         <xsd:attribute name="maxZoom" type="xsd:integer" use="required"/>
         <xsd:attribute name="active" type="xsd:boolean"/>
+        <xsd:attribute name="vector" type="xsd:boolean" default="false"/>
     </xsd:complexType>
 
     <xsd:complexType name="apiKeyType">

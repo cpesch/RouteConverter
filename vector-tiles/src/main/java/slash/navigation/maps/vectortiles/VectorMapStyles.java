@@ -55,11 +55,15 @@ import static java.util.Objects.requireNonNull;
 public class VectorMapStyles {
     private static final Logger log = Logger.getLogger(VectorMapStyles.class.getName());
 
-    // Michelin changes the version within the path and removes old ones, hence the preference
+    static final String VIA_MICHELIN_ID = "viamichelin-vector";
+    // Michelin changes the version within the path and removes old ones: the catalog of the tile servers
+    // tells the current address, this one is used without the catalog, the preference wins over both
     static final String DEFAULT_BASE_URL = "https://prod.cdn.mappingfactory.webmichelin.com/vtg/map_26_09_2_0_0";
     static final String BASE_URL_PREFERENCE = "viaMichelinBaseUrl";
 
     private static final String FILE_NAME = "viamichelin.json";
+    // what follows the address all files of ViaMichelin have in common
+    private static final String TILES_PATH = "/tiles/";
     private static final List<String> OPEN_FREE_MAP_STYLES = List.of("Liberty", "Bright", "Positron");
     private static final String OPEN_FREE_MAP_ATTRIBUTION = "<a href=\"https://openfreemap.org\">OpenFreeMap</a> " +
             "<a href=\"https://www.openmaptiles.org/\">&copy; OpenMapTiles</a> " +
@@ -86,18 +90,13 @@ public class VectorMapStyles {
         File directory = new File(applicationDirectory, "styles");
         List<VectorMapStyle> result = new ArrayList<>();
 
-        String baseUrl = preferences.get(BASE_URL_PREFERENCE, DEFAULT_BASE_URL).trim().replaceAll("/+$", "");
-        String styleJson = loadStyle(directory, FILE_NAME);
-        if (styleJson != null) {
-            String attribution = "<a href=\"" + baseUrl + "/Terms_Of_Use_eng.html\">&copy; Michelin | &copy; 2006-2026 TomTom</a>, " +
-                    "relief &copy; Natural Earth";
-            result.add(new VectorMapStyle("viamichelin-vector", "ViaMichelin (vector)", 2, 19, attribution,
-                    fillPlaceholders(styleJson, baseUrl, locale)));
-        }
+        VectorMapStyle viaMichelin = getViaMichelin(directory, DEFAULT_BASE_URL, preferences, locale);
+        if (viaMichelin != null)
+            result.add(viaMichelin);
 
         for (String name : OPEN_FREE_MAP_STYLES) {
             String id = "openfreemap-" + name.toLowerCase(Locale.ROOT);
-            styleJson = loadStyle(directory, id + ".json");
+            String styleJson = loadStyle(directory, id + ".json");
             if (styleJson != null)
                 result.add(new VectorMapStyle(id + "-vector", "OpenFreeMap " + name + " (vector)", 2, 19,
                         OPEN_FREE_MAP_ATTRIBUTION,
@@ -148,6 +147,37 @@ public class VectorMapStyles {
                 .replaceAll(get("name:latin"), Matcher.quoteReplacement("[\"coalesce\"," + name + ",[\"get\",\"name:latin\"]]"))
                 .replaceAll("\\[\\s*\"has\"\\s*,\\s*\"name:nonlatin\"\\s*]",
                         Matcher.quoteReplacement("[\"all\",[\"has\",\"name:nonlatin\"],[\"!=\"," + name + "," + local + "]]"));
+    }
+
+    /**
+     * @param id      the id of a style
+     * @param tileUrl the address of its tiles from the catalog of the tile servers, with any placeholders
+     *                for the tile at its end
+     * @return the style for this address or null, if there is none whose address can be changed
+     */
+    public static VectorMapStyle getStyle(String id, String tileUrl) {
+        return getStyle(id, tileUrl, Directories.getApplicationDirectory(),
+                Preferences.userNodeForPackage(VectorMapStyles.class), Locale.getDefault());
+    }
+
+    static VectorMapStyle getStyle(String id, String tileUrl, File applicationDirectory, Preferences preferences, Locale locale) {
+        int index = tileUrl.indexOf(TILES_PATH);
+        if (!VIA_MICHELIN_ID.equals(id) || !tileUrl.startsWith("https://") || index == -1)
+            return null;
+        return getViaMichelin(new File(applicationDirectory, "styles"), tileUrl.substring(0, index), preferences, locale);
+    }
+
+    private static VectorMapStyle getViaMichelin(File directory, String baseUrl, Preferences preferences, Locale locale) {
+        String styleJson = loadStyle(directory, FILE_NAME);
+        if (styleJson == null)
+            return null;
+        String preferred = preferences.get(BASE_URL_PREFERENCE, "").trim().replaceAll("/+$", "");
+        if (!preferred.isEmpty())
+            baseUrl = preferred;
+        String attribution = "<a href=\"" + baseUrl + "/Terms_Of_Use_eng.html\">&copy; Michelin | &copy; 2006-2026 TomTom</a>, " +
+                "relief &copy; Natural Earth";
+        return new VectorMapStyle(VIA_MICHELIN_ID, "ViaMichelin (vector)", 2, 19, attribution,
+                fillPlaceholders(styleJson, baseUrl, locale));
     }
 
     private static String fillPlaceholders(String styleJson, String baseUrl, Locale locale) {

@@ -67,6 +67,7 @@ public class MapsforgeMapManagerOfflineMapsTest {
     public void setUp() {
         TileServerMapManager tileServerMapManager = mock(TileServerMapManager.class);
         when(tileServerMapManager.getAvailableMapsModel()).thenReturn(new ItemTableModel<>(1));
+        when(tileServerMapManager.getAvailableVectorMapsModel()).thenReturn(new ItemTableModel<>(1));
         mapManager = new MapsforgeMapManager(mock(DataSourceManager.class), tileServerMapManager);
     }
 

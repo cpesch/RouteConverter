@@ -34,6 +34,7 @@ import slash.navigation.maps.mapsforge.helpers.ActiveTileMapPredicate;
 import slash.navigation.maps.mapsforge.helpers.ThemeFiles;
 import slash.navigation.maps.mapsforge.helpers.ThemeForMapMediator;
 import slash.navigation.maps.mapsforge.helpers.TileServerToTileMapMediator;
+import slash.navigation.maps.mapsforge.helpers.VectorTileServerMediator;
 import slash.navigation.maps.mapsforge.impl.*;
 import slash.navigation.maps.item.JoinedItemTableModel;
 import slash.navigation.maps.mapsforge.models.OpenStreetMap;
@@ -151,6 +152,7 @@ public class MapsforgeMapManager {
     private MapsforgeMapSet displayedMapSet;
     private ThemeForMapMediator themeForMapMediator;
     private TileServerToTileMapMediator tileServerToTileMapMediator;
+    private VectorTileServerMediator vectorTileServerMediator;
 
     public MapsforgeMapManager(DataSourceManager dataSourceManager, TileServerMapManager tileServerMapManager) {
         this(dataSourceManager, tileServerMapManager, VectorMapStyles.getStyles());
@@ -165,6 +167,8 @@ public class MapsforgeMapManager {
         tileServerToTileMapMediator = new TileServerToTileMapMediator(tileServerMapManager.getAvailableMapsModel(), availableOnlineMapsModel);
         initializeOpenStreetMap();
         initializeVectorMaps(vectorMapStyles);
+        vectorTileServerMediator = new VectorTileServerMediator(tileServerMapManager.getAvailableVectorMapsModel(),
+                availableOnlineMapsModel, VectorMapStyles::getStyle);
         initializeBuiltinThemes();
         availableOfflineMapsModel.addTableModelListener(e -> updateMapSets(getStoredMapSetUrls()));
     }
@@ -212,6 +216,8 @@ public class MapsforgeMapManager {
         themeForMapMediator = null;
         tileServerToTileMapMediator.dispose();
         tileServerToTileMapMediator = null;
+        vectorTileServerMediator.dispose();
+        vectorTileServerMediator = null;
     }
 
     public JoinedItemTableModel<LocalMap> getAvailableMapsModel() {

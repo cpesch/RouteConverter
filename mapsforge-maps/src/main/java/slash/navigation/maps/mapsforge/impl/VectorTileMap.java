@@ -38,10 +38,23 @@ import static slash.navigation.maps.mapsforge.MapType.Vector;
 
 public class VectorTileMap extends TileDownloadMap {
     private final VectorMapStyle style;
+    private final boolean activeByDefault;
 
     public VectorTileMap(VectorMapStyle style) {
-        super(style.description(), style.id(), true, new ZoomRangeTileSource(style), style.attribution());
+        this(style, true);
+    }
+
+    public VectorTileMap(VectorMapStyle style, boolean activeByDefault) {
+        super(style.description(), style.id(), activeByDefault, new ZoomRangeTileSource(style), style.attribution());
         this.style = style;
+        this.activeByDefault = activeByDefault;
+    }
+
+    /**
+     * @return whether the map is offered unless the user has decided otherwise
+     */
+    public boolean isActiveByDefault() {
+        return activeByDefault;
     }
 
     public MapType getType() {

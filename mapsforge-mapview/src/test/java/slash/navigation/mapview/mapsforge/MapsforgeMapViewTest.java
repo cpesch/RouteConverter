@@ -93,6 +93,7 @@ public class MapsforgeMapViewTest {
     public void setUp() throws Exception {
         TileServerMapManager tileServerMapManager = mock(TileServerMapManager.class);
         when(tileServerMapManager.getAvailableMapsModel()).thenReturn(new ItemTableModel<>(1));
+        when(tileServerMapManager.getAvailableVectorMapsModel()).thenReturn(new ItemTableModel<>(1));
 
         mapManager = new MapsforgeMapManager(mock(), tileServerMapManager);
 
