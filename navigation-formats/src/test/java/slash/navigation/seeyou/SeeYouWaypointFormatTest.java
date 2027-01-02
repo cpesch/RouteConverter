@@ -450,7 +450,7 @@ public class SeeYouWaypointFormatTest {
         for (NavigationFormat<?> format : new NavigationFormatRegistry().getReadFormats())
             names.add(format.getClass().getSimpleName());
         int index = names.indexOf("SeeYouWaypointFormat");
-        assertEquals("WintecWbt202TesFormat", names.get(index - 1));
+        assertEquals("GpsTrackMakerFormat", names.get(index - 1));
         assertEquals("CsvCommaFormat", names.get(index + 1));
         assertTrue(new NavigationFormatRegistry().getWriteFormats().stream()
                 .anyMatch(writer -> writer.getClass().equals(SeeYouWaypointFormat.class)));

@@ -71,6 +71,7 @@ import slash.navigation.nmn.*;
 import slash.navigation.ovl.OvlFormat;
 import slash.navigation.photo.PhotoFormat;
 import slash.navigation.rtz.RtzFormat;
+import slash.navigation.gtm.GpsTrackMakerFormat;
 import slash.navigation.seeyou.SeeYouWaypointFormat;
 import slash.navigation.simple.*;
 import slash.navigation.tcx.Tcx1Format;
@@ -419,6 +420,17 @@ public class ConvertIT {
     public void testConvertSeeYouWaypointsToGpxAndKml() throws IOException {
         convertRoundtrip(TEST_PATH + "from.cup", new SeeYouWaypointFormat(), new Gpx11Format());
         convertRoundtrip(TEST_PATH + "from.cup", new SeeYouWaypointFormat(), new Kml22Format());
+    }
+
+    @Test
+    public void testConvertGpsTrackMakerToGpx() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.gtm", new GpsTrackMakerFormat(), new Gpx11Format());
+    }
+
+    @Test
+    public void testConvertGpx11ToGpsTrackMaker() throws IOException {
+        convertRoundtrip(TEST_PATH + "from11.gpx", new Gpx11Format(), new GpsTrackMakerFormat());
+        convertRoundtrip(TEST_PATH + "from11trk.gpx", new Gpx11Format(), new GpsTrackMakerFormat());
     }
 
     @Test

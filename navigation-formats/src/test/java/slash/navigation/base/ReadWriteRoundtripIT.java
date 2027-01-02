@@ -60,6 +60,11 @@ public class ReadWriteRoundtripIT {
     }
 
     @Test
+    public void testGpsTrackMakerReadWriteRoundtrip() throws IOException {
+        readWriteRoundtrip(TEST_PATH + "from.gtm");
+    }
+
+    @Test
     public void testFlightRecorderDataReadWriteRoundtrip() throws IOException {
         readWriteRoundtrip(TEST_PATH + "from.igc");
     }

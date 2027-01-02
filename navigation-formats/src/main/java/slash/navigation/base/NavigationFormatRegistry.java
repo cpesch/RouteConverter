@@ -59,6 +59,7 @@ import slash.navigation.gpx.GarbleGpx10Format;
 import slash.navigation.gpx.GarbleGpx11Format;
 import slash.navigation.gpx.Gpx10Format;
 import slash.navigation.gpx.Gpx11Format;
+import slash.navigation.gtm.GpsTrackMakerFormat;
 import slash.navigation.holux.HoluxM241BinaryFormat;
 import slash.navigation.holux.MtkLoggerBinaryFormat;
 import slash.navigation.igc.FlightRecorderDataFormat;
@@ -267,6 +268,7 @@ public class NavigationFormatRegistry {
         addFormat(MtkLoggerBinaryFormat.class);
         addFormat(FlightRecorderDataFormat.class);
         addFormat(WintecWbt202TesFormat.class);
+        addFormat(GpsTrackMakerFormat.class);
         // before the CSV formats, which would otherwise read the "lat" and "lon" columns of a CUP file
         addFormat(SeeYouWaypointFormat.class);
 
