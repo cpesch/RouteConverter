@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import slash.navigation.garmin.GarminPoiDbFormat;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.igo.Igo8TrackFormat;
+import slash.navigation.seeyou.SeeYouWaypointFormat;
 import slash.navigation.url.UrlFormat;
 
 import java.io.File;
@@ -99,8 +100,11 @@ public class ReadIT {
                 if (!NO_NAME_DEFINED.contains(file.getName()) && !file.getName().endsWith(".axe") &&
                         !file.getName().endsWith(".gdb") && !file.getName().endsWith(".nmea") &&
                         !file.getName().endsWith(".mps") && !file.getName().endsWith(".rte") &&
-                        !file.getName().endsWith(".tef") && !file.getName().endsWith(".wpt"))
+                        !file.getName().endsWith(".tef") && !file.getName().endsWith(".wpt") &&
+                        !file.getName().endsWith(".cup"))
                     assertNotNull(result.getTheRoute().getName(), "Route has no name");
+                if (file.getName().endsWith(".cup"))
+                    assertEquals(SeeYouWaypointFormat.class, result.getFormat().getClass(), "Cannot read as .cup " + file);
                 // a GoPal 3 track without positions which is not rejected because the following Nmn4Format would try to readGpxFile if forever
                 // a OziExplorer Route has a first route without a single position
                 if (NOT_FOLLOWED_ANY_MORE.contains(file.getName()))
@@ -134,6 +138,7 @@ public class ReadIT {
     public void testNavigionCruiserFilesAreValid() throws IOException {
         readFiles(".cruiser");
     }
+
     @Test
     public void testCsvFilesAreValid() throws IOException {
         // Columbus Gps

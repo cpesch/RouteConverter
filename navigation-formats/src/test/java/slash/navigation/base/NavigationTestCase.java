@@ -67,6 +67,7 @@ import slash.navigation.msfs.MSFSFlightPlanFormat;
 import slash.navigation.nmea.*;
 import slash.navigation.nmn.*;
 import slash.navigation.ovl.OvlFormat;
+import slash.navigation.seeyou.SeeYouWaypointFormat;
 import slash.navigation.simple.*;
 import slash.navigation.tcx.TcxFormat;
 import slash.navigation.tomtom.TomTomPoiFormat;
@@ -272,7 +273,7 @@ public abstract class NavigationTestCase extends TestCase {
                 format instanceof GarminPoiFormat || format instanceof GarminMapSource6Format ||
                 format instanceof GeoCachingFormat || format instanceof GarminMapSource5Format ||
                 format instanceof GarminPcx5Format || format instanceof GoogleMapsUrlFormat ||
-                format instanceof GpsTunerFormat;
+                format instanceof GpsTunerFormat || format instanceof SeeYouWaypointFormat;
     }
 
     static boolean mayNotTransformBidirectionally(NavigationFormat first, NavigationFormat second) {
@@ -968,7 +969,7 @@ public abstract class NavigationTestCase extends TestCase {
                 targetFormat instanceof GarminMapSource5Format || targetFormat instanceof GarminPcx5Format ||
                 targetFormat instanceof GlopusFormat || targetFormat instanceof MagellanRouteFormat ||
                 targetFormat instanceof MSFSFlightPlanFormat || targetFormat instanceof NmnFormat ||
-                targetFormat instanceof TomTomRouteFormat || targetFormat instanceof TourFormat) {
+                targetFormat instanceof SeeYouWaypointFormat || targetFormat instanceof TomTomRouteFormat || targetFormat instanceof TourFormat) {
             assertNull(targetPosition.getTime());
         } else if (targetFormat instanceof GoPalTrackFormat) {
             assertNull(sourcePosition.getTime());
