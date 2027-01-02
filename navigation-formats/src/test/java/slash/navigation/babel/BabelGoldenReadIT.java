@@ -20,6 +20,8 @@
 
 package slash.navigation.babel;
 
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import slash.navigation.base.AllNavigationFormatRegistry;
 import slash.navigation.base.NavigationFormat;
@@ -34,6 +36,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,6 +54,20 @@ import static slash.navigation.base.NavigationTestCase.ROUTE_PATH;
  */
 
 public class BabelGoldenReadIT {
+    private static TimeZone defaultTimeZone;
+
+    // Garmin text files hold local times, their golden files were recorded with UTC
+    @BeforeAll
+    static void setTimeZone() {
+        defaultTimeZone = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+    }
+
+    @AfterAll
+    static void restoreTimeZone() {
+        TimeZone.setDefault(defaultTimeZone);
+    }
+
     private final NavigationFormatRegistry registry = new AllNavigationFormatRegistry();
     private final NavigationFormatParser parser = new NavigationFormatParser(registry);
 

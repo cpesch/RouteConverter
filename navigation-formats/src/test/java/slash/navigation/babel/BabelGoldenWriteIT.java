@@ -20,6 +20,8 @@
 
 package slash.navigation.babel;
 
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import slash.navigation.base.AllNavigationFormatRegistry;
 import slash.navigation.base.NavigationFormat;
@@ -38,6 +40,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.regex.Pattern;
 
 import static java.util.Collections.singletonList;
@@ -55,6 +58,20 @@ import static org.junit.jupiter.api.Assertions.fail;
  */
 
 public class BabelGoldenWriteIT {
+    private static TimeZone defaultTimeZone;
+
+    // Garmin text files hold local times, their golden files were recorded with UTC
+    @BeforeAll
+    static void setTimeZone() {
+        defaultTimeZone = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+    }
+
+    @AfterAll
+    static void restoreTimeZone() {
+        TimeZone.setDefault(defaultTimeZone);
+    }
+
     // classes whose write golden must match byte-for-byte rather than only semantically
     // (via re-reading both outputs and comparing the resulting route dumps, see compareSemantically)
     private static final Set<String> BYTE_STABLE = Set.of(
