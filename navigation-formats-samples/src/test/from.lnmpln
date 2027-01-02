@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LittleNavmap>
+  <Flightplan>
+    <Header>
+      <FlightplanType>VFR</FlightplanType>
+      <CruisingAlt>4500</CruisingAlt>
+      <CruisingAltF>4500.00</CruisingAltF>
+      <FileVersion>1.0</FileVersion>
+      <ProgramName>RouteConverter</ProgramName>
+    </Header>
+    <Waypoints>
+      <Waypoint>
+        <Name>Hamburg</Name>
+        <Ident>EDDH</Ident>
+        <Type>AIRPORT</Type>
+        <Pos Lon="9.988228" Lat="53.630389" Alt="53.00"/>
+      </Waypoint>
+      <Waypoint>
+        <Name>Buxtehude Beacon</Name>
+        <Ident>RCNDB</Ident>
+        <Type>NDB</Type>
+        <Pos Lon="9.500000" Lat="53.500000" Alt="4500.00"/>
+      </Waypoint>
+      <Waypoint>
+        <Ident>RCFIX</Ident>
+        <Type>WAYPOINT</Type>
+        <Pos Lon="9.100000" Lat="53.250000" Alt="4500.00"/>
+      </Waypoint>
+      <Waypoint>
+        <Name>Wuemme Meadows</Name>
+        <Ident>WUEMME</Ident>
+        <Type>USER</Type>
+        <Comment>Turn to the south west</Comment>
+        <Pos Lon="8.950000" Lat="53.150000" Alt="3000.00"/>
+      </Waypoint>
+      <Waypoint>
+        <Name>Bremen</Name>
+        <Ident>EDDW</Ident>
+        <Type>AIRPORT</Type>
+        <Pos Lon="8.786667" Lat="53.047501" Alt="14.00"/>
+      </Waypoint>
+    </Waypoints>
+  </Flightplan>
+</LittleNavmap>

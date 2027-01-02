@@ -69,6 +69,7 @@ import slash.navigation.itn.TomTom95RouteFormat;
 import slash.navigation.klicktel.KlickTelRouteFormat;
 import slash.navigation.kml.*;
 import slash.navigation.lmx.NokiaLandmarkExchangeFormat;
+import slash.navigation.lnm.LittleNavmapFlightPlanFormat;
 import slash.navigation.magellan.MagellanMapSendFormat;
 import slash.navigation.loc.GeoCachingFormat;
 import slash.navigation.mm.MagicMaps2GoFormat;
@@ -97,6 +98,7 @@ import slash.navigation.wbt.WintecWbt201Tk1Format;
 import slash.navigation.wbt.WintecWbt201Tk2Format;
 import slash.navigation.wbt.WintecWbt202TesFormat;
 import slash.navigation.zip.ZipFormat;
+import slash.navigation.xplane.XPlaneFlightPlanFormat;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -237,6 +239,8 @@ public class NavigationFormatRegistry {
         addFormat(GeoJsonFormat.class);
         addFormat(GoogleSavedListFormat.class);
         addFormat(MSFSFlightPlanFormat.class);
+        addFormat(XPlaneFlightPlanFormat.class);
+        addFormat(LittleNavmapFlightPlanFormat.class);
 
         // kind of meta-format
         addFormat(ZipFormat.class);

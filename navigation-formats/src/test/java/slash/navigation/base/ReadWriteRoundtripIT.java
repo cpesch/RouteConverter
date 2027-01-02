@@ -75,6 +75,17 @@ public class ReadWriteRoundtripIT {
     }
 
     @Test
+    public void testXPlaneFlightPlanReadWriteRoundtrip() throws IOException {
+        readWriteRoundtrip(TEST_PATH + "from.fms");
+        readWriteRoundtrip(TEST_PATH + "from-v3.fms");
+    }
+
+    @Test
+    public void testLittleNavmapFlightPlanReadWriteRoundtrip() throws IOException {
+        readWriteRoundtrip(TEST_PATH + "from.lnmpln");
+    }
+
+    @Test
     public void testGarminMapSource6ReadWriteRoundtrip() throws IOException {
         readWriteRoundtrip(TEST_PATH + "from2.gdb");
         readWriteRoundtrip(TEST_PATH + "from3.gdb");

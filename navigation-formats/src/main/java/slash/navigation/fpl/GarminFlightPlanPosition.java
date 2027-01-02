@@ -88,6 +88,22 @@ public class GarminFlightPlanPosition extends Wgs84Position {
         this.countryCode = countryCode;
     }
 
+    public Wgs84Position asLittleNavmapFlightPlanPosition() {
+        return asIdentifiedPosition();
+    }
+
+    public Wgs84Position asXPlaneFlightPlanPosition() {
+        return asIdentifiedPosition();
+    }
+
+    // the description may be a comment or be made up from identifier, type and country
+    private Wgs84Position asIdentifiedPosition() {
+        Wgs84Position result = new Wgs84Position(getLongitude(), getLatitude(), getElevation(), getSpeed(), getTime(),
+                getIdentifier() != null ? getIdentifier() : getDescription());
+        result.setWaypointType(getWaypointType());
+        return result;
+    }
+
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;

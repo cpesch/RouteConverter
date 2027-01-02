@@ -63,6 +63,7 @@ import slash.navigation.lmx.NokiaLandmarkExchangeFormat;
 import slash.navigation.magellan.MagellanMapSendFormat;
 import slash.navigation.mm.MagicMapsIktFormat;
 import slash.navigation.mm.MagicMapsPthFormat;
+import slash.navigation.lnm.LittleNavmapFlightPlanFormat;
 import slash.navigation.msfs.MSFSFlightPlanFormat;
 import slash.navigation.nmea.MagellanExploristFormat;
 import slash.navigation.nmea.MagellanRouteFormat;
@@ -79,6 +80,7 @@ import slash.navigation.tef.TourExchangeFormat;
 import slash.navigation.topo.NationalGeographicTopo3Format;
 import slash.navigation.tour.TourFormat;
 import slash.navigation.viamichelin.ViaMichelinFormat;
+import slash.navigation.xplane.XPlaneFlightPlanFormat;
 
 import java.io.IOException;
 
@@ -1115,5 +1117,36 @@ public class ConvertIT {
         convertRoundtrip(TEST_PATH + "from-poi.xvm", new ViaMichelinFormat(), new GoPal3RouteFormat());
         convertRoundtrip(TEST_PATH + "from-poi.xvm", new ViaMichelinFormat(), new GoPal5RouteFormat());
         convertRoundtrip(TEST_PATH + "from-itinerary.xvm", new ViaMichelinFormat(), new GoPalTrackFormat());
+    }
+
+    @Test
+    public void testConvertXPlaneFlightPlanToGpx() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.fms", new XPlaneFlightPlanFormat(), new Gpx11Format());
+        convertRoundtrip(TEST_PATH + "from-v3.fms", new XPlaneFlightPlanFormat(), new Gpx11Format());
+    }
+
+    @Test
+    public void testConvertGpxToXPlaneFlightPlan() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.gpx", new Gpx11Format(), new XPlaneFlightPlanFormat());
+    }
+
+    @Test
+    public void testConvertLittleNavmapFlightPlanToGpx() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.lnmpln", new LittleNavmapFlightPlanFormat(), new Gpx11Format());
+    }
+
+    @Test
+    public void testConvertGpxToLittleNavmapFlightPlan() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.gpx", new Gpx11Format(), new LittleNavmapFlightPlanFormat());
+    }
+
+    @Test
+    public void testConvertXPlaneFlightPlanToLittleNavmapFlightPlan() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.fms", new XPlaneFlightPlanFormat(), new LittleNavmapFlightPlanFormat());
+    }
+
+    @Test
+    public void testConvertLittleNavmapFlightPlanToXPlaneFlightPlan() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.lnmpln", new LittleNavmapFlightPlanFormat(), new XPlaneFlightPlanFormat());
     }
 }

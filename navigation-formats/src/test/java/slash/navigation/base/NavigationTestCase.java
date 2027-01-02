@@ -63,6 +63,7 @@ import slash.navigation.kml.*;
 import slash.navigation.magellan.MagellanMapSendFormat;
 import slash.navigation.mm.MagicMapsIktFormat;
 import slash.navigation.mm.MagicMapsPthFormat;
+import slash.navigation.lnm.LittleNavmapFlightPlanFormat;
 import slash.navigation.msfs.MSFSFlightPlanFormat;
 import slash.navigation.nmea.*;
 import slash.navigation.nmn.*;
@@ -74,6 +75,7 @@ import slash.navigation.tomtom.TomTomPoiFormat;
 import slash.navigation.tef.TourExchangeFormat;
 import slash.navigation.tour.TourFormat;
 import slash.navigation.url.GoogleMapsUrlFormat;
+import slash.navigation.xplane.XPlaneFlightPlanFormat;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -111,6 +113,7 @@ import static slash.common.io.Transfer.*;
 import static slash.common.type.CompactCalendar.*;
 import static slash.navigation.base.BaseNavigationFormat.GENERATED_BY;
 import static slash.navigation.base.RouteCharacteristics.*;
+import static slash.navigation.base.RouteComments.isDefaultDescription;
 
 public abstract class NavigationTestCase extends TestCase {
     private static final Pattern LOCAL_ROUTE_SAMPLE_REFERENCE = Pattern.compile("file:///CWD/\\.\\./rc-samples/trunk/(test|samples)/([^\\r\\n\"<]+)");
@@ -884,6 +887,11 @@ public abstract class NavigationTestCase extends TestCase {
                 String sourceName = getTourExchangePositionDescription(sourcePosition);
                 String targetName = getTourExchangePositionDescription(targetPosition);
                 assertEquals(sourceName, targetName, "Description " + index + " does not match");
+            } else if (targetFormat instanceof XPlaneFlightPlanFormat) {
+                // the identifiers of X-Plane cannot contain white space; a default description like
+                // "Position 1" gets its space back when the identifier is read
+                String source = sourcePosition.getDescription().trim();
+                assertEquals(isDefaultDescription(source) ? source : source.replaceAll("\\s+", "_"), description, "Description " + index + " does not match");
             } else if (sourceFormat instanceof GpxFormat) {
                 assertEquals(sourcePosition.getDescription().trim(), trimSpeedDescription(description), "Description " + index + " does not match");
             } else if (sourceFormat instanceof OpelNaviFormat) {
@@ -969,7 +977,8 @@ public abstract class NavigationTestCase extends TestCase {
                 targetFormat instanceof GarminMapSource5Format || targetFormat instanceof GarminPcx5Format ||
                 targetFormat instanceof GlopusFormat || targetFormat instanceof MagellanRouteFormat ||
                 targetFormat instanceof MSFSFlightPlanFormat || targetFormat instanceof NmnFormat ||
-                targetFormat instanceof SeeYouWaypointFormat || targetFormat instanceof TomTomRouteFormat || targetFormat instanceof TourFormat) {
+                targetFormat instanceof SeeYouWaypointFormat || targetFormat instanceof TomTomRouteFormat || targetFormat instanceof TourFormat ||
+                targetFormat instanceof XPlaneFlightPlanFormat || targetFormat instanceof LittleNavmapFlightPlanFormat) {
             assertNull(targetPosition.getTime());
         } else if (targetFormat instanceof GoPalTrackFormat) {
             assertNull(sourcePosition.getTime());
