@@ -814,6 +814,7 @@
         <module>hgt</module>
         <module>java-version-guard</module>
         <module>kml</module>
+        <module>vector-tiles</module>
         <module>mapsforge-maps</module>
         <module>mapsforge-poi</module>
         <module>mapsforge-mapview</module>

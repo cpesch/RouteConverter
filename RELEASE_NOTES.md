@@ -10,6 +10,7 @@
 - SeeYou waypoint files (*.cup), used by SeeYou, XCSoar and other gliding software, can be opened and saved; tasks in them are not read
 - Route files of CoPilot 10 (*.trp) can be opened; saving them is not supported yet
 - Flight plans of X-Plane (*.fms) and Little Navmap (*.lnmpln) can be opened and saved; departure, arrival and approach procedures, runways and airways are not kept
+- New online maps: OpenFreeMap Liberty, Bright and Positron, drawn as vector maps
 
 ### Changes
 

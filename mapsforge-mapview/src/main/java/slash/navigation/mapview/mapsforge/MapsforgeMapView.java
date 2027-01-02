@@ -77,6 +77,7 @@ import slash.navigation.mapview.mapsforge.renderer.RouteRenderer;
 import slash.navigation.mapview.mapsforge.renderer.TrackRenderer;
 import slash.navigation.mapview.mapsforge.tiles.DefaultTileLayerFactory;
 import slash.navigation.mapview.mapsforge.tiles.TileLayerFactory;
+import slash.navigation.mapview.mapsforge.tiles.VectorTileLayer;
 import slash.navigation.mapview.mapsforge.updater.*;
 
 import javax.swing.*;
@@ -146,6 +147,7 @@ public class MapsforgeMapView extends BaseMapView {
     private static final Preferences preferences = Preferences.userNodeForPackage(MapsforgeMapView.class);
     private static final Logger log = Logger.getLogger(MapsforgeMapView.class.getName());
 
+    private static final long VECTOR_TILE_CLOSE_TIMEOUT_MILLIS = 2_000;
     private static final String READ_BUFFER_SIZE_PREFERENCE = "readBufferSize";
     private static final String FIRST_LEVEL_TILE_CACHE_SIZE_PREFERENCE = "firstLevelTileCacheSize";
     private static final String SECOND_LEVEL_TILE_CACHE_SIZE_PREFERENCE = "secondLevelTileCacheSize";
@@ -515,7 +517,8 @@ public class MapsforgeMapView extends BaseMapView {
         handleUnitSystem();
 
         DefaultTileLayerFactory defaultTileLayerFactory = new DefaultTileLayerFactory(getMapManager(), mapView.getModel().mapViewPosition,
-                hillsRenderConfig, menuCallback, GRAPHIC_FACTORY, mapView.getModel().displayModel.getTileSize());
+                hillsRenderConfig, menuCallback, GRAPHIC_FACTORY, mapView.getModel().displayModel.getTileSize(), getDisplayScale(),
+                (mapName, e) -> invokeLater(() -> mapViewCallback.showMapException(mapName, e)));
         defaultTileLayerFactory.cleanPersistentTileCaches();
         tileLayerFactory = defaultTileLayerFactory;
         overlayManager = new OverlayManager(tileLayerFactory,
@@ -666,6 +669,13 @@ public class MapsforgeMapView extends BaseMapView {
      */
     static float getDeviceScaleFactor(float resolutionFactor, boolean windows, double screenScale, float lookAndFeelScale) {
         return windows ? resolutionFactor : (float) (resolutionFactor * Math.max(screenScale, lookAndFeelScale));
+    }
+
+    /**
+     * The device pixels per logical pixel of the user interface.
+     */
+    private static double getDisplayScale() {
+        return Math.max(getDefaultScreenScale(), getLookAndFeelScale());
     }
 
     private static double getDefaultScreenScale() {
@@ -1033,6 +1043,7 @@ public class MapsforgeMapView extends BaseMapView {
 
         hillsRenderConfig.interruptAndDestroy();
         mapView.destroyAll();
+        VectorTileLayer.awaitClose(VECTOR_TILE_CLOSE_TIMEOUT_MILLIS);
     }
 
     public Component getComponent() {

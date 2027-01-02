@@ -28,7 +28,7 @@ public class MapTypeTest {
 
     @Test
     public void testExactlyThreeValues() {
-        assertEquals(3, MapType.values().length);
+        assertEquals(4, MapType.values().length);
     }
 
     @Test
@@ -73,6 +73,7 @@ public class MapTypeTest {
         assertEquals(0, MapType.Download.ordinal());
         assertEquals(1, MapType.Mapsforge.ordinal());
         assertEquals(2, MapType.MBTiles.ordinal());
+        assertEquals(3, MapType.Vector.ordinal());
     }
 }
 
