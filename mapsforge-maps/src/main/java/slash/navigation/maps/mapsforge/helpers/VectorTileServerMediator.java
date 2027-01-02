@@ -29,11 +29,14 @@ import javax.swing.event.TableModelListener;
 import java.util.function.BiFunction;
 import java.util.logging.Logger;
 
+import static java.lang.Math.clamp;
 import static javax.swing.event.TableModelEvent.DELETE;
+import static slash.navigation.maps.tileserver.TileServerMapManager.retrieveCopyrightText;
 
 /**
- * Gives the built-in {@link VectorTileMap}s the address and the state their {@link TileServer} has in the catalog.
- * A server without a built-in map is ignored, as there is no style to draw its tiles with.
+ * Gives the built-in {@link VectorTileMap}s the address, name, zoom levels, attribution and state their
+ * {@link TileServer} has in the catalog. A server without a built-in map is ignored, as there is no style to draw
+ * its tiles with.
  *
  * @author Christian Pesch
  */
@@ -82,9 +85,30 @@ public class VectorTileServerMediator {
         if (style == null) {
             log.warning("Ignoring the address of vector tile server '" + server.id() + "': " + tileUrl);
             style = map.getStyle();
-        }
+        } else
+            style = describe(style, server);
         // a new map is drawn from scratch, so only replace it if there is something new
         if (!style.equals(map.getStyle()) || server.active() != map.isActiveByDefault())
-            destinationModel.update(destinationModel.getIndex(map), new VectorTileMap(style, server.active()));
+            replace(map, new VectorTileMap(style, server.active()));
+    }
+
+    private void replace(VectorTileMap map, VectorTileMap replacement) {
+        // keep the row in place unless its sort key has changed
+        if (map.description().equals(replacement.description()))
+            destinationModel.update(destinationModel.getIndex(map), replacement);
+        else {
+            destinationModel.removeItem(map);
+            destinationModel.addOrUpdateItem(replacement);
+        }
+    }
+
+    private static VectorMapStyle describe(VectorMapStyle style, TileServer server) {
+        // the style is not made for other zoom levels
+        int minimumZoom = clamp(server.minZoom(), style.minimumZoom(), style.maximumZoom());
+        int maximumZoom = clamp(server.maxZoom(), minimumZoom, style.maximumZoom());
+        // without an attribution the server has the text of its copyright key, which says less than the built-in one
+        boolean attributed = !server.copyrightText().equals(retrieveCopyrightText(server.copyright()));
+        return new VectorMapStyle(style.id(), server.description(), minimumZoom, maximumZoom,
+                attributed ? server.copyrightText() : style.attribution(), style.styleJson());
     }
 }

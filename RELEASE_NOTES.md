@@ -16,6 +16,7 @@
 
 ### Changes
 
+- The address, name, zoom levels and attribution of the ViaMichelin map come from the same catalog as those of the other online maps, so the map keeps working without an update of RouteConverter when Michelin changes its address
 - View → Show Map Overlays lists the overlays alphabetically
 - The Maps dialog keeps the selected offline maps after a map download
 - Selecting a small map in the Maps dialog, for example Berlin, no longer zooms in so far that nothing around its border helps to locate it

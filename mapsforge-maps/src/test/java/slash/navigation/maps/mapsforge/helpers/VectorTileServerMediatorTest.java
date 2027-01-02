@@ -33,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static slash.navigation.maps.tileserver.TileServerMapManager.resolveCopyrightText;
+import static slash.navigation.maps.tileserver.TileServerMapManager.retrieveCopyrightText;
 
 /**
  * Tests for {@link VectorTileServerMediator}.
@@ -50,11 +52,17 @@ public class VectorTileServerMediatorTest {
     private final VectorTileMap builtIn = new VectorTileMap(createStyle(ID, OLD));
 
     private static VectorMapStyle createStyle(String id, String tileUrl) {
-        return tileUrl.startsWith("https://") ? new VectorMapStyle(id, "Test", 2, 19, "", tileUrl) : null;
+        return tileUrl.startsWith("https://") ? new VectorMapStyle(id, "Test", 2, 19, "Built-in", tileUrl) : null;
     }
 
     private static TileServer createServer(String id, String urlPattern, boolean active) {
-        return new TileServer(id, "Test", urlPattern, null, List.of("tiles.example"), active, 2, 19, "", "");
+        return new TileServer(id, "Test", urlPattern, null, List.of("tiles.example"), active, 2, 19,
+                "Michelin", retrieveCopyrightText("Michelin"));
+    }
+
+    private static TileServer createServer(String name, int minZoom, int maxZoom, String attribution) {
+        return new TileServer(ID, name, "https://#{host}/1/", null, List.of("tiles.example"), true, minZoom, maxZoom,
+                "Michelin", resolveCopyrightText("Michelin", attribution));
     }
 
     private VectorTileMap getMap() {
@@ -92,6 +100,41 @@ public class VectorTileServerMediatorTest {
         new VectorTileServerMediator(servers, others, VectorTileServerMediatorTest::createStyle);
 
         assertEquals(NEW, ((VectorTileMap) others.getItem(0)).getStyle().styleJson());
+    }
+
+    @Test
+    public void testNameZoomLevelsAndAttribution() {
+        servers.addOrUpdateItem(createServer("Other", 5, 17, "&copy; Other"));
+
+        VectorTileMap map = getMap();
+        assertEquals("Other", map.description());
+        assertEquals(5, map.getZoomLevelMin());
+        assertEquals(17, map.getZoomLevelMax());
+        assertEquals("&copy; Other", map.getCopyrightText());
+        assertEquals(OLD, map.getStyle().styleJson());
+    }
+
+    @Test
+    public void testZoomLevelsOfTheStyleAreTheLimit() {
+        servers.addOrUpdateItem(createServer("Test", 0, 25, "&copy; Other"));
+
+        assertEquals(2, getMap().getZoomLevelMin());
+        assertEquals(19, getMap().getZoomLevelMax());
+    }
+
+    @Test
+    public void testMixedUpZoomLevels() {
+        servers.addOrUpdateItem(createServer("Test", 12, 4, null));
+
+        assertEquals(12, getMap().getZoomLevelMin());
+        assertEquals(12, getMap().getZoomLevelMax());
+    }
+
+    @Test
+    public void testWithoutAttributionTheBuiltInOneIsKept() {
+        servers.addOrUpdateItem(createServer("Other", 2, 19, " "));
+
+        assertEquals("Built-in", getMap().getCopyrightText());
     }
 
     @Test
