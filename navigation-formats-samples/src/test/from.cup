@@ -1,0 +1,7 @@
+name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
+"Brandenburger Tor","BRTOR",DE,5230.976N,01322.663E,34.0m,1,,,,,"Berlin",,
+"Zugspitze","ZUGSP",DE,4725.261N,01059.108E,2962.0m,7,,,,,"Summit, Wetterstein",,
+"Cristo Redentor","REDEN",BR,2257.114S,04312.632W,2297ft,1,,,,,"Rio de Janeiro",,
+"Sydney Opera House","OPERA",AU,3351.425S,15112.908E,5m,1,,,,,"",,
+-----Related Tasks-----
+"Tour","Brandenburger Tor","Zugspitze"
