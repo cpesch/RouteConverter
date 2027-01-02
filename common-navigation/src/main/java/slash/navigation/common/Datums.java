@@ -348,6 +348,14 @@ public class Datums {
     }
 
     /**
+     * @return {semi-major axis, inverse flattening} of the ellipsoid of the datum
+     */
+    public static double[] ellipsoid(int datumIndex) {
+        Ellipse ellipse = ELLIPSES[DATUMS[datumIndex].ellipse];
+        return new double[]{ellipse.a, ellipse.invf};
+    }
+
+    /**
      * Transforms a position from the given datum to WGS 84.
      *
      * @return {latitude, longitude, height}
