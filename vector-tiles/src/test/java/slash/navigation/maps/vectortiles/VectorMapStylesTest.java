@@ -21,6 +21,7 @@ package slash.navigation.maps.vectortiles;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import slash.common.prefs.InMemoryPreferences;
 
 import java.io.File;
 import java.io.IOException;
@@ -28,11 +29,14 @@ import java.nio.file.Files;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.prefs.Preferences;
 
 import static java.util.Locale.GERMANY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static slash.navigation.maps.vectortiles.VectorMapStyles.BASE_URL_PREFERENCE;
+import static slash.navigation.maps.vectortiles.VectorMapStyles.DEFAULT_BASE_URL;
 
 /**
  * Tests for {@link VectorMapStyles}.
@@ -41,30 +45,46 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 
 public class VectorMapStylesTest {
+    private final Preferences preferences = new InMemoryPreferences();
+
     @TempDir
     File applicationDirectory;
 
     private VectorMapStyle getStyle(Locale locale) {
-        List<VectorMapStyle> styles = VectorMapStyles.getStyles(applicationDirectory, locale);
-        assertEquals(3, styles.size());
+        List<VectorMapStyle> styles = VectorMapStyles.getStyles(applicationDirectory, preferences, locale);
+        // ViaMichelin and three of OpenFreeMap
+        assertEquals(4, styles.size());
         return styles.get(0);
     }
 
     private void writeOverride(String json) throws IOException {
         File directory = new File(applicationDirectory, "styles");
         assertTrue(directory.mkdirs());
-        Files.writeString(new File(directory, "openfreemap-liberty.json").toPath(), json);
+        Files.writeString(new File(directory, "viamichelin.json").toPath(), json);
+    }
+
+    @Test
+    public void testBundledStyle() throws IOException {
+        VectorMapStyle style = getStyle(GERMANY);
+
+        assertEquals("viamichelin-vector", style.id());
+        assertEquals("ViaMichelin (vector)", style.description());
+        assertTrue(style.attribution().contains(DEFAULT_BASE_URL + "/Terms_Of_Use_eng.html"));
+        assertTrue(style.attribution().contains("&copy; Michelin | &copy; 2006-2026 TomTom"), style.attribution());
+        assertEquals(8, ((Number) VectorMapStyles.checkStyle(style.styleJson()).get("version")).intValue());
+        assertFalse(style.styleJson().contains("__"));
+        assertTrue(style.styleJson().contains(DEFAULT_BASE_URL + "/tiles/vector_layers/{z}/{x}/{y}"));
     }
 
     @Test
     public void testStylesOfOpenFreeMap() throws IOException {
-        List<VectorMapStyle> styles = VectorMapStyles.getStyles(applicationDirectory, GERMANY);
+        List<VectorMapStyle> styles = VectorMapStyles.getStyles(applicationDirectory, preferences, GERMANY);
 
-        assertEquals(List.of("openfreemap-liberty-vector", "openfreemap-bright-vector", "openfreemap-positron-vector"),
+        assertEquals(List.of("viamichelin-vector", "openfreemap-liberty-vector", "openfreemap-bright-vector", "openfreemap-positron-vector"),
                 styles.stream().map(VectorMapStyle::id).toList());
-        assertEquals(List.of("OpenFreeMap Liberty (vector)", "OpenFreeMap Bright (vector)", "OpenFreeMap Positron (vector)"),
+        assertEquals(List.of("ViaMichelin (vector)", "OpenFreeMap Liberty (vector)", "OpenFreeMap Bright (vector)", "OpenFreeMap Positron (vector)"),
                 styles.stream().map(VectorMapStyle::description).toList());
-        for (VectorMapStyle style : styles) {
+        for (VectorMapStyle style : styles.subList(1, 4)) {
             assertTrue(style.attribution().contains("OpenFreeMap") && style.attribution().contains("OpenMapTiles") &&
                     style.attribution().contains("OpenStreetMap"), style.attribution());
             Map<?, ?> document = VectorMapStyles.checkStyle(style.styleJson());
@@ -98,12 +118,12 @@ public class VectorMapStylesTest {
 
     @Test
     public void testStylesOfOpenFreeMapInTheLanguageOfTheUser() throws IOException {
-        for (VectorMapStyle style : VectorMapStyles.getStyles(applicationDirectory, GERMANY)) {
+        for (VectorMapStyle style : VectorMapStyles.getStyles(applicationDirectory, preferences, GERMANY).subList(1, 4)) {
             VectorMapStyles.checkStyle(style.styleJson());
             assertTrue(style.styleJson().contains("\"name:de\""), style.id());
             assertFalse(style.styleJson().contains("\"name_en\""), style.id());
         }
-        for (VectorMapStyle style : VectorMapStyles.getStyles(applicationDirectory, Locale.US))
+        for (VectorMapStyle style : VectorMapStyles.getStyles(applicationDirectory, preferences, Locale.US).subList(1, 4))
             assertTrue(style.styleJson().contains("\"name_en\"") && !style.styleJson().contains("\"name:en\""), style.id());
     }
 
@@ -115,7 +135,7 @@ public class VectorMapStylesTest {
 
     @Test
     public void testEveryLayerHasAnExistingSourceAndAUniqueId() throws IOException {
-        for (VectorMapStyle mapStyle : VectorMapStyles.getStyles(applicationDirectory, GERMANY)) {
+        for (VectorMapStyle mapStyle : VectorMapStyles.getStyles(applicationDirectory, preferences, GERMANY)) {
             Map<?, ?> style = VectorMapStyles.checkStyle(mapStyle.styleJson());
             Map<?, ?> sources = (Map<?, ?>) style.get("sources");
             List<?> layers = (List<?>) style.get("layers");
@@ -130,24 +150,65 @@ public class VectorMapStylesTest {
     }
 
     @Test
-    public void testFileInApplicationDirectoryWins() throws IOException {
-        String json = "{\"version\":8,\"sources\":{},\"layers\":[]}";
-        writeOverride(json);
+    public void testScenicRoadsAndSpriteOfTheTiles() {
+        String styleJson = getStyle(GERMANY).styleJson();
 
-        assertEquals(json, getStyle(GERMANY).styleJson());
+        assertTrue(styleJson.contains("\"road_scenics_01\""));
+        assertTrue(styleJson.contains("\"sprite\": \"" + DEFAULT_BASE_URL + "/sprites/nvm\""));
+    }
+
+    @Test
+    public void testNamesInTheLanguageOfTheUser() {
+        String styleJson = getStyle(GERMANY).styleJson();
+
+        assertTrue(styleJson.contains("\"deu\", [\"get\", \"user_language\"]"));
+        assertTrue(styleJson.contains("[\"get\", \"primary_name\"]"));
+        assertFalse(styleJson.contains("main_name"));
+    }
+
+    @Test
+    public void testLocalNamesForLanguagesWithoutNames() {
+        String styleJson = getStyle(Locale.of("cs", "CZ")).styleJson();
+
+        assertTrue(styleJson.contains("\"eng\", [\"get\", \"user_language\"]"));
+        assertTrue(styleJson.contains("[\"get\", \"main_name\"]"));
+    }
+
+    @Test
+    public void testNorwegianBokmal() {
+        assertTrue(getStyle(Locale.of("nb", "NO")).styleJson().contains("\"nor\", [\"get\", \"user_language\"]"));
+    }
+
+    @Test
+    public void testBaseUrlFromPreferences() {
+        preferences.put(BASE_URL_PREFERENCE, "https://example.org/map_1/");
+
+        VectorMapStyle style = getStyle(GERMANY);
+
+        assertTrue(style.styleJson().contains("https://example.org/map_1/tiles/relief/{z}/{x}/{y}"));
+        assertTrue(style.attribution().contains("https://example.org/map_1/Terms_Of_Use_eng.html"));
+        assertFalse(style.styleJson().contains(DEFAULT_BASE_URL));
+    }
+
+    @Test
+    public void testFileInApplicationDirectoryWins() throws IOException {
+        writeOverride("{\"version\":8,\"sources\":{},\"layers\":[],\"glyphs\":\"__BASE_URL__/fonts\"}");
+
+        assertEquals("{\"version\":8,\"sources\":{},\"layers\":[],\"glyphs\":\"" + DEFAULT_BASE_URL + "/fonts\"}",
+                getStyle(GERMANY).styleJson());
     }
 
     @Test
     public void testBrokenFileFallsBackToBundledStyle() throws IOException {
         writeOverride("{\"version\":8,\"layers\":[");
 
-        assertTrue(getStyle(GERMANY).styleJson().contains("\"openmaptiles\""));
+        assertTrue(getStyle(GERMANY).styleJson().contains("\"michelin\""));
     }
 
     @Test
     public void testFileWithoutLayersFallsBackToBundledStyle() throws IOException {
         writeOverride("{\"message\":\"Not Found\"}");
 
-        assertTrue(getStyle(GERMANY).styleJson().contains("\"openmaptiles\""));
+        assertTrue(getStyle(GERMANY).styleJson().contains("\"michelin\""));
     }
 }
