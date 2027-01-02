@@ -130,6 +130,11 @@ public class ReadIT {
     }
 
     @Test
+    public void testGpsTrackMakerReadIT() throws IOException {
+        readFiles(".gtm");
+    }
+
+    @Test
     public void testBcrFilesAreValid() throws IOException {
         readFiles(".bcr");
     }

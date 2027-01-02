@@ -115,3 +115,6 @@ SeeYouWaypointFormat samples/xcsoar-waypoints.cup
 SeeYouWaypointFormat samples/xcsoar-waypoints2.cup
 SeeYouWaypointFormat samples/xcsoar-waypoints3.cup
 SeeYouWaypointFormat samples/xcsoar-wp_parser-test.cup
+# GPS TrackMaker was never backed by GPSBabel in RouteConverter; its goldens were recorded with GPSBabel 1.5.4 afterwards
+GpsTrackMakerFormat test/from.gtm
+GpsTrackMakerFormat samples/gpsbabel-sample.gtm

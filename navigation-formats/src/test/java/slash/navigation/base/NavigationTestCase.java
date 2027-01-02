@@ -50,6 +50,7 @@ import slash.navigation.garmin.GarminPcx5Format;
 import slash.navigation.geojson.GeoJsonFormat;
 import slash.navigation.gopal.GoPal3RouteFormat;
 import slash.navigation.gopal.GoPalTrackFormat;
+import slash.navigation.gtm.GpsTrackMakerFormat;
 import slash.navigation.gpx.Gpx10Format;
 import slash.navigation.gpx.Gpx11Format;
 import slash.navigation.gpx.GpxFormat;
@@ -746,6 +747,16 @@ public abstract class NavigationTestCase extends TestCase {
         return trim(trimSpaces(description), 19);
     }
 
+    // GPS TrackMaker keeps the name of a position in 10 characters: a longer name is only kept if it is all there is,
+    // as the description field then holds it in full
+    private static String getGpsTrackMakerPositionDescription(NavigationPosition position) {
+        String description = position.getDescription();
+        int index = description.indexOf(';');
+        if (index == -1)
+            return description;
+        return trim(description.substring(0, index), 10).trim() + "; " + description.substring(index + 1).trim();
+    }
+
     private static String getTourExchangePositionDescription(NavigationPosition position) {
         String description = position.getDescription();
         if (description == null)
@@ -789,6 +800,7 @@ public abstract class NavigationTestCase extends TestCase {
             if (targetFormat instanceof AlanTrackLogFormat || targetFormat instanceof CompeGPSDataFormat ||
                     (targetFormat instanceof GarminMapSource6Format && targetCharacteristics.equals(Track) && sourceFormat instanceof GpxFormat && sourceCharacteristics.equals(Track)) ||
                     (targetFormat instanceof GarminMapSource5Format && targetCharacteristics.equals(Track) && sourceFormat instanceof GpxFormat && sourceCharacteristics.equals(Track)) ||
+                    (targetFormat instanceof GpsTrackMakerFormat && targetCharacteristics.equals(Track)) ||
                     targetFormat instanceof GoPalTrackFormat || targetFormat instanceof GpsTunerFormat ||
                     targetFormat instanceof HaicomLoggerFormat || targetFormat instanceof Igo8RouteFormat ||
                     targetFormat instanceof KompassFormat ||
@@ -859,6 +871,8 @@ public abstract class NavigationTestCase extends TestCase {
                 String sourceName = getMagellanMapSendPositionDescription(sourcePosition);
                 String targetName = getMagellanMapSendPositionDescription(targetPosition);
                 assertEquals(sourceName, targetName, "Description " + index + " does not match");
+            } else if (targetFormat instanceof GpsTrackMakerFormat) {
+                assertEquals(getGpsTrackMakerPositionDescription(sourcePosition), trimSpeedDescription(description), "Description " + index + " does not match");
             } else if (targetFormat instanceof GarminPcx5Format) {
                 String sourceName = getGarminPcx5PositionDescription(sourcePosition);
                 String targetName = getGarminPcx5PositionDescription(targetPosition);

@@ -181,7 +181,7 @@ jobs:
           key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-m2
       - name: Integration tests with Maven
-        run: ./mvnw --batch-mode -T 1C -Phermetic-integration-test "-Dfailsafe.ci.excludes=%regex[.*slash/navigation/(babel|base|bcr|columbus|csv|excel|gopal|gpx|itn|kml|lmx|nmn|ovl|photo|simple|tour|url|wbt|zip)/[^/]*IT\.class]" -Dsurefire.forkCount=1 -Djacoco.skip=true -Dspotbugs.skip=true -Dshade.skip=true --update-snapshots verify
+        run: ./mvnw --batch-mode -T 1C -Phermetic-integration-test "-Dfailsafe.ci.excludes=%regex[.*slash/navigation/(babel|base|bcr|columbus|csv|excel|gopal|gpx|gtm|itn|kml|lmx|nmn|ovl|photo|simple|tour|url|wbt|zip)/[^/]*IT\.class]" -Dsurefire.forkCount=1 -Djacoco.skip=true -Dspotbugs.skip=true -Dshade.skip=true --update-snapshots verify
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
