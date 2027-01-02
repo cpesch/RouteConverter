@@ -62,6 +62,7 @@ import slash.navigation.kml.*;
 import slash.navigation.lmx.NokiaLandmarkExchangeFormat;
 import slash.navigation.lmx.NokiaLandmarkExchangeRoute;
 import slash.navigation.mm.*;
+import slash.navigation.lnm.LittleNavmapFlightPlanFormat;
 import slash.navigation.msfs.MSFSFlightPlanFormat;
 import slash.navigation.msfs.MSFSFlightPlanRoute;
 import slash.navigation.nmea.*;
@@ -88,6 +89,7 @@ import slash.navigation.viamichelin.ViaMichelinRoute;
 import slash.navigation.wbt.WintecWbt201Tk1Format;
 import slash.navigation.wbt.WintecWbt201Tk2Format;
 import slash.navigation.wbt.WintecWbt202TesFormat;
+import slash.navigation.xplane.XPlaneFlightPlanFormat;
 
 import java.util.*;
 import java.util.prefs.Preferences;
@@ -993,6 +995,19 @@ public abstract class BaseRoute<P extends BaseNavigationPosition, F extends Base
     }
 
     @SuppressWarnings({"UnusedDeclaration", "rawtypes"})
+    public SimpleRoute asLittleNavmapFlightPlanFormat() {
+        if (getFormat() instanceof LittleNavmapFlightPlanFormat)
+            return (SimpleRoute) this;
+
+        // not asSimpleFormat(), which ignores how a position converts to this format
+        List<Wgs84Position> wgs84Positions = new ArrayList<>();
+        for (P position : getPositions()) {
+            wgs84Positions.add(position.asLittleNavmapFlightPlanPosition());
+        }
+        return new Wgs84Route(new LittleNavmapFlightPlanFormat(), getCharacteristics(), getName(), wgs84Positions);
+    }
+
+    @SuppressWarnings({"UnusedDeclaration", "rawtypes"})
     public SimpleRoute asKompassFormat() {
         if (getFormat() instanceof KompassFormat)
             return (SimpleRoute) this;
@@ -1312,6 +1327,19 @@ public abstract class BaseRoute<P extends BaseNavigationPosition, F extends Base
         if (getFormat() instanceof WintecWbt202TesFormat)
             return (SimpleRoute) this;
         return asSimpleFormat(new WintecWbt202TesFormat());
+    }
+
+    @SuppressWarnings({"UnusedDeclaration", "rawtypes"})
+    public SimpleRoute asXPlaneFlightPlanFormat() {
+        if (getFormat() instanceof XPlaneFlightPlanFormat)
+            return (SimpleRoute) this;
+
+        // not asSimpleFormat(), which ignores how a position converts to this format
+        List<Wgs84Position> wgs84Positions = new ArrayList<>();
+        for (P position : getPositions()) {
+            wgs84Positions.add(position.asXPlaneFlightPlanPosition());
+        }
+        return new Wgs84Route(new XPlaneFlightPlanFormat(), getCharacteristics(), getName(), wgs84Positions);
     }
 
     public String toString() {

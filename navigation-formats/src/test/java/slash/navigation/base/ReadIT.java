@@ -249,6 +249,16 @@ public class ReadIT {
     }
 
     @Test
+    public void testXPlaneFlightPlanFilesAreValid() throws IOException {
+        readFiles(".fms");
+    }
+
+    @Test
+    public void testLittleNavmapFlightPlanFilesAreValid() throws IOException {
+        readFiles(".lnmpln");
+    }
+
+    @Test
     public void testNavigationPoiWarnerFilesAreValid() throws IOException {
         readFiles(".asc");
     }

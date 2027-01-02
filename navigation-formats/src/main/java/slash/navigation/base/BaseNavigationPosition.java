@@ -303,6 +303,10 @@ public abstract class BaseNavigationPosition implements NavigationPosition {
         return asWgs84Position();
     }
 
+    public Wgs84Position asLittleNavmapFlightPlanPosition() {
+        return asWgs84Position();
+    }
+
     @SuppressWarnings("UnusedDeclaration")
     public NmeaPosition asMagellanExploristPosition() {
         return asNmeaPosition();
@@ -429,6 +433,10 @@ public abstract class BaseNavigationPosition implements NavigationPosition {
 
     @SuppressWarnings("UnusedDeclaration")
     public Wgs84Position asWintecWbtTesPosition() {
+        return asWgs84Position();
+    }
+
+    public Wgs84Position asXPlaneFlightPlanPosition() {
         return asWgs84Position();
     }
 
