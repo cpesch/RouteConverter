@@ -47,9 +47,11 @@ import slash.navigation.excel.ExcelFormat;
 import slash.navigation.fit.FitFormat;
 import slash.navigation.fpl.GarminFlightPlanFormat;
 import slash.navigation.garmin.GarminPcx5Format;
+import slash.navigation.garmin.GarminTxtFormat;
 import slash.navigation.geojson.GeoJsonFormat;
 import slash.navigation.gopal.GoPal3RouteFormat;
 import slash.navigation.gopal.GoPalTrackFormat;
+import slash.navigation.gtm.GpsTrackMakerFormat;
 import slash.navigation.gpx.Gpx10Format;
 import slash.navigation.gpx.Gpx11Format;
 import slash.navigation.gpx.GpxFormat;
@@ -63,16 +65,19 @@ import slash.navigation.kml.*;
 import slash.navigation.magellan.MagellanMapSendFormat;
 import slash.navigation.mm.MagicMapsIktFormat;
 import slash.navigation.mm.MagicMapsPthFormat;
+import slash.navigation.lnm.LittleNavmapFlightPlanFormat;
 import slash.navigation.msfs.MSFSFlightPlanFormat;
 import slash.navigation.nmea.*;
 import slash.navigation.nmn.*;
 import slash.navigation.ovl.OvlFormat;
+import slash.navigation.seeyou.SeeYouWaypointFormat;
 import slash.navigation.simple.*;
 import slash.navigation.tcx.TcxFormat;
 import slash.navigation.tomtom.TomTomPoiFormat;
 import slash.navigation.tef.TourExchangeFormat;
 import slash.navigation.tour.TourFormat;
 import slash.navigation.url.GoogleMapsUrlFormat;
+import slash.navigation.xplane.XPlaneFlightPlanFormat;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -110,6 +115,7 @@ import static slash.common.io.Transfer.*;
 import static slash.common.type.CompactCalendar.*;
 import static slash.navigation.base.BaseNavigationFormat.GENERATED_BY;
 import static slash.navigation.base.RouteCharacteristics.*;
+import static slash.navigation.base.RouteComments.isDefaultDescription;
 
 public abstract class NavigationTestCase extends TestCase {
     private static final Pattern LOCAL_ROUTE_SAMPLE_REFERENCE = Pattern.compile("file:///CWD/\\.\\./rc-samples/trunk/(test|samples)/([^\\r\\n\"<]+)");
@@ -272,7 +278,7 @@ public abstract class NavigationTestCase extends TestCase {
                 format instanceof GarminPoiFormat || format instanceof GarminMapSource6Format ||
                 format instanceof GeoCachingFormat || format instanceof GarminMapSource5Format ||
                 format instanceof GarminPcx5Format || format instanceof GoogleMapsUrlFormat ||
-                format instanceof GpsTunerFormat;
+                format instanceof GpsTunerFormat || format instanceof SeeYouWaypointFormat;
     }
 
     static boolean mayNotTransformBidirectionally(NavigationFormat first, NavigationFormat second) {
@@ -448,7 +454,8 @@ public abstract class NavigationTestCase extends TestCase {
                 // skip silly from20.ovl in bcr coordinate
                 if (targetPosition.getElevation() != -0.09)
                     assertNearBy(sourcePosition.getElevation(), targetPosition.getElevation(), 0.1);
-            } else if (targetFormat instanceof GarminPcx5Format) {
+            } else if (targetFormat instanceof GarminPcx5Format || targetFormat instanceof GarminTxtFormat) {
+                // both write whole meters
                 assertEquals(sourcePosition.getElevation(), targetPosition.getElevation(), 1.0);
             } else if (targetFormat instanceof OziExplorerFormat || targetFormat instanceof NmeaFormat ||
                     targetFormat instanceof CompeGPSDataFormat) {
@@ -525,6 +532,7 @@ public abstract class NavigationTestCase extends TestCase {
                 (sourceFormat instanceof ColumbusGpsBinaryFormat || sourceFormat instanceof ColumbusGpsFormat ||
                         sourceFormat instanceof CsvFormat || sourceFormat instanceof GoPalTrackFormat ||
                         sourceFormat instanceof GpsTunerFormat || sourceFormat instanceof GpxFormat || sourceFormat instanceof HaicomLoggerFormat ||
+                        sourceFormat instanceof GarminTxtFormat ||
                         sourceFormat instanceof Iblue747Format || sourceFormat instanceof NmeaFormat ||
                         sourceFormat instanceof TomTomRouteFormat) &&
                 (targetFormat instanceof CsvFormat || targetFormat instanceof GoPalTrackFormat ||
@@ -538,7 +546,8 @@ public abstract class NavigationTestCase extends TestCase {
                 (sourceFormat instanceof QstarzQ1000Format && targetFormat instanceof Iblue747Format)) {
             assertNull(sourceHeading);
             assertNotNull(targetHeading);
-        } else
+        } else if (!(targetFormat instanceof GarminTxtFormat))
+            // Garmin text files hold the course of each leg, computed from the positions when written
             assertNull(targetHeading, "Heading " + index + " is not null: " + targetHeading);
     }
 
@@ -742,6 +751,16 @@ public abstract class NavigationTestCase extends TestCase {
         return trim(trimSpaces(description), 19);
     }
 
+    // GPS TrackMaker keeps the name of a position in 10 characters: a longer name is only kept if it is all there is,
+    // as the description field then holds it in full
+    private static String getGpsTrackMakerPositionDescription(NavigationPosition position) {
+        String description = position.getDescription();
+        int index = description.indexOf(';');
+        if (index == -1)
+            return description;
+        return trim(description.substring(0, index), 10).trim() + "; " + description.substring(index + 1).trim();
+    }
+
     private static String getTourExchangePositionDescription(NavigationPosition position) {
         String description = position.getDescription();
         if (description == null)
@@ -785,6 +804,7 @@ public abstract class NavigationTestCase extends TestCase {
             if (targetFormat instanceof AlanTrackLogFormat || targetFormat instanceof CompeGPSDataFormat ||
                     (targetFormat instanceof GarminMapSource6Format && targetCharacteristics.equals(Track) && sourceFormat instanceof GpxFormat && sourceCharacteristics.equals(Track)) ||
                     (targetFormat instanceof GarminMapSource5Format && targetCharacteristics.equals(Track) && sourceFormat instanceof GpxFormat && sourceCharacteristics.equals(Track)) ||
+                    (targetFormat instanceof GpsTrackMakerFormat && targetCharacteristics.equals(Track)) ||
                     targetFormat instanceof GoPalTrackFormat || targetFormat instanceof GpsTunerFormat ||
                     targetFormat instanceof HaicomLoggerFormat || targetFormat instanceof Igo8RouteFormat ||
                     targetFormat instanceof KompassFormat ||
@@ -855,6 +875,8 @@ public abstract class NavigationTestCase extends TestCase {
                 String sourceName = getMagellanMapSendPositionDescription(sourcePosition);
                 String targetName = getMagellanMapSendPositionDescription(targetPosition);
                 assertEquals(sourceName, targetName, "Description " + index + " does not match");
+            } else if (targetFormat instanceof GpsTrackMakerFormat) {
+                assertEquals(getGpsTrackMakerPositionDescription(sourcePosition), trimSpeedDescription(description), "Description " + index + " does not match");
             } else if (targetFormat instanceof GarminPcx5Format) {
                 String sourceName = getGarminPcx5PositionDescription(sourcePosition);
                 String targetName = getGarminPcx5PositionDescription(targetPosition);
@@ -883,6 +905,11 @@ public abstract class NavigationTestCase extends TestCase {
                 String sourceName = getTourExchangePositionDescription(sourcePosition);
                 String targetName = getTourExchangePositionDescription(targetPosition);
                 assertEquals(sourceName, targetName, "Description " + index + " does not match");
+            } else if (targetFormat instanceof XPlaneFlightPlanFormat) {
+                // the identifiers of X-Plane cannot contain white space; a default description like
+                // "Position 1" gets its space back when the identifier is read
+                String source = sourcePosition.getDescription().trim();
+                assertEquals(isDefaultDescription(source) ? source : source.replaceAll("\\s+", "_"), description, "Description " + index + " does not match");
             } else if (sourceFormat instanceof GpxFormat) {
                 assertEquals(sourcePosition.getDescription().trim(), trimSpeedDescription(description), "Description " + index + " does not match");
             } else if (sourceFormat instanceof OpelNaviFormat) {
@@ -900,7 +927,9 @@ public abstract class NavigationTestCase extends TestCase {
 
     @SuppressWarnings({"UnusedDeclaration"})
     private static void compareSpeed(NavigationFormat sourceFormat, NavigationFormat targetFormat, int index, NavigationPosition sourcePosition, NavigationPosition targetPosition, RouteCharacteristics sourceCharacteristics, RouteCharacteristics targetCharacteristics) {
-        if (sourcePosition.getSpeed() != null && targetPosition.getSpeed() != null) {
+        if (sourcePosition.getSpeed() != null && targetPosition.getSpeed() != null &&
+                // Garmin text files hold the speed of each leg, computed from positions and times when written
+                !(targetFormat instanceof GarminTxtFormat)) {
             if ((sourceFormat instanceof GpsTunerFormat && targetFormat instanceof NmeaFormat) ||
                     (sourceFormat instanceof GpxFormat && targetFormat instanceof NmeaFormat)) {
                 assertNearBy(sourcePosition.getSpeed(), targetPosition.getSpeed(), 0.05);
@@ -943,7 +972,7 @@ public abstract class NavigationTestCase extends TestCase {
                     sourceFormat instanceof GroundTrackFormat || targetFormat instanceof GeoJsonFormat ||
                     targetFormat instanceof GoPalTrackFormat || targetFormat instanceof GroundTrackFormat ||
                     // Garmin PCX5 has times in seconds; they survive since the native format reads what it writes (#389)
-                    targetFormat instanceof GarminPcx5Format) {
+                    targetFormat instanceof GarminPcx5Format || targetFormat instanceof GarminTxtFormat) {
                 DateFormat format = DateFormat.getTimeInstance();
                 format.setTimeZone(UTC);
                 String sourceTime = format.format(sourcePosition.getTime().getTime());
@@ -968,7 +997,8 @@ public abstract class NavigationTestCase extends TestCase {
                 targetFormat instanceof GarminMapSource5Format || targetFormat instanceof GarminPcx5Format ||
                 targetFormat instanceof GlopusFormat || targetFormat instanceof MagellanRouteFormat ||
                 targetFormat instanceof MSFSFlightPlanFormat || targetFormat instanceof NmnFormat ||
-                targetFormat instanceof TomTomRouteFormat || targetFormat instanceof TourFormat) {
+                targetFormat instanceof SeeYouWaypointFormat || targetFormat instanceof TomTomRouteFormat || targetFormat instanceof TourFormat ||
+                targetFormat instanceof XPlaneFlightPlanFormat || targetFormat instanceof LittleNavmapFlightPlanFormat) {
             assertNull(targetPosition.getTime());
         } else if (targetFormat instanceof GoPalTrackFormat) {
             assertNull(sourcePosition.getTime());

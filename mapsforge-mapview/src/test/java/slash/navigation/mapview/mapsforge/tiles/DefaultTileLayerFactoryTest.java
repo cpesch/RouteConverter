@@ -38,11 +38,13 @@ import org.mapsforge.map.model.MapViewPosition;
 import org.mapsforge.map.reader.MapFile;
 import org.mapsforge.map.rendertheme.XmlRenderThemeMenuCallback;
 import slash.navigation.maps.item.ItemModel;
+import slash.navigation.maps.vectortiles.VectorMapStyle;
 import slash.navigation.maps.mapsforge.LocalTheme;
 import slash.navigation.maps.mapsforge.MapsforgeMapManager;
 import slash.navigation.maps.mapsforge.impl.MapsforgeFileMap;
 import slash.navigation.maps.mapsforge.impl.MapsforgeMapSet;
 import slash.navigation.maps.mapsforge.impl.TileDownloadMap;
+import slash.navigation.maps.mapsforge.impl.VectorTileMap;
 import slash.navigation.maps.mapsforge.models.TileServerMapSource;
 import slash.navigation.maps.tileserver.TileServer;
 
@@ -54,6 +56,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -86,7 +89,9 @@ public class DefaultTileLayerFactoryTest {
     private DefaultTileLayerFactory createFactory(int tileSize, String hiDpiTiles) {
         MapViewPosition mapViewPosition = new MapViewPosition(new DisplayModel());
         return new DefaultTileLayerFactory(mapManager, mapViewPosition,
-                mock(HillsRenderConfig.class), mock(XmlRenderThemeMenuCallback.class), INSTANCE, tileSize) {
+                mock(HillsRenderConfig.class), mock(XmlRenderThemeMenuCallback.class), INSTANCE, tileSize, 1.0,
+                (mapName, e) -> {
+                }) {
             File getPersistentTileCacheDirectory() {
                 return persistentTileCacheDirectory;
             }
@@ -316,5 +321,28 @@ public class DefaultTileLayerFactoryTest {
         }
         verify(germany, never()).close();
         verify(austria, never()).close();
+    }
+    @Test
+    public void createLayerForMapDispatchesVectorToVectorTileLayer() {
+        VectorTileMap map = new VectorTileMap(vectorStyle("{}"));
+
+        Layer layer = factory.createLayerForMap(map);
+
+        assertInstanceOf(VectorTileLayer.class, layer);
+        layer.onDestroy();
+        ((VectorTileLayer) layer).getTileCache().destroy();
+    }
+
+    @Test
+    public void vectorTilesAreCachedPerStyleAndRenderer() {
+        String cacheId = DefaultTileLayerFactory.getVectorCacheId(vectorStyle("{\"version\":8}"));
+
+        assertTrue(cacheId.matches("test-java\\d+-[0-9a-f]{16}"), cacheId);
+        assertEquals(cacheId, DefaultTileLayerFactory.getVectorCacheId(vectorStyle("{\"version\":8}")));
+        assertNotEquals(cacheId, DefaultTileLayerFactory.getVectorCacheId(vectorStyle("{\"version\": 8}")));
+    }
+
+    private static VectorMapStyle vectorStyle(String styleJson) {
+        return new VectorMapStyle("test", "Test", 2, 19, "cc", styleJson);
     }
 }

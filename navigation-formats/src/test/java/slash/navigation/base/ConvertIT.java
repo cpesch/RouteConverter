@@ -46,6 +46,7 @@ import slash.navigation.excel.MicrosoftExcel2008Format;
 import slash.navigation.excel.MicrosoftExcel97Format;
 import slash.navigation.fit.FitFormat;
 import slash.navigation.garmin.GarminPcx5Format;
+import slash.navigation.garmin.GarminTxtFormat;
 import slash.navigation.geojson.GeoJsonFormat;
 import slash.navigation.gopal.GoPal3RouteFormat;
 import slash.navigation.gopal.GoPal5RouteFormat;
@@ -63,6 +64,7 @@ import slash.navigation.lmx.NokiaLandmarkExchangeFormat;
 import slash.navigation.magellan.MagellanMapSendFormat;
 import slash.navigation.mm.MagicMapsIktFormat;
 import slash.navigation.mm.MagicMapsPthFormat;
+import slash.navigation.lnm.LittleNavmapFlightPlanFormat;
 import slash.navigation.msfs.MSFSFlightPlanFormat;
 import slash.navigation.nmea.MagellanExploristFormat;
 import slash.navigation.nmea.MagellanRouteFormat;
@@ -70,6 +72,7 @@ import slash.navigation.nmn.*;
 import slash.navigation.ovl.OvlFormat;
 import slash.navigation.photo.PhotoFormat;
 import slash.navigation.rtz.RtzFormat;
+import slash.navigation.gtm.GpsTrackMakerFormat;
 import slash.navigation.seeyou.SeeYouWaypointFormat;
 import slash.navigation.simple.*;
 import slash.navigation.tcx.Tcx1Format;
@@ -79,6 +82,7 @@ import slash.navigation.tef.TourExchangeFormat;
 import slash.navigation.topo.NationalGeographicTopo3Format;
 import slash.navigation.tour.TourFormat;
 import slash.navigation.viamichelin.ViaMichelinFormat;
+import slash.navigation.xplane.XPlaneFlightPlanFormat;
 
 import java.io.IOException;
 
@@ -271,11 +275,6 @@ public class ConvertIT {
     }
 
     @Test
-    public void testConvertSeeYouWaypointToGpx() throws IOException {
-        convertRoundtrip(TEST_PATH + "from-seeyou.cup", new SeeYouWaypointFormat(), new Gpx11Format());
-    }
-
-    @Test
     public void testConvertCompeGPSDataToSeeYouWaypoint() throws IOException {
         convertRoundtrip(TEST_PATH + "from-compegps.wpt", new CompeGPSDataWaypointFormat(), new SeeYouWaypointFormat());
     }
@@ -416,6 +415,35 @@ public class ConvertIT {
     @Test
     public void testConvertGpiToXcsv() throws IOException {
         convertRoundtrip(TEST_PATH + "from.gpi", new GarminPoiFormat(), new GarminPoiDbFormat());
+    }
+
+    @Test
+    public void testConvertSeeYouWaypointsToGpxAndKml() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.cup", new SeeYouWaypointFormat(), new Gpx11Format());
+        convertRoundtrip(TEST_PATH + "from.cup", new SeeYouWaypointFormat(), new Kml22Format());
+    }
+
+    @Test
+    public void testConvertGarminTxtToGpx() throws IOException {
+        convertRoundtrip(TEST_PATH + "from-garmin.txt", new GarminTxtFormat(), new Gpx11Format());
+    }
+
+    @Test
+    public void testConvertGpx11ToGarminTxt() throws IOException {
+        // a track only: a file lists the waypoints sorted by name, which reorders waypoint lists and puts a list of
+        // waypoints in front of a route; both are covered by GarminTxtFormatTest
+        convertRoundtrip(TEST_PATH + "from-columbusgnss.gpx", new Gpx11Format(), new GarminTxtFormat());
+    }
+
+    @Test
+    public void testConvertGpsTrackMakerToGpx() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.gtm", new GpsTrackMakerFormat(), new Gpx11Format());
+    }
+
+    @Test
+    public void testConvertGpx11ToGpsTrackMaker() throws IOException {
+        convertRoundtrip(TEST_PATH + "from11.gpx", new Gpx11Format(), new GpsTrackMakerFormat());
+        convertRoundtrip(TEST_PATH + "from11trk.gpx", new Gpx11Format(), new GpsTrackMakerFormat());
     }
 
     @Test
@@ -1114,5 +1142,36 @@ public class ConvertIT {
         convertRoundtrip(TEST_PATH + "from-poi.xvm", new ViaMichelinFormat(), new GoPal3RouteFormat());
         convertRoundtrip(TEST_PATH + "from-poi.xvm", new ViaMichelinFormat(), new GoPal5RouteFormat());
         convertRoundtrip(TEST_PATH + "from-itinerary.xvm", new ViaMichelinFormat(), new GoPalTrackFormat());
+    }
+
+    @Test
+    public void testConvertXPlaneFlightPlanToGpx() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.fms", new XPlaneFlightPlanFormat(), new Gpx11Format());
+        convertRoundtrip(TEST_PATH + "from-v3.fms", new XPlaneFlightPlanFormat(), new Gpx11Format());
+    }
+
+    @Test
+    public void testConvertGpxToXPlaneFlightPlan() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.gpx", new Gpx11Format(), new XPlaneFlightPlanFormat());
+    }
+
+    @Test
+    public void testConvertLittleNavmapFlightPlanToGpx() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.lnmpln", new LittleNavmapFlightPlanFormat(), new Gpx11Format());
+    }
+
+    @Test
+    public void testConvertGpxToLittleNavmapFlightPlan() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.gpx", new Gpx11Format(), new LittleNavmapFlightPlanFormat());
+    }
+
+    @Test
+    public void testConvertXPlaneFlightPlanToLittleNavmapFlightPlan() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.fms", new XPlaneFlightPlanFormat(), new LittleNavmapFlightPlanFormat());
+    }
+
+    @Test
+    public void testConvertLittleNavmapFlightPlanToXPlaneFlightPlan() throws IOException {
+        convertRoundtrip(TEST_PATH + "from.lnmpln", new LittleNavmapFlightPlanFormat(), new XPlaneFlightPlanFormat());
     }
 }

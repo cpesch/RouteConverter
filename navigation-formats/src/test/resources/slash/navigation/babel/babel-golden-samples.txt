@@ -1,4 +1,4 @@
-# <SimpleClassName> <path relative to rc-samples root>; all 21 GPSBabel-backed classes (spec 00083: no fallback, so goldens for every format are recorded before the first port)
+# <SimpleClassName> <path relative to rc-samples root>; all 21 GPSBabel-backed classes (spec 00083: no fallback, so goldens for every format are recorded before the first port) and SeeYouWaypointFormat
 GeoCachingFormat test/from.loc
 GeoCachingFormat samples/bcr_with_itnconv.loc
 GeoCachingFormat samples/bcr_with_nhtoptrans.loc
@@ -107,3 +107,18 @@ GarminMapSource6Format unrecognized/friedhelm-2014-Kroatien.gdb
 GarminMapSource6Format unrecognized/map532.gdb
 GarminPoiFormat test/from.gpi
 GarminPoiFormat samples/herbert_LPG_D_A_CH.gpi
+# SeeYou was never backed by GPSBabel in RouteConverter; its goldens were recorded with GPSBabel 1.5.4 afterwards
+SeeYouWaypointFormat test/from.cup
+SeeYouWaypointFormat samples/gpx_with_g7towin.cup
+SeeYouWaypointFormat samples/xcsoar-euregio9.cup
+SeeYouWaypointFormat samples/xcsoar-waypoints.cup
+SeeYouWaypointFormat samples/xcsoar-waypoints2.cup
+SeeYouWaypointFormat samples/xcsoar-waypoints3.cup
+SeeYouWaypointFormat samples/xcsoar-wp_parser-test.cup
+# GPS TrackMaker was never backed by GPSBabel in RouteConverter; its goldens were recorded with GPSBabel 1.5.4 afterwards
+GpsTrackMakerFormat test/from.gtm
+GpsTrackMakerFormat samples/gpsbabel-sample.gtm
+# Garmin MapSource text was never backed by GPSBabel in RouteConverter; its goldens were recorded with GPSBabel 1.5.4 and TZ=UTC
+GarminTxtFormat test/from-garmin.txt
+GarminTxtFormat samples/gpsbabel-garmin_txt.txt
+GarminTxtFormat samples/gpsbabel-garmin_txt_reorder.txt

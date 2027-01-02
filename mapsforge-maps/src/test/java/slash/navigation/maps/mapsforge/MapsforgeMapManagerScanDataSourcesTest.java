@@ -50,6 +50,7 @@ public class MapsforgeMapManagerScanDataSourcesTest {
     public void setUp() {
         TileServerMapManager tileServerMapManager = mock(TileServerMapManager.class);
         when(tileServerMapManager.getAvailableMapsModel()).thenReturn(new ItemTableModel<>(1));
+        when(tileServerMapManager.getAvailableVectorMapsModel()).thenReturn(new ItemTableModel<>(1));
         mapManager = new MapsforgeMapManager(dataSourceManager, tileServerMapManager);
     }
 

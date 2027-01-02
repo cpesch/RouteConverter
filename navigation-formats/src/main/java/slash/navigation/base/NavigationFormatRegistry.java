@@ -47,6 +47,7 @@ import slash.navigation.garmin.GarminMapSource6Format;
 import slash.navigation.garmin.GarminPcx5Format;
 import slash.navigation.garmin.GarminPoiDbFormat;
 import slash.navigation.garmin.GarminPoiFormat;
+import slash.navigation.garmin.GarminTxtFormat;
 import slash.navigation.geojson.GeoJsonFormat;
 import slash.navigation.googletakeout.GoogleCommuteRoutesFormat;
 import slash.navigation.googletakeout.GoogleSavedListFormat;
@@ -59,6 +60,7 @@ import slash.navigation.gpx.GarbleGpx10Format;
 import slash.navigation.gpx.GarbleGpx11Format;
 import slash.navigation.gpx.Gpx10Format;
 import slash.navigation.gpx.Gpx11Format;
+import slash.navigation.gtm.GpsTrackMakerFormat;
 import slash.navigation.holux.HoluxM241BinaryFormat;
 import slash.navigation.holux.MtkLoggerBinaryFormat;
 import slash.navigation.igc.FlightRecorderDataFormat;
@@ -69,6 +71,7 @@ import slash.navigation.itn.TomTom95RouteFormat;
 import slash.navigation.klicktel.KlickTelRouteFormat;
 import slash.navigation.kml.*;
 import slash.navigation.lmx.NokiaLandmarkExchangeFormat;
+import slash.navigation.lnm.LittleNavmapFlightPlanFormat;
 import slash.navigation.magellan.MagellanMapSendFormat;
 import slash.navigation.loc.GeoCachingFormat;
 import slash.navigation.mm.MagicMaps2GoFormat;
@@ -97,6 +100,7 @@ import slash.navigation.wbt.WintecWbt201Tk1Format;
 import slash.navigation.wbt.WintecWbt201Tk2Format;
 import slash.navigation.wbt.WintecWbt202TesFormat;
 import slash.navigation.zip.ZipFormat;
+import slash.navigation.xplane.XPlaneFlightPlanFormat;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -237,6 +241,8 @@ public class NavigationFormatRegistry {
         addFormat(GeoJsonFormat.class);
         addFormat(GoogleSavedListFormat.class);
         addFormat(MSFSFlightPlanFormat.class);
+        addFormat(XPlaneFlightPlanFormat.class);
+        addFormat(LittleNavmapFlightPlanFormat.class);
 
         // kind of meta-format
         addFormat(ZipFormat.class);
@@ -256,6 +262,7 @@ public class NavigationFormatRegistry {
         addFormat(CompeGPSDataTrackFormat.class);
         addFormat(CompeGPSDataWaypointFormat.class);
         addFormat(GarminPcx5Format.class);
+        addFormat(GarminTxtFormat.class);
         addFormat(GeoCachingFormat.class);
         addFormat(GoPalTrackFormat.class);
         addFormat(TomTomPoiFormat.class);
@@ -263,6 +270,7 @@ public class NavigationFormatRegistry {
         addFormat(MtkLoggerBinaryFormat.class);
         addFormat(FlightRecorderDataFormat.class);
         addFormat(WintecWbt202TesFormat.class);
+        addFormat(GpsTrackMakerFormat.class);
         // before the CSV formats, which would otherwise read the "lat" and "lon" columns of a CUP file
         addFormat(SeeYouWaypointFormat.class);
 

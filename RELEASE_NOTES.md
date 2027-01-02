@@ -9,9 +9,14 @@
 - A check mark in the Maps dialog shows which maps are displayed
 - SeeYou waypoint files (*.cup), used by SeeYou, XCSoar and other gliding software, can be opened and saved; tasks in them are not read
 - Route files of CoPilot 10 (*.trp) can be opened; saving them is not supported yet
+- Flight plans of X-Plane (*.fms) and Little Navmap (*.lnmpln) can be opened and saved; departure, arrival and approach procedures, runways and airways are not kept
+- New online maps: ViaMichelin and OpenFreeMap Liberty, Bright and Positron, drawn as vector maps
+- GPS TrackMaker files (*.gtm), also compressed ones (*.gtz, *.gtm.gz), can be opened; they are saved as *.gtm. Waypoints, routes and tracks are kept, icons, colours and images are not
+- Tab delimited text files of Garmin MapSource and BaseCamp (*.txt) can be opened and saved, with waypoints, routes and tracks; positions may be latitude and longitude, British National Grid, Swiss grid or UTM
 
 ### Changes
 
+- The address, name, zoom levels and attribution of the ViaMichelin map come from the same catalog as those of the other online maps, so the map keeps working without an update of RouteConverter when Michelin changes its address
 - View → Show Map Overlays lists the overlays alphabetically
 - The Maps dialog keeps the selected offline maps after a map download
 - Selecting a small map in the Maps dialog, for example Berlin, no longer zooms in so far that nothing around its border helps to locate it

@@ -60,6 +60,11 @@ public class ReadWriteRoundtripIT {
     }
 
     @Test
+    public void testGpsTrackMakerReadWriteRoundtrip() throws IOException {
+        readWriteRoundtrip(TEST_PATH + "from.gtm");
+    }
+
+    @Test
     public void testFlightRecorderDataReadWriteRoundtrip() throws IOException {
         readWriteRoundtrip(TEST_PATH + "from.igc");
     }
@@ -75,6 +80,17 @@ public class ReadWriteRoundtripIT {
     }
 
     @Test
+    public void testXPlaneFlightPlanReadWriteRoundtrip() throws IOException {
+        readWriteRoundtrip(TEST_PATH + "from.fms");
+        readWriteRoundtrip(TEST_PATH + "from-v3.fms");
+    }
+
+    @Test
+    public void testLittleNavmapFlightPlanReadWriteRoundtrip() throws IOException {
+        readWriteRoundtrip(TEST_PATH + "from.lnmpln");
+    }
+
+    @Test
     public void testGarminMapSource6ReadWriteRoundtrip() throws IOException {
         readWriteRoundtrip(TEST_PATH + "from2.gdb");
         readWriteRoundtrip(TEST_PATH + "from3.gdb");
@@ -85,6 +101,11 @@ public class ReadWriteRoundtripIT {
     @Test
     public void testGarminPcx5ReadWriteRoundtrip() throws IOException {
         readWriteRoundtrip(TEST_PATH + "from-pcx5.wpt");
+    }
+
+    @Test
+    public void testGarminTxtReadWriteRoundtrip() throws IOException {
+        readWriteRoundtrip(TEST_PATH + "from-garmin.txt");
     }
 
     @Test

@@ -25,12 +25,15 @@ import org.junit.jupiter.api.Test;
 import slash.navigation.garmin.GarminPoiDbFormat;
 import slash.navigation.common.NavigationPosition;
 import slash.navigation.igo.Igo8TrackFormat;
+import slash.navigation.garmin.GarminTxtFormat;
+import slash.navigation.seeyou.SeeYouWaypointFormat;
 import slash.navigation.url.UrlFormat;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -99,8 +102,11 @@ public class ReadIT {
                 if (!NO_NAME_DEFINED.contains(file.getName()) && !file.getName().endsWith(".axe") &&
                         !file.getName().endsWith(".gdb") && !file.getName().endsWith(".nmea") &&
                         !file.getName().endsWith(".mps") && !file.getName().endsWith(".rte") &&
-                        !file.getName().endsWith(".tef") && !file.getName().endsWith(".wpt"))
+                        !file.getName().endsWith(".tef") && !file.getName().endsWith(".wpt") &&
+                        !file.getName().endsWith(".cup"))
                     assertNotNull(result.getTheRoute().getName(), "Route has no name");
+                if (file.getName().endsWith(".cup"))
+                    assertEquals(SeeYouWaypointFormat.class, result.getFormat().getClass(), "Cannot read as .cup " + file);
                 // a GoPal 3 track without positions which is not rejected because the following Nmn4Format would try to readGpxFile if forever
                 // a OziExplorer Route has a first route without a single position
                 if (NOT_FOLLOWED_ANY_MORE.contains(file.getName()))
@@ -126,6 +132,11 @@ public class ReadIT {
     }
 
     @Test
+    public void testGpsTrackMakerReadIT() throws IOException {
+        readFiles(".gtm");
+    }
+
+    @Test
     public void testBcrFilesAreValid() throws IOException {
         readFiles(".bcr");
     }
@@ -134,6 +145,7 @@ public class ReadIT {
     public void testNavigionCruiserFilesAreValid() throws IOException {
         readFiles(".cruiser");
     }
+
     @Test
     public void testCsvFilesAreValid() throws IOException {
         // Columbus Gps
@@ -145,6 +157,25 @@ public class ReadIT {
     @Test
     public void testSeeYouWaypointFilesAreValid() throws IOException {
         readFiles(".cup");
+    }
+
+    @Test
+    public void testGarminTxtFilesAreValid() throws IOException {
+        List<List<String>> descriptions = new ArrayList<>();
+        for (String path : new String[]{TEST_PATH + "from-garmin.txt", SAMPLE_PATH + "gpsbabel-garmin_txt.txt",
+                SAMPLE_PATH + "gpsbabel-garmin_txt_reorder.txt"}) {
+            ParserResult result = parser.read(new File(path));
+            assertTrue(result.isSuccessful(), "Cannot read route from " + path);
+            assertEquals(GarminTxtFormat.class, result.getFormat().getClass(), "Cannot read as Garmin text " + path);
+            List<String> positions = new ArrayList<>();
+            for (BaseRoute<?, ?> route : result.getAllRoutes())
+                for (NavigationPosition position : route.getPositions())
+                    positions.add(route.getName() + " " + position.getLatitude() + " " + position.getLongitude() + " " +
+                            position.getElevation() + " " + position.getDescription() + " " + position.getTime());
+            descriptions.add(positions);
+        }
+        // the columns of the reordered file are swapped
+        assertEquals(descriptions.get(1), descriptions.get(2));
     }
 
     @Test
@@ -246,6 +277,16 @@ public class ReadIT {
     @Test
     public void testMSFSFlightPlanFilesAreValid() throws IOException {
         readFiles(".pln");
+    }
+
+    @Test
+    public void testXPlaneFlightPlanFilesAreValid() throws IOException {
+        readFiles(".fms");
+    }
+
+    @Test
+    public void testLittleNavmapFlightPlanFilesAreValid() throws IOException {
+        readFiles(".lnmpln");
     }
 
     @Test

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The part of the Little Navmap flight plan format that RouteConverter reads and writes,
+  written for RouteConverter from the element names of the Little Navmap documentation.
+  Elements may come in any order; other elements of a file are ignored.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+    <xs:element name="LittleNavmap">
+        <xs:complexType>
+            <xs:all>
+                <xs:element name="Flightplan" minOccurs="0">
+                    <xs:complexType>
+                        <xs:all>
+                            <xs:element name="Header" minOccurs="0">
+                                <xs:complexType>
+                                    <xs:all>
+                                        <xs:element name="CruisingAlt" type="xs:string" minOccurs="0"/>
+                                        <xs:element name="CruisingAltF" type="xs:string" minOccurs="0"/>
+                                        <xs:element name="FileVersion" type="xs:string" minOccurs="0"/>
+                                        <xs:element name="ProgramName" type="xs:string" minOccurs="0"/>
+                                    </xs:all>
+                                </xs:complexType>
+                            </xs:element>
+                            <xs:element name="Waypoints" minOccurs="0">
+                                <xs:complexType>
+                                    <xs:sequence>
+                                        <xs:element name="Waypoint" minOccurs="0" maxOccurs="unbounded">
+                                            <xs:complexType>
+                                                <xs:all>
+                                                    <xs:element name="Name" type="xs:string" minOccurs="0"/>
+                                                    <xs:element name="Ident" type="xs:string" minOccurs="0"/>
+                                                    <xs:element name="Region" type="xs:string" minOccurs="0"/>
+                                                    <xs:element name="Type" type="xs:string" minOccurs="0"/>
+                                                    <xs:element name="Comment" type="xs:string" minOccurs="0"/>
+                                                    <xs:element name="Description" type="xs:string" minOccurs="0"/>
+                                                    <xs:element name="Pos" minOccurs="0">
+                                                        <xs:complexType>
+                                                            <xs:attribute name="Lon" type="xs:double"/>
+                                                            <xs:attribute name="Lat" type="xs:double"/>
+                                                            <xs:attribute name="Alt" type="xs:double"/>
+                                                        </xs:complexType>
+                                                    </xs:element>
+                                                </xs:all>
+                                            </xs:complexType>
+                                        </xs:element>
+                                    </xs:sequence>
+                                </xs:complexType>
+                            </xs:element>
+                        </xs:all>
+                    </xs:complexType>
+                </xs:element>
+            </xs:all>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>
