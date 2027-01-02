@@ -31,7 +31,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Logger;
+import java.util.prefs.Preferences;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -41,7 +43,7 @@ import static java.util.Objects.requireNonNull;
 /**
  * Provides the {@link VectorMapStyle}s RouteConverter offers.
  *
- * <p>The bundled styles for OpenFreeMap are copies of
+ * <p>The bundled style for ViaMichelin is RouteConverter's own. Those for OpenFreeMap are copies of
  * <code>https://tiles.openfreemap.org/styles/liberty</code>, <code>bright</code> and <code>positron</code>
  * as the server sends them, under the licenses in <code>openfreemap-LICENSE.md</code>; to update one,
  * replace its file. A file of the same name in the directory <code>styles</code> of the application
@@ -53,6 +55,11 @@ import static java.util.Objects.requireNonNull;
 public class VectorMapStyles {
     private static final Logger log = Logger.getLogger(VectorMapStyles.class.getName());
 
+    // Michelin changes the version within the path and removes old ones, hence the preference
+    static final String DEFAULT_BASE_URL = "https://prod.cdn.mappingfactory.webmichelin.com/vtg/map_26_09_2_0_0";
+    static final String BASE_URL_PREFERENCE = "viaMichelinBaseUrl";
+
+    private static final String FILE_NAME = "viamichelin.json";
     private static final List<String> OPEN_FREE_MAP_STYLES = List.of("Liberty", "Bright", "Positron");
     private static final String OPEN_FREE_MAP_ATTRIBUTION = "<a href=\"https://openfreemap.org\">OpenFreeMap</a> " +
             "<a href=\"https://www.openmaptiles.org/\">&copy; OpenMapTiles</a> " +
@@ -60,6 +67,9 @@ public class VectorMapStyles {
     // the layers of the styles of OpenFreeMap with the names that must not be missing at the edge of a tile
     private static final List<String> OPEN_FREE_MAP_KEPT_LAYERS = List.of("label_city", "label_city_capital",
             "label_country_1", "label_country_2", "label_country_3");
+    // the languages the tiles carry names for
+    private static final Set<String> LANGUAGES = Set.of("ara", "deu", "ell", "eng", "fin", "fra", "gle", "hin", "ind",
+            "ita", "nld", "nor", "pol", "por", "ron", "rus", "spa", "swe", "tha", "tur", "zho");
 
     private VectorMapStyles() {
     }
@@ -68,15 +78,26 @@ public class VectorMapStyles {
      * @return the available styles, without those that could not be loaded
      */
     public static List<VectorMapStyle> getStyles() {
-        return getStyles(Directories.getApplicationDirectory(), Locale.getDefault());
+        return getStyles(Directories.getApplicationDirectory(), Preferences.userNodeForPackage(VectorMapStyles.class),
+                Locale.getDefault());
     }
 
-    static List<VectorMapStyle> getStyles(File applicationDirectory, Locale locale) {
+    static List<VectorMapStyle> getStyles(File applicationDirectory, Preferences preferences, Locale locale) {
         File directory = new File(applicationDirectory, "styles");
         List<VectorMapStyle> result = new ArrayList<>();
+
+        String baseUrl = preferences.get(BASE_URL_PREFERENCE, DEFAULT_BASE_URL).trim().replaceAll("/+$", "");
+        String styleJson = loadStyle(directory, FILE_NAME);
+        if (styleJson != null) {
+            String attribution = "<a href=\"" + baseUrl + "/Terms_Of_Use_eng.html\">&copy; Michelin | &copy; 2006-2026 TomTom</a>, " +
+                    "relief &copy; Natural Earth";
+            result.add(new VectorMapStyle("viamichelin-vector", "ViaMichelin (vector)", 2, 19, attribution,
+                    fillPlaceholders(styleJson, baseUrl, locale)));
+        }
+
         for (String name : OPEN_FREE_MAP_STYLES) {
             String id = "openfreemap-" + name.toLowerCase(Locale.ROOT);
-            String styleJson = loadStyle(directory, id + ".json");
+            styleJson = loadStyle(directory, id + ".json");
             if (styleJson != null)
                 result.add(new VectorMapStyle(id + "-vector", "OpenFreeMap " + name + " (vector)", 2, 19,
                         OPEN_FREE_MAP_ATTRIBUTION,
@@ -127,6 +148,26 @@ public class VectorMapStyles {
                 .replaceAll(get("name:latin"), Matcher.quoteReplacement("[\"coalesce\"," + name + ",[\"get\",\"name:latin\"]]"))
                 .replaceAll("\\[\\s*\"has\"\\s*,\\s*\"name:nonlatin\"\\s*]",
                         Matcher.quoteReplacement("[\"all\",[\"has\",\"name:nonlatin\"],[\"!=\"," + name + "," + local + "]]"));
+    }
+
+    private static String fillPlaceholders(String styleJson, String baseUrl, Locale locale) {
+        String language = getLanguage(locale);
+        boolean supported = LANGUAGES.contains(language);
+        // for other languages the local name, which the tiles only add if it differs from the English one
+        return styleJson.replace("__BASE_URL__", baseUrl)
+                .replace("__LANGUAGE__", supported ? language : "eng")
+                .replace("__NAME_ATTRIBUTE__", supported ? "primary_name" : "main_name");
+    }
+
+    private static String getLanguage(Locale locale) {
+        // Norwegian Bokmal and Nynorsk share the names of Norwegian
+        if ("nb".equals(locale.getLanguage()) || "nn".equals(locale.getLanguage()))
+            return "nor";
+        try {
+            return locale.getISO3Language();
+        } catch (java.util.MissingResourceException e) {
+            return "";
+        }
     }
 
     private static String loadStyle(File directory, String fileName) {

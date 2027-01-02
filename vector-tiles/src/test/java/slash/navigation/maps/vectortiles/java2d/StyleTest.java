@@ -35,6 +35,7 @@ import static java.util.Objects.requireNonNull;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -241,6 +242,28 @@ public class StyleTest {
             }
         }
         return style;
+    }
+
+    @Test
+    public void testBundledStyle() throws IOException {
+        Style style = assertEverythingIsDrawn(load("viamichelin.json"));
+
+        // the names of countries and cities are kept at the edges of tiles
+        assertEquals(8, style.getLayers().stream().filter(Layer::isKeptInTile).count());
+
+        Map<String, Layer> layers = new HashMap<>();
+        style.getLayers().forEach(layer -> layers.put(layer.getId(), layer));
+        assertNotNull(style.getSprite());
+        assertTrue(layers.get("road-motorway-casing").isGapCovered());
+        assertTrue(layers.get("bridge-local-casing").isGapCovered());
+        assertFalse(layers.get("tunnel-motorway-casing").isGapCovered());
+        assertTrue(layers.get("scenic").isFeatureDependent("line-width"));
+        assertEquals(new Color(0xfafafa), layers.get("background").getColor("background-color", 5, null, Color.BLACK));
+        // every casing of a road or bridge is covered, every casing of a tunnel is cut out
+        for (Layer layer : style.getLayers()) {
+            if (layer.has("line-gap-width"))
+                assertEquals(!layer.getId().startsWith("tunnel-"), layer.isGapCovered(), layer.getId());
+        }
     }
 
     @Test
